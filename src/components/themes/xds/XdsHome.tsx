@@ -9,6 +9,7 @@ import { HeroBanner } from "../studio/components/HeroBanner";
 import { MiniAppAccent } from "../studio/components/MiniAppAccent";
 import { XdsHeader, XdsCategoryChips } from "./XdsHeader";
 import { XdsFeatured, XdsPosterRow, XdsCollection, XdsTop15, type XdsProduct } from "./XdsCards";
+import { carouselIdsBeforeRanking } from "@/lib/miniapp/ranking-slot";
 
 /**
  * Tela inicial do Tema XDs (Bot → Temas). Em teste: só bots da conta proprietária.
@@ -35,6 +36,7 @@ export async function XdsHome({
   const store = await getStoreBySlug(storeSlug);
   if (!store) return null;
 
+  const botScope = originBotId ? or(isNull(productCarousels.botId), eq(productCarousels.botId, originBotId)) : isNull(productCarousels.botId);
   const visibleProductIds = await CatalogResolverService.getVisibleProductIds(store.id, originBotId);
   const visibleSet = new Set(visibleProductIds);
 
@@ -49,7 +51,7 @@ export async function XdsHome({
         eq(productCarousels.storeId, store.id),
         eq(productCarousels.status, "active"),
         // Carrosséis da loja toda (bot_id vazio) + os deste bot
-        originBotId ? or(isNull(productCarousels.botId), eq(productCarousels.botId, originBotId)) : isNull(productCarousels.botId)
+        botScope
       ),
       orderBy: [asc(productCarousels.position), desc(productCarousels.createdAt)],
       with: { items: { orderBy: (items, { asc, desc }) => [asc(items.position), desc(items.createdAt)], with: { product: true } } },
@@ -75,6 +77,10 @@ export async function XdsHome({
   const featured = standard.filter((c) => c.displayStyle === "featured");
   const rows = standard.filter((c) => c.displayStyle !== "featured");
 
+  // Top 15 na posição escolhida pelo vendedor (padrão: logo depois do Destaque)
+  const beforeRanking = await carouselIdsBeforeRanking(store.id, botScope, ranking?.position);
+  const rankAt = rows.filter((c) => beforeRanking.has(c.id)).length;
+
   // Sem carrosséis: mostra os mais recentes em cards pequenos e grandes
   let fallback: XdsProduct[] = [];
   if (rows.length === 0 && visibleProductIds.length > 0) {
@@ -90,6 +96,11 @@ export async function XdsHome({
   const logo = brandLogoUrl || activeBot?.photoUrl || store.logoUrl || null;
   const cats = (store.categories || []).map((c) => ({ id: c.id, name: c.name, slug: c.slug }));
 
+  const top15 =
+    rankingProducts.length > 0 ? (
+      <XdsTop15 storeSlug={storeSlug} title={ranking?.name || "Top 15"} products={rankingProducts} badgeColor={ranking?.badgeColor || "#3B82F6"} />
+    ) : null;
+
   return (
     <div className="w-full pb-4">
       <MiniAppAccent storeSlug={storeSlug} color={accentColor} />
@@ -103,18 +114,20 @@ export async function XdsHome({
           : storeBanners.length > 0 && <HeroBanner storeSlug={storeSlug} banners={storeBanners} intervalSeconds={store.bannerInterval || 5} />}
 
         {/* Top 15 com emblema */}
-        {rankingProducts.length > 0 && (
-          <XdsTop15 storeSlug={storeSlug} title={ranking?.name || "Top 15"} products={rankingProducts} badgeColor={ranking?.badgeColor || "#3B82F6"} />
-        )}
+        {rankAt === 0 && top15}
 
         {/* Carrosséis na ordem definida pelo vendedor */}
-        {rows.map((c) =>
-          c.displayStyle === "collection" ? (
-            <XdsCollection key={c.id} storeSlug={storeSlug} title={c.name} subtitle={c.subtitle} coverUrl={c.coverImageUrl} products={c.list} />
-          ) : (
-            <XdsPosterRow key={c.id} storeSlug={storeSlug} title={c.name} products={c.list} size={c.displayStyle === "large" ? "large" : "small"} />
-          )
-        )}
+        {rows.map((c, idx) => (
+          <React.Fragment key={c.id}>
+            {idx === rankAt && rankAt > 0 && top15}
+            {c.displayStyle === "collection" ? (
+              <XdsCollection storeSlug={storeSlug} title={c.name} subtitle={c.subtitle} coverUrl={c.coverImageUrl} products={c.list} />
+            ) : (
+              <XdsPosterRow storeSlug={storeSlug} title={c.name} products={c.list} size={c.displayStyle === "large" ? "large" : "small"} />
+            )}
+          </React.Fragment>
+        ))}
+        {rankAt > 0 && rankAt >= rows.length && top15}
 
         {rows.length === 0 && fallback.length > 0 && (
           <>

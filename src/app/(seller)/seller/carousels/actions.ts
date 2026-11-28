@@ -118,7 +118,8 @@ export async function updateRankingCarouselAction(
   indicatorType?: "BAR" | "ICON" | "NONE",
   iconName?: string,
   iconColor?: string,
-  badgeColor?: string | null
+  badgeColor?: string | null,
+  position?: number
 ) {
   await requireSeller();
   const store = await getCurrentStore();
@@ -142,6 +143,7 @@ export async function updateRankingCarouselAction(
     indicatorType: validated.indicatorType,
     iconName: validated.iconName,
     iconColor: validated.iconColor,
+    ...(typeof position === "number" && Number.isFinite(position) ? { position: Math.max(0, Math.min(500, Math.floor(position))) } : {}),
     ...(badgeColor !== undefined ? { badgeColor: badgeColor && /^#[0-9a-f]{6}$/i.test(badgeColor.trim()) ? badgeColor.trim().toUpperCase() : null } : {}),
     updatedAt: new Date()
   }).where(eq(productCarousels.id, carouselId));

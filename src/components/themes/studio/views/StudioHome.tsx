@@ -6,6 +6,7 @@ import { eq, desc, and, asc, inArray, isNull, or } from "drizzle-orm";
 import { HeroBanner } from "../components/HeroBanner";
 import { ProductCarousel } from "../components/ProductCarousel";
 import { TopTenCarousel } from "../components/TopTenCarousel";
+import { carouselIdsBeforeRanking } from "@/lib/miniapp/ranking-slot";
 import Link from "next/link";
 import { StudioHeader } from "../components/StudioHeader";
 import { StudioBrandHeader } from "../components/StudioBrandHeader";
@@ -113,6 +114,10 @@ export async function StudioHome({ storeSlug, originBotId, appearance = null }: 
     }))
     .filter(c => c.items.length > 0);
 
+  // Top 15 na posição escolhida pelo vendedor (padrão: antes dos carrosséis)
+  const beforeRanking = await carouselIdsBeforeRanking(store.id, botScope, rankingCarousel?.position);
+  const rankAt = filteredStandardCarousels.filter(c => beforeRanking.has(c.id)).length;
+
   let headerLogoUrl = activeBot?.photoUrl || store.logoUrl || null;
 
   if (!headerLogoUrl && activeBot?.tokenEncrypted) {
@@ -153,6 +158,17 @@ export async function StudioHome({ storeSlug, originBotId, appearance = null }: 
     recents = allProducts.slice(0, 8);
     bestSellers = allProducts.slice(0, 5);
   }
+
+  const rankingNode = rankingProducts.length > 0 ? (
+          <TopTenCarousel 
+            storeSlug={storeSlug} 
+            title={rankingCarousel?.name || "Top 15 Hoje"} 
+            products={rankingProducts} 
+            indicatorType={rankingCarousel?.indicatorType as "BAR" | "ICON" | "NONE" || "ICON"}
+            iconName={rankingCarousel?.iconName || "Trophy"}
+            iconColor={rankingCarousel?.iconColor || "#FFD700"}
+          />
+  ) : null;
 
   return (
     <div className="w-full">
@@ -206,21 +222,12 @@ export async function StudioHome({ storeSlug, originBotId, appearance = null }: 
           <CombosCarousel combos={activeCombos} storeSlug={storeSlug} />
         )}
 
-        {/* Editorial Ranking Carousel (Top 15) */}
-        {rankingProducts.length > 0 && (
-          <TopTenCarousel 
-            storeSlug={storeSlug} 
-            title={rankingCarousel?.name || "Top 15 Hoje"} 
-            products={rankingProducts} 
-            indicatorType={rankingCarousel?.indicatorType as "BAR" | "ICON" | "NONE" || "ICON"}
-            iconName={rankingCarousel?.iconName || "Trophy"}
-            iconColor={rankingCarousel?.iconColor || "#FFD700"}
-          />
-        )}
+        {/* Editorial Ranking Carousel (Top 15) — antes de todos, ou na posição escolhida */}
+        {(rankAt === 0 || filteredStandardCarousels.length === 0) && rankingNode}
 
         {/* Custom Standard Carousels configured by seller */}
         {filteredStandardCarousels.length > 0 ? (
-          filteredStandardCarousels.map(carousel => {
+          filteredStandardCarousels.map((carousel, carouselIdx) => {
             const carouselProductsList = carousel.items
               .map(i => i.product)
               .filter(p => p && p.status === 'active');
@@ -228,6 +235,8 @@ export async function StudioHome({ storeSlug, originBotId, appearance = null }: 
             if (carouselProductsList.length === 0) return null;
 
             return (
+              <React.Fragment key={carousel.id}>
+              {carouselIdx === rankAt && rankAt > 0 && rankingNode}
               <ProductCarousel 
                 key={carousel.id} 
                 title={carousel.name} 
@@ -237,6 +246,7 @@ export async function StudioHome({ storeSlug, originBotId, appearance = null }: 
                 iconName={carousel.iconName}
                 iconColor={carousel.iconColor}
               />
+              </React.Fragment>
             );
           })
         ) : (
@@ -246,6 +256,9 @@ export async function StudioHome({ storeSlug, originBotId, appearance = null }: 
             <ProductCarousel title="Mais Vendidos" storeSlug={storeSlug} products={bestSellers} indicatorType="BAR" />
           </>
         )}
+
+        {/* Top 15 depois do último carrossel */}
+        {rankAt > 0 && filteredStandardCarousels.length > 0 && rankAt >= filteredStandardCarousels.length && rankingNode}
       </div>
     </div>
   );

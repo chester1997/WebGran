@@ -234,28 +234,29 @@ export function XdsTop15({ storeSlug, title, products, badgeColor }: { storeSlug
             className="relative snap-start shrink-0 w-[62%] max-w-[300px] aspect-[2/3] rounded-[10px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.08]"
           >
             <ProductCoverImage src={p.coverUrl} alt={p.title} aspectRatioClass="" className="w-full h-full object-cover" />
-            {/* Emblema: quarto de círculo grande no canto, em degradê escuro da cor, com o número brilhando */}
+            {/* Emblema: canto superior esquerdo inteiro, fechado por um arco curvado para dentro (a capa avança sobre o canto) */}
+            <svg aria-hidden="true" viewBox="0 0 100 150" preserveAspectRatio="none" className="absolute inset-0 w-full h-full pointer-events-none">
+              <defs>
+                <linearGradient id={`xds-top-${i}`} x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor={`color-mix(in srgb, ${color} 45%, #02060a)`} />
+                  <stop offset="1" stopColor={`color-mix(in srgb, ${color} 22%, #02060a)`} />
+                </linearGradient>
+              </defs>
+              <path d="M0,0 H66 A112,112 0 0,0 0,80 Z" fill={`url(#xds-top-${i})`} />
+              <path d="M66,0 A112,112 0 0,0 0,80" fill="none" stroke={`color-mix(in srgb, ${color} 55%, transparent)`} strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            </svg>
             <span
               aria-hidden="true"
-              className="absolute top-0 left-0 w-[52%] aspect-square rounded-br-full flex items-start justify-start pl-[9%] pt-[7%]"
+              className="absolute left-[7.5%] top-[4.5%] text-[46px] font-extrabold leading-none tracking-tight"
               style={{
-                background: `radial-gradient(circle at 0% 0%, color-mix(in srgb, ${color} 22%, #02060a) 0%, color-mix(in srgb, ${color} 30%, #02060a) 60%, color-mix(in srgb, ${color} 46%, #02060a) 100%)`,
-                boxShadow: `1px 1px 0 color-mix(in srgb, ${color} 35%, transparent), 4px 4px 18px rgba(0,0,0,0.45)`,
+                backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${color} 40%, #fff) 0%, ${color} 100%)`,
+                WebkitBackgroundClip: "text",
+                backgroundClip: "text",
+                color: "transparent",
+                filter: `drop-shadow(0 0 5px color-mix(in srgb, ${color} 60%, transparent))`,
               }}
             >
-              <span
-                className="text-[56px] font-black leading-none tracking-tighter"
-                style={{
-                  backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${color} 45%, #fff) 0%, color-mix(in srgb, ${color} 85%, #fff) 100%)`,
-                  WebkitBackgroundClip: "text",
-                  backgroundClip: "text",
-                  color: "transparent",
-                  WebkitTextStroke: `1.5px color-mix(in srgb, ${color} 55%, #fff)`,
-                  filter: `drop-shadow(0 0 6px color-mix(in srgb, ${color} 70%, transparent))`,
-                }}
-              >
-                {i + 1}
-              </span>
+              {i + 1}
             </span>
             <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
             <span className="absolute inset-x-0 bottom-0 p-3">

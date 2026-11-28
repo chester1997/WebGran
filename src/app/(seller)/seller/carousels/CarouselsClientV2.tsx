@@ -373,7 +373,7 @@ export default function CarouselsClientV2({
                     size="sm"
                   />
                   <span className="text-xs text-zinc-400 tabular-nums">
-                    {rankingActiveProducts.length} de 15 produtos
+                    {rankingActiveProducts.length} de 15 produtos · {Math.min(rankingCarousel.position || 0, standardCarousels.length) + 1}º na tela inicial
                   </span>
                 </div>
                 <h3 className="text-base sm:text-lg font-bold text-white tracking-tight mt-1 truncate">
@@ -828,6 +828,7 @@ export default function CarouselsClientV2({
           onClose={() => setIsRankingModalOpen(false)}
           rankingCarousel={rankingCarousel}
           storeProducts={storeProducts}
+          carouselsInOrder={standardCarousels.map((c) => ({ id: c.id, name: c.name }))}
           onSuccess={(msg) => {
             showToast(msg);
             setIsRankingModalOpen(false);
@@ -1080,6 +1081,8 @@ interface RankingFormModalProps {
   onClose: () => void;
   rankingCarousel: RankingCarousel;
   storeProducts: ProductOption[];
+  /** Carrosséis na ordem da tela, para escolher onde o Top 15 fica */
+  carouselsInOrder: { id: string; name: string }[];
   onSuccess: (message: string) => void;
 }
 
@@ -1088,6 +1091,7 @@ function RankingFormModal({
   onClose,
   rankingCarousel,
   storeProducts,
+  carouselsInOrder,
   onSuccess,
 }: RankingFormModalProps) {
   const [isPending, startTransition] = useTransition();
@@ -1104,6 +1108,7 @@ function RankingFormModal({
   const [iconName, setIconName] = useState<string>(rankingCarousel.iconName || "Trophy");
   const [iconColor, setIconColor] = useState<string>(rankingCarousel.iconColor || "#FFD700");
   const [badgeColor, setBadgeColor] = useState<string>(rankingCarousel.badgeColor || "#3B82F6");
+  const [slot, setSlot] = useState<number>(Math.min(rankingCarousel.position || 0, carouselsInOrder.length));
 
   const maxLimit = 15;
   const isLimitReached = selectedIds.length >= maxLimit;
@@ -1119,6 +1124,7 @@ function RankingFormModal({
       setIconName(rankingCarousel.iconName || "Trophy");
       setIconColor(rankingCarousel.iconColor || "#FFD700");
       setBadgeColor(rankingCarousel.badgeColor || "#3B82F6");
+      setSlot(Math.min(rankingCarousel.position || 0, carouselsInOrder.length));
       setSearchTerm("");
       setErrorMessage(null);
     }
@@ -1177,7 +1183,8 @@ function RankingFormModal({
           indicatorType,
           iconName,
           iconColor,
-          badgeColor
+          badgeColor,
+          slot
         );
         onSuccess("Ranking Top 15 atualizado com sucesso!");
       } catch (err: any) {
@@ -1252,6 +1259,28 @@ function RankingFormModal({
                 )}
               </button>
             </div>
+          </div>
+
+          {/* Posição do Top 15 entre os carrosséis */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-zinc-300 block uppercase tracking-wider">
+              Posição na tela inicial
+            </label>
+            <select
+              value={slot}
+              onChange={(e) => setSlot(Number(e.target.value))}
+              className="w-full bg-[#181820] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-blue-500"
+            >
+              <option value={0}>1º — antes de todos os carrosséis</option>
+              {carouselsInOrder.map((c, i) => (
+                <option key={c.id} value={i + 1}>
+                  {i + 2}º — depois de {c.name?.trim() || "carrossel sem nome"}
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-zinc-500">
+              No Tema XDs, os carrosséis de Destaque ficam sempre no topo.
+            </p>
           </div>
 
           {/* Indicador Visual / Ícone */}
