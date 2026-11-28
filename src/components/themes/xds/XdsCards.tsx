@@ -242,12 +242,12 @@ export function XdsTop15({ storeSlug, title, products, badgeColor }: { storeSlug
                   <stop offset="1" stopColor={`color-mix(in srgb, ${color} 22%, #02060a)`} />
                 </linearGradient>
               </defs>
-              <path d="M0,0 H66 A112,112 0 0,0 0,80 Z" fill={`url(#xds-top-${i})`} />
-              <path d="M66,0 A112,112 0 0,0 0,80" fill="none" stroke={`color-mix(in srgb, ${color} 55%, transparent)`} strokeWidth="1" vectorEffect="non-scaling-stroke" />
+              <path d="M0,0 H50 A84,84 0 0,0 0,62 Z" fill={`url(#xds-top-${i})`} />
+              <path d="M50,0 A84,84 0 0,0 0,62" fill="none" stroke={`color-mix(in srgb, ${color} 55%, transparent)`} strokeWidth="1" vectorEffect="non-scaling-stroke" />
             </svg>
             <span
               aria-hidden="true"
-              className="absolute left-[7.5%] top-[4.5%] text-[46px] font-extrabold leading-none tracking-tight"
+              className="absolute left-[6.5%] top-[3.5%] text-[34px] font-extrabold leading-none tracking-tight"
               style={{
                 backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${color} 40%, #fff) 0%, ${color} 100%)`,
                 WebkitBackgroundClip: "text",
