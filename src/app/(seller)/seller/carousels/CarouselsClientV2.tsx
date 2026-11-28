@@ -986,7 +986,6 @@ function CarouselFormModal({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ex: Lançamentos, Mais Vendidos, Doramas"
-                  required
                   className="w-full bg-[#181820] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-blue-500 placeholder:text-zinc-600"
                 />
               </div>
