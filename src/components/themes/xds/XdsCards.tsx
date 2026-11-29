@@ -3,7 +3,10 @@
 import { createPortal } from "react-dom";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { X, ShoppingBag, Check } from "lucide-react";
+import { X, ShoppingBag, Check, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { createCheckoutSession } from "@/app/miniapp/[slug]/cart/actions";
+import { PixPaymentModal } from "@/components/payments/PixPaymentModal";
 import { useCart } from "@/components/miniapp/CartProvider";
 import { ProductCoverImage } from "../studio/components/ProductCoverImage";
 
@@ -26,7 +29,7 @@ export function XdsSectionTitle({ children }: { children: React.ReactNode }) {
 }
 
 /** Botão de carrinho dos cards: quadrado branco; vira um check quando o produto já está no carrinho */
-export function XdsCartButton({ product }: { product: XdsProduct }) {
+export function XdsCartButton({ product, size = "md" }: { product: XdsProduct; size?: "sm" | "md" }) {
   const { items, addToCart } = useCart();
   const [added, setAdded] = useState(false);
   const inCart = added || items.some((i) => i.id === product.id);
@@ -50,33 +53,137 @@ export function XdsCartButton({ product }: { product: XdsProduct }) {
         });
         setAdded(true);
       }}
-      className={`shrink-0 w-8 h-8 rounded-[7px] flex items-center justify-center active:scale-95 transition ${
-        inCart ? "bg-white/15 text-white" : "bg-white text-[#0d0e10] hover:bg-zinc-200"
+      className={`shrink-0 ${size === "sm" ? "w-7 h-7 rounded-[6px]" : "w-8 h-8 rounded-[7px]"} flex items-center justify-center active:scale-95 transition ${
+        inCart ? "bg-white/20 text-white backdrop-blur-md" : "bg-white text-[#0d0e10] hover:bg-zinc-200"
       }`}
     >
-      {inCart ? <Check className="w-4 h-4" strokeWidth={2.4} /> : <ShoppingBag className="w-4 h-4" strokeWidth={2.2} />}
+      {inCart ? (
+        <Check className={size === "sm" ? "w-3.5 h-3.5" : "w-4 h-4"} strokeWidth={2.4} />
+      ) : (
+        <ShoppingBag className={size === "sm" ? "w-3.5 h-3.5" : "w-4 h-4"} strokeWidth={2.2} />
+      )}
     </button>
   );
 }
 
-/** Card da opção B: capa limpa e, embaixo, nome, preço e carrinho */
-function XdsProductCard({ storeSlug, product, widthClass, aspectClass, cover }: { storeSlug: string; product: XdsProduct; widthClass: string; aspectClass: string; cover?: React.ReactNode }) {
+/** Comprar direto do card: gera o PIX na hora; pago, abre a página do produto já liberada */
+export function XdsBuyButton({ storeSlug, product, className = "" }: { storeSlug: string; product: XdsProduct; className?: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [pix, setPix] = useState<{ orderId: string; qrCode: string; qrCodeBase64: string; amount: number } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pix?.orderId) return;
+    const t = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/orders/${pix.orderId}/status`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status === "paid") {
+          clearInterval(t);
+          setOpen(false);
+          router.push(href(storeSlug, product));
+        }
+      } catch {}
+    }, 3000);
+    return () => clearInterval(t);
+  }, [pix?.orderId, router, storeSlug, product]);
+
+  const buy = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (pix) return setOpen(true);
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await createCheckoutSession(storeSlug, [{ id: product.id, quantity: 1 }]);
+      if (r.success && r.pix && r.orderId) {
+        setPix({ orderId: r.orderId, qrCode: r.pix.qrCode, qrCodeBase64: r.pix.qrCodeBase64, amount: Number(product.price) });
+        setOpen(true);
+      } else setError(r.error || "Não foi possível gerar o PIX.");
+    } catch {
+      setError("Erro de conexão.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={buy}
+        disabled={busy}
+        title={error || undefined}
+        className={`h-8 rounded-[7px] bg-white text-[#0d0e10] text-[12.5px] font-bold flex items-center justify-center gap-1.5 active:scale-[0.97] transition disabled:opacity-70 ${className}`}
+      >
+        {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : pix ? "Ver PIX" : error ? "Tentar de novo" : "Comprar"}
+      </button>
+      <PixPaymentModal
+        isOpen={open && Boolean(pix)}
+        onClose={() => setOpen(false)}
+        pixCode={pix?.qrCode}
+        qrCodeBase64={pix?.qrCodeBase64}
+        amount={pix?.amount}
+        orderId={pix?.orderId}
+        productTitle={product.title}
+        status="pending"
+      />
+    </>
+  );
+}
+
+/**
+ * Card de produto do Tema XDs, sem título:
+ * - "below": preço embaixo da capa e, na linha de baixo, Comprar + carrinho (cards pequenos)
+ * - "overlay": preço e carrinho pequeno por cima da capa, no rodapé (Top 15 e cards grandes)
+ * - "plain": só a capa (fileira da Coleção)
+ */
+function XdsProductCard({
+  storeSlug,
+  product,
+  widthClass,
+  aspectClass,
+  cover,
+  variant = "below",
+}: {
+  storeSlug: string;
+  product: XdsProduct;
+  widthClass: string;
+  aspectClass: string;
+  cover?: React.ReactNode;
+  variant?: "below" | "overlay" | "plain";
+}) {
   return (
     <div className={`snap-start shrink-0 ${widthClass}`}>
-      <Link
-        href={href(storeSlug, product)}
-        className={`relative block w-full ${aspectClass} rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06] active:scale-[0.98] transition-transform`}
-      >
-        <ProductCoverImage src={product.coverUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
+      <div className={`relative w-full ${aspectClass} rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06]`}>
+        <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block active:scale-[0.98] transition-transform">
+          <ProductCoverImage src={product.coverUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
+        </Link>
         {cover}
-      </Link>
-      <Link href={href(storeSlug, product)} className="mt-2 text-[13px] font-medium text-white leading-tight line-clamp-2 h-[2.5em] break-words">
-        {product.title}
-      </Link>
-      <div className="mt-1.5 flex items-center justify-between gap-2">
-        <span className="text-[13px] text-zinc-300">{money(product.price)}</span>
-        <XdsCartButton product={product} />
+        {variant === "overlay" && (
+          <>
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[26%] bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-end justify-between gap-2 pointer-events-none">
+              <span className="text-[13.5px] font-bold text-white drop-shadow">{money(product.price)}</span>
+              <span className="pointer-events-auto">
+                <XdsCartButton product={product} size="sm" />
+              </span>
+            </div>
+          </>
+        )}
       </div>
+      {variant === "below" && (
+        <>
+          <p className="mt-2 text-[13px] font-semibold text-white">{money(product.price)}</p>
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <XdsBuyButton storeSlug={storeSlug} product={product} className="flex-1 min-w-0" />
+            <XdsCartButton product={product} />
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -98,6 +205,7 @@ export function XdsPosterRow({ storeSlug, title, products, size = "small" }: { s
             product={p}
             widthClass={big ? "w-[58%] max-w-[300px]" : "w-[36%] max-w-[170px]"}
             aspectClass={big ? "aspect-[3/4]" : "aspect-[2/3]"}
+            variant={big ? "overlay" : "below"}
           />
         ))}
       </div>
@@ -233,7 +341,7 @@ export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }
         </div>
         <div className="relative -mt-16 flex gap-2.5 overflow-x-auto no-scrollbar px-4 snap-x snap-mandatory scroll-px-4">
           {products.map((p) => (
-            <XdsProductCard key={p.id} storeSlug={storeSlug} product={p} widthClass="w-[36%] max-w-[180px]" aspectClass="aspect-[2/3]" />
+            <XdsProductCard key={p.id} storeSlug={storeSlug} product={p} widthClass="w-[36%] max-w-[180px]" aspectClass="aspect-[2/3]" variant="plain" />
           ))}
         </div>
       </div>
@@ -259,13 +367,16 @@ export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }
               <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(28px+env(safe-area-inset-bottom,0px))]">
                 <div className="grid grid-cols-3 gap-2.5">
                   {products.map((p) => (
-                    <Link key={p.id} href={href(storeSlug, p)} className="block">
-                      <span className="block aspect-[2/3] rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06]">
+                    <div key={p.id}>
+                      <Link href={href(storeSlug, p)} aria-label={p.title} className="relative block aspect-[2/3] rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06]">
                         <ProductCoverImage src={p.coverUrl} alt={p.title} aspectRatioClass="" className="w-full h-full object-cover" />
-                      </span>
-                      <span className="block mt-1.5 text-[11.5px] font-medium text-zinc-200 leading-tight line-clamp-2">{p.title}</span>
-                      <span className="block text-[11px] text-zinc-500">{money(p.price)}</span>
-                    </Link>
+                        <span className="absolute left-1.5 bottom-1.5 px-1.5 py-0.5 rounded-[5px] bg-black/70 text-[11px] font-semibold text-white">{money(p.price)}</span>
+                      </Link>
+                      <div className="mt-1.5 flex items-center gap-1.5">
+                        <XdsBuyButton storeSlug={storeSlug} product={p} className="flex-1 min-w-0" />
+                        <XdsCartButton product={p} />
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -294,6 +405,7 @@ export function XdsTop15({ storeSlug, title, products, badgeColor }: { storeSlug
             product={p}
             widthClass="w-[62%] max-w-[300px]"
             aspectClass="aspect-[2/3]"
+            variant="overlay"
             cover={
               <>
                 {/* Emblema: canto superior esquerdo inteiro, fechado por um arco curvado para dentro (a capa avança sobre o canto) */}
@@ -309,7 +421,7 @@ export function XdsTop15({ storeSlug, title, products, badgeColor }: { storeSlug
                 </svg>
                 <span
                   aria-hidden="true"
-                  className="absolute left-[5%] top-[3%] text-[27px] font-extrabold leading-none tracking-tight"
+                  className="pointer-events-none absolute left-[5%] top-[3%] text-[27px] font-extrabold leading-none tracking-tight"
                   style={{
                     backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${color} 40%, #fff) 0%, ${color} 100%)`,
                     WebkitBackgroundClip: "text",
