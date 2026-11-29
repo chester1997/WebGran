@@ -3,7 +3,8 @@
 import { createPortal } from "react-dom";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { X } from "lucide-react";
+import { X, ShoppingBag, Check } from "lucide-react";
+import { useCart } from "@/components/miniapp/CartProvider";
 import { ProductCoverImage } from "../studio/components/ProductCoverImage";
 
 /** Produto mínimo usado pelas seções do Tema XDs */
@@ -24,6 +25,62 @@ export function XdsSectionTitle({ children }: { children: React.ReactNode }) {
   return <h2 className="px-4 mb-2.5 text-[19px] font-semibold tracking-tight text-white">{children}</h2>;
 }
 
+/** Botão de carrinho dos cards: quadrado branco; vira um check quando o produto já está no carrinho */
+export function XdsCartButton({ product }: { product: XdsProduct }) {
+  const { items, addToCart } = useCart();
+  const [added, setAdded] = useState(false);
+  const inCart = added || items.some((i) => i.id === product.id);
+  return (
+    <button
+      type="button"
+      aria-label={inCart ? "No carrinho" : "Adicionar ao carrinho"}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (inCart) return;
+        const price = Number(product.price);
+        addToCart({
+          id: String(product.id),
+          slug: String(product.slug || ""),
+          title: String(product.title || "Produto"),
+          price: Number.isFinite(price) ? Math.max(0, price) : 0,
+          quantity: 1,
+          coverUrl: product.coverUrl || product.bannerUrl || null,
+          storeId: "",
+        });
+        setAdded(true);
+      }}
+      className={`shrink-0 w-8 h-8 rounded-[7px] flex items-center justify-center active:scale-95 transition ${
+        inCart ? "bg-white/15 text-white" : "bg-white text-[#0d0e10] hover:bg-zinc-200"
+      }`}
+    >
+      {inCart ? <Check className="w-4 h-4" strokeWidth={2.4} /> : <ShoppingBag className="w-4 h-4" strokeWidth={2.2} />}
+    </button>
+  );
+}
+
+/** Card da opção B: capa limpa e, embaixo, nome, preço e carrinho */
+function XdsProductCard({ storeSlug, product, widthClass, aspectClass, cover }: { storeSlug: string; product: XdsProduct; widthClass: string; aspectClass: string; cover?: React.ReactNode }) {
+  return (
+    <div className={`snap-start shrink-0 ${widthClass}`}>
+      <Link
+        href={href(storeSlug, product)}
+        className={`relative block w-full ${aspectClass} rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06] active:scale-[0.98] transition-transform`}
+      >
+        <ProductCoverImage src={product.coverUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
+        {cover}
+      </Link>
+      <Link href={href(storeSlug, product)} className="block mt-2 text-[13px] font-medium text-white leading-tight line-clamp-2 min-h-[2.5em]">
+        {product.title}
+      </Link>
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <span className="text-[13px] text-zinc-300">{money(product.price)}</span>
+        <XdsCartButton product={product} />
+      </div>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Fileira de capas: cards pequenos (Minha lista) ou grandes (Adicionados) */
 /* ------------------------------------------------------------------ */
@@ -35,15 +92,13 @@ export function XdsPosterRow({ storeSlug, title, products, size = "small" }: { s
       <XdsSectionTitle>{title}</XdsSectionTitle>
       <div className="flex gap-2.5 overflow-x-auto no-scrollbar px-4 snap-x snap-mandatory scroll-px-4">
         {products.map((p) => (
-          <Link
+          <XdsProductCard
             key={p.id}
-            href={href(storeSlug, p)}
-            className={`snap-start shrink-0 block rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06] active:scale-[0.98] transition-transform ${
-              big ? "w-[58%] max-w-[300px] aspect-[3/4]" : "w-[31%] max-w-[160px] aspect-[2/3]"
-            }`}
-          >
-            <ProductCoverImage src={p.coverUrl} alt={p.title} aspectRatioClass="" className="w-full h-full object-cover" />
-          </Link>
+            storeSlug={storeSlug}
+            product={p}
+            widthClass={big ? "w-[58%] max-w-[300px]" : "w-[36%] max-w-[170px]"}
+            aspectClass={big ? "aspect-[3/4]" : "aspect-[2/3]"}
+          />
         ))}
       </div>
     </section>
@@ -178,9 +233,7 @@ export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }
         </div>
         <div className="relative -mt-16 flex gap-2.5 overflow-x-auto no-scrollbar px-4 snap-x snap-mandatory scroll-px-4">
           {products.map((p) => (
-            <Link key={p.id} href={href(storeSlug, p)} className="snap-start shrink-0 w-[36%] max-w-[180px] aspect-[2/3] rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.08] shadow-xl">
-              <ProductCoverImage src={p.coverUrl} alt={p.title} aspectRatioClass="" className="w-full h-full object-cover" />
-            </Link>
+            <XdsProductCard key={p.id} storeSlug={storeSlug} product={p} widthClass="w-[36%] max-w-[180px]" aspectClass="aspect-[2/3]" />
           ))}
         </div>
       </div>
@@ -235,42 +288,41 @@ export function XdsTop15({ storeSlug, title, products, badgeColor }: { storeSlug
       <XdsSectionTitle>{title}</XdsSectionTitle>
       <div className="flex gap-2.5 overflow-x-auto no-scrollbar px-4 snap-x snap-mandatory scroll-px-4">
         {products.map((p, i) => (
-          <Link
+          <XdsProductCard
             key={p.id}
-            href={href(storeSlug, p)}
-            className="relative snap-start shrink-0 w-[62%] max-w-[300px] aspect-[2/3] rounded-[10px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.08]"
-          >
-            <ProductCoverImage src={p.coverUrl} alt={p.title} aspectRatioClass="" className="w-full h-full object-cover" />
-            {/* Emblema: canto superior esquerdo inteiro, fechado por um arco curvado para dentro (a capa avança sobre o canto) */}
-            <svg aria-hidden="true" viewBox="0 0 100 150" preserveAspectRatio="none" className="absolute inset-0 w-full h-full pointer-events-none">
-              <defs>
-                <linearGradient id={`xds-top-${i}`} x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor={`color-mix(in srgb, ${color} 45%, #02060a)`} />
-                  <stop offset="1" stopColor={`color-mix(in srgb, ${color} 22%, #02060a)`} />
-                </linearGradient>
-              </defs>
-              <path d="M0,0 H40 A66,66 0 0,0 0,50 Z" fill={`url(#xds-top-${i})`} />
-              <path d="M40,0 A66,66 0 0,0 0,50" fill="none" stroke={`color-mix(in srgb, ${color} 55%, transparent)`} strokeWidth="1" vectorEffect="non-scaling-stroke" />
-            </svg>
-            <span
-              aria-hidden="true"
-              className="absolute left-[5%] top-[3%] text-[27px] font-extrabold leading-none tracking-tight"
-              style={{
-                backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${color} 40%, #fff) 0%, ${color} 100%)`,
-                WebkitBackgroundClip: "text",
-                backgroundClip: "text",
-                color: "transparent",
-                filter: `drop-shadow(0 0 5px color-mix(in srgb, ${color} 60%, transparent))`,
-              }}
-            >
-              {i + 1}
-            </span>
-            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-            <span className="absolute inset-x-0 bottom-0 p-3">
-              <span className="block text-[14px] font-bold text-white leading-tight line-clamp-2">{p.title}</span>
-              <span className="block mt-1 text-[12px] text-zinc-300">{money(p.price)}</span>
-            </span>
-          </Link>
+            storeSlug={storeSlug}
+            product={p}
+            widthClass="w-[62%] max-w-[300px]"
+            aspectClass="aspect-[2/3]"
+            cover={
+              <>
+                {/* Emblema: canto superior esquerdo inteiro, fechado por um arco curvado para dentro (a capa avança sobre o canto) */}
+                <svg aria-hidden="true" viewBox="0 0 100 150" preserveAspectRatio="none" className="absolute inset-0 w-full h-full pointer-events-none">
+                  <defs>
+                    <linearGradient id={`xds-top-${i}`} x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0" stopColor={`color-mix(in srgb, ${color} 45%, #02060a)`} />
+                      <stop offset="1" stopColor={`color-mix(in srgb, ${color} 22%, #02060a)`} />
+                    </linearGradient>
+                  </defs>
+                  <path d="M0,0 H40 A66,66 0 0,0 0,50 Z" fill={`url(#xds-top-${i})`} />
+                  <path d="M40,0 A66,66 0 0,0 0,50" fill="none" stroke={`color-mix(in srgb, ${color} 55%, transparent)`} strokeWidth="1" vectorEffect="non-scaling-stroke" />
+                </svg>
+                <span
+                  aria-hidden="true"
+                  className="absolute left-[5%] top-[3%] text-[27px] font-extrabold leading-none tracking-tight"
+                  style={{
+                    backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${color} 40%, #fff) 0%, ${color} 100%)`,
+                    WebkitBackgroundClip: "text",
+                    backgroundClip: "text",
+                    color: "transparent",
+                    filter: `drop-shadow(0 0 5px color-mix(in srgb, ${color} 60%, transparent))`,
+                  }}
+                >
+                  {i + 1}
+                </span>
+              </>
+            }
+          />
         ))}
       </div>
     </section>
