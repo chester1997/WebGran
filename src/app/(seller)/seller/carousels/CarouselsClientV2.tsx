@@ -104,6 +104,8 @@ export interface CarouselsClientV2Props {
   hideHeader?: boolean;
   /** Página do bot: carrossel novo fica só neste bot (em teste: só a conta proprietária) */
   botId?: string;
+  /** Bot com o Tema XDs: mostra as opções de visual do tema no formulário */
+  xdsTheme?: boolean;
 }
 
 export default function CarouselsClientV2({
@@ -112,6 +114,7 @@ export default function CarouselsClientV2({
   storeProducts,
   hideHeader = false,
   botId,
+  xdsTheme = false,
 }: CarouselsClientV2Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -804,6 +807,7 @@ export default function CarouselsClientV2({
       {/* 6. Modal de Criação / Edição de Carrossel Padrão */}
       <CarouselFormModal
         botId={botId}
+        xdsTheme={xdsTheme}
         isOpen={isCreateModalOpen || !!editingCarousel}
         onClose={() => {
           setIsCreateModalOpen(false);
@@ -829,6 +833,7 @@ export default function CarouselsClientV2({
           rankingCarousel={rankingCarousel}
           storeProducts={storeProducts}
           carouselsInOrder={standardCarousels.map((c) => ({ id: c.id, name: c.name }))}
+          xdsTheme={xdsTheme}
           onSuccess={(msg) => {
             showToast(msg);
             setIsRankingModalOpen(false);
@@ -878,6 +883,7 @@ export default function CarouselsClientV2({
 // ==========================================
 interface CarouselFormModalProps {
   botId?: string;
+  xdsTheme?: boolean;
   isOpen: boolean;
   onClose: () => void;
   carousel: StandardCarousel | null;
@@ -887,6 +893,7 @@ interface CarouselFormModalProps {
 
 function CarouselFormModal({
   botId,
+  xdsTheme = false,
   isOpen,
   onClose,
   carousel,
@@ -1030,7 +1037,7 @@ function CarouselFormModal({
             />
 
             {/* Visual no Tema XDs (Destaque, cards grandes/pequenos, Coleção) */}
-            <XdsCarouselOptions value={xds} onChange={setXds} />
+            {xdsTheme && <XdsCarouselOptions value={xds} onChange={setXds} />}
 
             {/* Produtos: associados no cadastro/edição de cada produto (aba Produtos), não aqui */}
             <div className="bg-[#1A1A1E] rounded-xl p-3 border border-white/5 flex items-start gap-2.5">
@@ -1083,6 +1090,7 @@ interface RankingFormModalProps {
   storeProducts: ProductOption[];
   /** Carrosséis na ordem da tela, para escolher onde o Top 15 fica */
   carouselsInOrder: { id: string; name: string }[];
+  xdsTheme?: boolean;
   onSuccess: (message: string) => void;
 }
 
@@ -1092,6 +1100,7 @@ function RankingFormModal({
   rankingCarousel,
   storeProducts,
   carouselsInOrder,
+  xdsTheme = false,
   onSuccess,
 }: RankingFormModalProps) {
   const [isPending, startTransition] = useTransition();
@@ -1278,9 +1287,11 @@ function RankingFormModal({
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-zinc-500">
-              No Tema XDs, os carrosséis de Destaque ficam sempre no topo.
-            </p>
+            {xdsTheme && (
+              <p className="text-[11px] text-zinc-500">
+                No Tema XDs, os carrosséis de Destaque ficam sempre no topo.
+              </p>
+            )}
           </div>
 
           {/* Indicador Visual / Ícone */}
@@ -1294,7 +1305,7 @@ function RankingFormModal({
           />
 
           {/* Cor do emblema com o número (Top 15 no Tema XDs) */}
-          <XdsBadgeColorPicker value={badgeColor} onChange={setBadgeColor} />
+          {xdsTheme && <XdsBadgeColorPicker value={badgeColor} onChange={setBadgeColor} />}
 
           {/* Lista de Produtos Selecionados (Até 15) */}
           <div className="space-y-3">

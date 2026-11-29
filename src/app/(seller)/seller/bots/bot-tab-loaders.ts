@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { getEffectiveBotAppearance } from "@/lib/miniapp/bot-appearance";
 import {
   products,
   categories,
@@ -48,6 +49,8 @@ export interface BotTabData {
     rankingCarousel: any;
     standardCarousels: any[];
     storeProducts: any[];
+    /** Bot com o Tema XDs: o formulário do carrossel mostra as opções de visual do tema */
+    xdsTheme?: boolean;
   };
   categoriesData?: {
     allCategories: any[];
@@ -302,10 +305,12 @@ export async function loadBotTabData(
                 columns: { id: true, title: true, price: true, badge: true },
               });
 
+        const botLook = currentBotId ? await getEffectiveBotAppearance(store.id, currentBotId).catch(() => null) : null;
         result.carouselsData = {
           rankingCarousel,
           standardCarousels,
           storeProducts,
+          xdsTheme: botLook?.theme === "xds",
         };
         break;
       }

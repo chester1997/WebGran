@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Search, MessageCircle } from "lucide-react";
 import { parseSupportConfig, openSupportLink } from "@/lib/support/support-helper";
@@ -23,11 +23,27 @@ export function XdsHeader({
     document.documentElement.classList.add("dark");
     document.documentElement.classList.remove("light");
   }, []);
+  // No alto: mesma cor do fundo. Ao rolar: fica por cima do conteúdo, com fundo desfocado e sombra
+  const ref = useRef<HTMLElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const scroller = (ref.current?.closest("main") as HTMLElement | null) || null;
+    const read = () => setScrolled((scroller ? scroller.scrollTop : window.scrollY) > 8);
+    read();
+    const target: HTMLElement | Window = scroller || window;
+    target.addEventListener("scroll", read, { passive: true });
+    return () => target.removeEventListener("scroll", read);
+  }, []);
   const initial = (name || "L").trim().charAt(0).toUpperCase();
   const support = parseSupportConfig(supportType, supportValue);
   const iconBtn = "w-10 h-10 rounded-full flex items-center justify-center text-zinc-200 hover:text-white hover:bg-white/10 active:scale-95 transition";
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#0d0e10]/90 backdrop-blur-xl">
+    <header
+      ref={ref}
+      className={`sticky top-0 z-40 w-full transition-[background-color,box-shadow,backdrop-filter] duration-200 ${
+        scrolled ? "bg-[#0d0e10]/80 backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.55)] border-b border-white/[0.06]" : "bg-transparent border-b border-transparent"
+      }`}
+    >
       <div className="w-full max-w-[560px] mx-auto px-4 pt-4 pb-3 flex items-center gap-2">
         <Link href={`/miniapp/${storeSlug}/profile`} className="mr-auto inline-flex items-center gap-3 min-w-0">
           {logoUrl ? (
