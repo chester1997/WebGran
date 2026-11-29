@@ -16,8 +16,10 @@ describe("Redesign V2 das abas do bot", () => {
         "visao-geral", "configuracao", "boas-vindas",
         "produtos", "categorias", "combos", "cupons",
         "banners", "carrosseis", "notificacoes",
-        "videos", "clips",
+        "clips",
       ]);
+      // A Biblioteca de Vídeos saiu do bot e fica na sidebar (seção Conteúdo)
+      expect(ids).not.toContain("videos");
     });
 
     it("esconde Categorias para quem não é admin, como a navegação clássica", () => {

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { db } from "@/db";
 import { telegramBots, stores, telegramCustomers, orders, telegramMessages, botStartEvents, products } from "@/db/schema";
 import { eq, and, desc, asc, or, isNull, notLike } from "drizzle-orm";
@@ -44,6 +44,8 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
     notFound();
   }
 
+  // A Biblioteca de Vídeos saiu do bot: agora fica na sidebar, servindo a loja toda (bots e Loja Web)
+  if (tab === "videos") redirect("/seller/videos");
   const currentTab = tab || "visao-geral";
 
   // Consultas independentes em paralelo (antes rodavam uma depois da outra)

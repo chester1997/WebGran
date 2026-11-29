@@ -24,7 +24,6 @@ import WelcomeClient from "@/app/(seller)/seller/boas-vindas/WelcomeClient";
 import BannersClient from "@/app/(seller)/seller/banners/BannersClient";
 import ProductsListClient from "@/app/(seller)/seller/products/ProductsListClient";
 import CombosClient from "@/app/(seller)/seller/combos/CombosClient";
-import VideosClient from "@/app/(seller)/seller/videos/VideosClient";
 import CarouselsClient from "@/app/(seller)/seller/carousels/CarouselsClient";
 import CategoriesClient from "@/app/(seller)/seller/categories/CategoriesClient";
 import ClipsClient from "@/app/(seller)/seller/bot/clips/ClipsClient";
@@ -34,7 +33,6 @@ import WelcomeClientV2 from "@/app/(seller)/seller/boas-vindas/WelcomeClientV2";
 import BannersClientV2 from "@/app/(seller)/seller/banners/BannersClientV2";
 import ProductsListClientV2 from "@/app/(seller)/seller/products/ProductsListClientV2";
 import CombosClientV2 from "@/app/(seller)/seller/combos/CombosClientV2";
-import VideoLibraryClientV2 from "@/app/(seller)/seller/videos/VideoLibraryClientV2";
 import CarouselsClientV2 from "@/app/(seller)/seller/carousels/CarouselsClientV2";
 import CategoriesClientV2 from "@/app/(seller)/seller/categories/CategoriesClientV2";
 import ClipsClientV2 from "@/app/(seller)/seller/bot/clips/ClipsClientV2";
@@ -149,7 +147,6 @@ export default function SingleBotClient({
   const BannersTab = (useRedesignV2 ? BannersClientV2 : BannersClient) as typeof BannersClient;
   const ProductsListTab = (useRedesignV2 ? ProductsListClientV2 : ProductsListClient) as typeof ProductsListClient;
   const CombosTab = (useRedesignV2 ? CombosClientV2 : CombosClient) as typeof CombosClient;
-  const VideosTab = (useRedesignV2 ? VideoLibraryClientV2 : VideosClient) as typeof VideosClient;
   const CarouselsTab = (useRedesignV2 ? CarouselsClientV2 : CarouselsClient) as React.ComponentType<React.ComponentProps<typeof CarouselsClient> & { botId?: string; xdsTheme?: boolean }>;
   const CategoriesTab = (useRedesignV2 ? CategoriesClientV2 : CategoriesClient) as typeof CategoriesClient;
   const ClipsTab = (useRedesignV2 ? ClipsClientV2 : ClipsClient) as typeof ClipsClient;
@@ -552,21 +549,6 @@ export default function SingleBotClient({
           <div className="flex items-center justify-center p-12 text-zinc-400">
             <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#3984FF]" />
             <span>Carregando Combos...</span>
-          </div>
-        )
-      )}
-
-      {activeTab === "videos" && (
-        tabCache.videosData ? (
-          <VideosTab
-            initialVideos={tabCache.videosData.videos}
-            initialUsage={tabCache.videosData.usage}
-            hideHeader={true}
-          />
-        ) : (
-          <div className="flex items-center justify-center p-12 text-zinc-400">
-            <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#3984FF]" />
-            <span>Carregando Biblioteca de Vídeos...</span>
           </div>
         )
       )}

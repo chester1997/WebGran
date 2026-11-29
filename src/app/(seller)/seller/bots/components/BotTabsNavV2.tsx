@@ -9,7 +9,6 @@ import {
   SolarSellerBannersIcon,
   SolarSellerProductsIcon,
   SolarSellerCombosIcon,
-  SolarSellerVideosIcon,
   SolarSellerCarouselsIcon,
   SolarSellerCategoriesIcon,
   SolarSellerClipsIcon,
@@ -81,7 +80,6 @@ export function buildBotTabGroupsV2(opts: { isAdmin: boolean; mode?: string; sho
         id: "midia",
         label: "Mídia",
         tabs: [
-          { id: "videos", label: "Biblioteca de Vídeos", icon: SolarSellerVideosIcon },
           { id: "clips", label: "Clipes", icon: SolarSellerClipsIcon },
         ],
       }

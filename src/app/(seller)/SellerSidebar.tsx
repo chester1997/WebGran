@@ -291,6 +291,31 @@ export default function SellerSidebar({
         </div>
 
         {/* ==================================================== */}
+        {/* CONTEÚDO (EXCLUSIVO PROPRIETÁRIO): ferramentas da loja */}
+        {/* toda, usadas pelos bots e pela Loja Web               */}
+        {/* ==================================================== */}
+        {isOwner && (
+          <div className="mt-[var(--section-label-margin-top,28px)]">
+            <div className="px-1 pb-2 flex items-center gap-2.5 select-none">
+              <span className="text-[10px] font-medium uppercase tracking-[0.05em] text-slate-400 shrink-0">
+                CONTEÚDO
+              </span>
+              <div className="h-px flex-1 bg-white/[0.08]" />
+            </div>
+            <div className="space-y-[var(--nav-item-gap,4px)] mt-1">
+              <SidebarNavItem
+                href="/seller/videos"
+                label="Biblioteca de Vídeos"
+                isActive={pathname === "/seller/videos" || pathname.startsWith("/seller/videos/")}
+                onClick={(e) => handleLinkClick(e, "/seller/videos")}
+                icon={SolarSellerVideosIcon}
+                accent="blue"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* ==================================================== */}
         {/* AUTOMAÇÕES (EXCLUSIVO PROPRIETÁRIO — Redesign V2)     */}
         {/* ==================================================== */}
         {(isOwner || webStore) && (
