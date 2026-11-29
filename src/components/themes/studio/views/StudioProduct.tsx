@@ -1,4 +1,5 @@
 import React from "react";
+import { accessInBot } from "@/lib/orders/access-scope";
 import { db } from "@/db";
 import { products, telegramBots, accesses, productVideos, clips } from "@/db/schema";
 import { eq, and, ne, desc, asc } from "drizzle-orm";
@@ -138,7 +139,9 @@ export async function StudioProduct({
           eq(accesses.storeId, store.id),
           eq(accesses.customerId, session.customerId),
           eq(accesses.productId, product.id),
-          eq(accesses.status, 'ACTIVE')
+          eq(accesses.status, 'ACTIVE'),
+          // Liberação só no bot onde comprou
+          accessInBot(effectiveBotId)
         )
       })
       : Promise.resolve(null),

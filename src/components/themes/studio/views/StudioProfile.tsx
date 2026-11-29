@@ -1,5 +1,6 @@
 "use client";
 
+import { botScopedKey } from "@/lib/miniapp/current-bot";
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Settings, HelpCircle, FileText, ChevronRight, Bookmark, LibraryBig } from "lucide-react";
@@ -23,7 +24,7 @@ export function StudioProfile({ storeSlug }: { storeSlug: string }) {
 
     // Load favorites count from localStorage
     try {
-      const storedFavs = localStorage.getItem(`webgran_favorites_${storeSlug}`);
+      const storedFavs = localStorage.getItem(botScopedKey(`webgran_favorites_${storeSlug}`, storeSlug));
       if (storedFavs) {
         const parsed = JSON.parse(storedFavs);
         if (Array.isArray(parsed)) {

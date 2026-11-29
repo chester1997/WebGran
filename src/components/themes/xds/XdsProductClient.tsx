@@ -1,5 +1,6 @@
 "use client";
 
+import { botScopedKey } from "@/lib/miniapp/current-bot";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -80,7 +81,7 @@ export function XdsProductClient({
   const [copied, setCopied] = useState(false);
   const deliveryRef = useRef<HTMLDivElement>(null);
 
-  const favoritesKey = `webgran_favorites_${storeSlug}`;
+  const favoritesKey = botScopedKey(`webgran_favorites_${storeSlug}`, storeSlug);
   const isVideo = product.deliveryType === "product_video";
 
   useEffect(() => {

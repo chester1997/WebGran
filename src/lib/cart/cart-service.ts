@@ -1,8 +1,10 @@
 import { db } from "@/db";
 import { carts, cartItems, products, combos, telegramCustomers } from "@/db/schema";
-import { eq, and, or, inArray, sql } from "drizzle-orm";
+import { eq, and, or, inArray, sql, isNull } from "drizzle-orm";
 import { ComboService } from "@/lib/combos/combo-service";
 import type { AppliedTierSummary, NextTierProgress } from "@/lib/combos/pricing-engine";
+import { currentCartBotId } from "./cart-bot-context";
+export { currentCartBotId, enterCartBot, runWithCartBot } from "./cart-bot-context";
 
 export interface CartItemDTO {
   id: string; // Product or Combo UUID
@@ -65,13 +67,15 @@ export class CartService {
       throw new Error("storeId e customerId são obrigatórios para identificar o carrinho.");
     }
 
-    const existingCart = await db.query.carts.findFirst({
-      where: and(
-        eq(carts.storeId, storeId),
-        eq(carts.customerId, customerId)
-      ),
-    });
+    // Cada bot tem o seu carrinho (o bot vem do webhook ou da sessão do Mini App)
+    const botId = currentCartBotId();
+    const where = and(
+      eq(carts.storeId, storeId),
+      eq(carts.customerId, customerId),
+      botId ? eq(carts.botId, botId) : isNull(carts.botId)
+    );
 
+    const existingCart = await db.query.carts.findFirst({ where });
     if (existingCart) {
       return existingCart;
     }
@@ -82,9 +86,10 @@ export class CartService {
       .values({
         storeId,
         customerId,
+        botId,
       })
       .onConflictDoNothing({
-        target: [carts.storeId, carts.customerId],
+        target: [carts.storeId, carts.customerId, carts.botId],
       })
       .returning();
 
@@ -93,12 +98,7 @@ export class CartService {
     }
 
     // If onConflictDoNothing returned empty, fetch the concurrent record
-    const refetched = await db.query.carts.findFirst({
-      where: and(
-        eq(carts.storeId, storeId),
-        eq(carts.customerId, customerId)
-      ),
-    });
+    const refetched = await db.query.carts.findFirst({ where });
 
     if (!refetched) {
       throw new Error("Não foi possível inicializar o carrinho no banco de dados.");

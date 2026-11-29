@@ -1,5 +1,6 @@
 "use client";
 
+import { botScopedKey } from "@/lib/miniapp/current-bot";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -86,7 +87,7 @@ export function StudioProductClient({
   const [isPaid, setIsPaid] = useState(false);
 
   // Storage key for Favorites
-  const favoritesKey = `webgran_favorites_${storeSlug}`;
+  const favoritesKey = botScopedKey(`webgran_favorites_${storeSlug}`, storeSlug);
 
   useEffect(() => {
     setClientHasAccess(hasAccess);

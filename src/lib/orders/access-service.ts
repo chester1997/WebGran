@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { accessInBot } from "@/lib/orders/access-scope";
 import { accesses, products } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
 
@@ -53,12 +54,14 @@ export class AccessService {
       .returning();
   }
 
-  static async getCustomerAccesses(storeId: string, customerId: string) {
+  static async getCustomerAccesses(storeId: string, customerId: string, botId?: string | null) {
     const list = await db.query.accesses.findMany({
       where: and(
         eq(accesses.storeId, storeId),
         eq(accesses.customerId, customerId),
-        inArray(accesses.status, ['ACTIVE', 'PENDING', 'FAILED'])
+        inArray(accesses.status, ['ACTIVE', 'PENDING', 'FAILED']),
+        // Só o que foi comprado neste bot
+        accessInBot(botId)
       ),
       with: {
         product: true,

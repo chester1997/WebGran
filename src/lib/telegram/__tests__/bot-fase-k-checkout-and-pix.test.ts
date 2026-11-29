@@ -241,6 +241,7 @@ describe("WebGran — Fase K: Checkout, Carrinho e Pix no Telegram", () => {
         storeId: "store-k-test",
         customerId: "cust-1",
         storeSlug: "loja-teste-k",
+        originBotId: null,
         items: [
           {
             id: "prod-1",

@@ -1,5 +1,6 @@
 "use client";
 
+import { botScopedKey } from "@/lib/miniapp/current-bot";
 import React, { useState, useEffect } from "react";
 import { Heart } from "lucide-react";
 import Link from "next/link";
@@ -11,7 +12,7 @@ export function StudioFavorites({ storeSlug }: { storeSlug: string }) {
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem(`webgran_favorites_${storeSlug}`);
+      const stored = localStorage.getItem(botScopedKey(`webgran_favorites_${storeSlug}`, storeSlug));
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {

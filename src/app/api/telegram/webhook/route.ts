@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { enterCartBot } from "@/lib/cart/cart-bot-context";
 import { NextRequest, NextResponse, after } from "next/server";
 import { StoreResolver } from "@/lib/telegram/resolver";
 import { TelegramBotService } from "@/lib/telegram/bot";
@@ -155,6 +156,8 @@ export async function POST(req: NextRequest) {
     }
 
     const { store, token, bot } = resolved;
+    // Carrinho deste bot (cada bot da loja tem o seu) em tudo que esta mensagem fizer
+    enterCartBot(resolved.bot.id);
     update = await req.json();
     // Toda mensagem do bot (não só as de fluxo) aproveita para remover acessos vencidos
     scheduleExpiryTick();

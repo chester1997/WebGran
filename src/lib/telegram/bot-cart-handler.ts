@@ -1,5 +1,6 @@
 import { TelegramBotService } from "./bot";
 import { CartService, CartDTO } from "@/lib/cart/cart-service";
+import { currentCartBotId } from "@/lib/cart/cart-bot-context";
 import { ComboService, ActiveComboDTO, ActiveProgressivePromotionDTO } from "@/lib/combos/combo-service";
 import { db } from "@/db";
 import { products, telegramCustomers } from "@/db/schema";
@@ -1034,7 +1035,7 @@ export async function formatAccessesMessage(
   });
 
   const accessesList = customer
-    ? await AccessService.getCustomerAccesses(store.id, customer.id)
+    ? await AccessService.getCustomerAccesses(store.id, customer.id, currentCartBotId())
     : [];
 
   if (accessesList.length === 0) {
@@ -1558,6 +1559,8 @@ export async function handleCartCallbackQuery(
         storeId: ctx.store.id,
         customerId: customer.id,
         storeSlug: ctx.store.slug,
+        // Pedido fica no bot onde foi feito (a liberação vale só nele)
+        originBotId: ctx.botId || currentCartBotId(),
         items: cart.items.map((i) => ({
           id: i.id,
           quantity: i.quantity,

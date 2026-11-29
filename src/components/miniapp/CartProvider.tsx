@@ -1,5 +1,6 @@
 "use client";
 
+import { readMiniAppBot, useMiniAppBot } from "@/lib/miniapp/current-bot";
 import React, {
   createContext,
   useContext,
@@ -143,6 +144,8 @@ function getAuthHeaders(storeSlug?: string): HeadersInit {
   }
   if (storeSlug) {
     headers["x-store-slug"] = storeSlug;
+    const bot = readMiniAppBot(storeSlug);
+    if (bot) headers["x-wg-bot-id"] = bot;
   }
   return headers;
 }
@@ -193,7 +196,9 @@ export function CartProvider({
   const [isSyncing, setIsSyncing] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
 
-  const storageKey = `webgran_cart_${storeSlug}`;
+  // Cada bot tem o seu carrinho
+  const botId = useMiniAppBot(storeSlug);
+  const storageKey = botId ? `webgran_cart_${storeSlug}_${botId}` : `webgran_cart_${storeSlug}`;
   const mutationSeqRef = useRef<number>(0);
   const hasSyncedInitialRef = useRef<boolean>(false);
   const itemsRef = useRef<CartItem[]>(items);
@@ -213,6 +218,9 @@ export function CartProvider({
   // 1. Initial Load: Read localStorage first for instant display, then sync with server
   useEffect(() => {
     let localItems: CartItem[] = [];
+    // Trocou de bot: começa do carrinho deste bot (não aproveita o do outro)
+    hasSyncedInitialRef.current = false;
+    setItems([]);
     try {
       const stored = localStorage.getItem(storageKey);
       if (stored) {
@@ -269,7 +277,7 @@ export function CartProvider({
           hasSyncedInitialRef.current = true;
 
           const serverItems: ServerCartItem[] = data.cart.items || [];
-          const migrationKey = `webgran_cart_migrated_${storeSlug}`;
+          const migrationKey = botId ? `webgran_cart_migrated_${storeSlug}_${botId}` : `webgran_cart_migrated_${storeSlug}`;
           const alreadyMigrated = typeof window !== "undefined" && localStorage.getItem(migrationKey) === "true";
 
           // If there are local items present that have NEVER been migrated yet, sync them once

@@ -21,7 +21,8 @@ export async function GET(
     const videos = await ProductVideoService.listCustomerProductVideos(
       session.storeId,
       session.customerId,
-      productId
+      productId,
+      { botId: session.originBotId || null }
     );
 
     return NextResponse.json({

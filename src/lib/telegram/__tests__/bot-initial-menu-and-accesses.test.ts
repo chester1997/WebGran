@@ -203,7 +203,7 @@ describe("WebGran — Initial Bot Menu, Accesses and Progressive Offers Verifica
       const result = await formatAccessesMessage(store, 999, miniAppUrl);
 
       expect(mockDb.query.telegramCustomers.findFirst).toHaveBeenCalled();
-      expect(AccessService.getCustomerAccesses).toHaveBeenCalledWith(store.id, "cust-777");
+      expect(AccessService.getCustomerAccesses).toHaveBeenCalledWith(store.id, "cust-777", null);
       expect(result.text).toContain("Canal VIP Séries Exclusivas");
       expect(result.text).toContain("Você possui *1* produto liberado");
 

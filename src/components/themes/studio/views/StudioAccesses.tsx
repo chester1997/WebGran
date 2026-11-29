@@ -41,7 +41,7 @@ export async function StudioAccesses({ storeSlug }: { storeSlug: string }) {
     }
   }
 
-  const accesses = customerId ? await AccessService.getCustomerAccesses(store.id, customerId) : [];
+  const accesses = customerId ? await AccessService.getCustomerAccesses(store.id, customerId, session.originBotId) : [];
 
   // Pre-resolve destination URLs in parallel for active items
   const accessesWithDestinations = await Promise.all(

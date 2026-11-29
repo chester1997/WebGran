@@ -358,10 +358,12 @@ export const carts = pgTable('carts', {
   id: uuid('id').primaryKey().defaultRandom(),
   storeId: uuid('store_id').notNull().references(() => stores.id, { onDelete: 'cascade' }),
   customerId: uuid('customer_id').notNull().references(() => telegramCustomers.id, { onDelete: 'cascade' }),
+  /** Bot do carrinho (cada bot da loja tem o seu); vazio = carrinho antigo, de antes da separação */
+  botId: uuid('bot_id').references(() => telegramBots.id, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 }, (t) => ({
-  storeCustomerUnique: uniqueIndex('carts_store_customer_uidx').on(t.storeId, t.customerId),
+  storeCustomerUnique: uniqueIndex('carts_store_customer_bot_uidx').on(t.storeId, t.customerId, t.botId),
   storeCustomerIdx: index('carts_store_customer_idx').on(t.storeId, t.customerId),
 }));
 

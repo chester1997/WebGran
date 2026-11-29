@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberMiniAppBot } from "@/lib/miniapp/current-bot";
 import { createContext, useContext, useEffect, useState, useMemo, Suspense, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { CartProvider } from "@/components/miniapp/CartProvider";
@@ -257,6 +258,7 @@ export function MiniAppProviders({ children, storeSlug }: { children: React.Reac
               .then((data) => {
                 if (data?.success && data?.user) {
                   authSent = true;
+                  rememberMiniAppBot(storeSlug, data?.bot?.id);
                   const mergedUser = normalizeUser(tgClientUser, data.user);
                   if (mergedUser) saveUser(mergedUser);
                   if (!authRefreshedRef.current) {
@@ -301,6 +303,7 @@ export function MiniAppProviders({ children, storeSlug }: { children: React.Reac
                 .then((res) => res.json())
                 .then((data) => {
                   if (data?.success && data?.user) {
+                    rememberMiniAppBot(storeSlug, data?.bot?.id);
                     const previewUser = normalizeUser(wa?.initDataUnsafe?.user, data.user);
                     if (previewUser) saveUser(previewUser);
                     if (!authRefreshedRef.current) {

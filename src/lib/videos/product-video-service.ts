@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { accessInBot } from "@/lib/orders/access-scope";
 import {
   productVideos,
   productVideoAssignments,
@@ -637,7 +638,7 @@ export class ProductVideoService {
   /**
    * Lists videos assigned to a product that the customer has active access to.
    */
-  static async listCustomerProductVideos(storeId: string, customerId: string, productId: string, opts: { accessGranted?: boolean } = {}) {
+  static async listCustomerProductVideos(storeId: string, customerId: string, productId: string, opts: { accessGranted?: boolean; botId?: string | null } = {}) {
     const now = new Date();
     // Loja Web com VIP ativo: o acesso já foi conferido por quem chamou (o Mini App nunca passa isso)
     const accessRecord = opts.accessGranted ? { expiresAt: null } : await db.query.accesses.findFirst({
@@ -645,7 +646,9 @@ export class ProductVideoService {
         eq(accesses.storeId, storeId),
         eq(accesses.customerId, customerId),
         eq(accesses.productId, productId),
-        eq(accesses.status, "ACTIVE")
+        eq(accesses.status, "ACTIVE"),
+        // Liberação só no bot onde comprou
+        accessInBot(opts.botId)
       ),
     });
 
@@ -735,7 +738,7 @@ export class ProductVideoService {
     videoId: string,
     productId?: string,
     triggerToken?: string | null,
-    opts: { accessGranted?: boolean } = {}
+    opts: { accessGranted?: boolean; botId?: string | null } = {}
   ) {
     // 1. Find Product Video
     const video = await db.query.productVideos.findFirst({
@@ -819,7 +822,8 @@ export class ProductVideoService {
             eq(accesses.storeId, storeId),
             eq(accesses.customerId, customerId),
             eq(accesses.productId, pid),
-            eq(accesses.status, "ACTIVE")
+            eq(accesses.status, "ACTIVE"),
+            accessInBot(opts.botId)
           ),
         });
 

@@ -27,7 +27,8 @@ export async function GET(
       session.customerId,
       videoId,
       productId,
-      triggerToken
+      triggerToken,
+      { botId: session.originBotId || null }
     );
 
     return NextResponse.json({

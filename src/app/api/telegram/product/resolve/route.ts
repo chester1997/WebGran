@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { accessInBot } from "@/lib/orders/access-scope";
 import { db } from "@/db";
 import { products, stores, accesses, productVideoAssignments, productVideos } from "@/db/schema";
 import { eq, and, asc } from "drizzle-orm";
@@ -68,7 +69,8 @@ export async function POST(req: NextRequest) {
           eq(accesses.storeId, store.id),
           eq(accesses.customerId, customerId),
           eq(accesses.productId, product.id),
-          eq(accesses.status, 'ACTIVE')
+          eq(accesses.status, 'ACTIVE'),
+          accessInBot(originBotId)
         ),
         with: {
           product: true

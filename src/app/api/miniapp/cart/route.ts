@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMiniAppSession, resolveMiniAppCustomerSession } from "@/lib/telegram/session";
 import { CartService } from "@/lib/cart/cart-service";
+import { enterCartBot } from "@/lib/cart/cart-bot-context";
 import { db } from "@/db";
-import { stores } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { stores, telegramBots } from "@/db/schema";
+import { eq, and } from "drizzle-orm";
 
 async function authenticateSession(req: NextRequest, storeSlugParam?: string | null) {
   let session = await getMiniAppSession();
@@ -28,6 +29,18 @@ async function authenticateSession(req: NextRequest, storeSlugParam?: string | n
       return { error: "Acesso negado: a sessão atual não pertence a esta loja.", status: 403 };
     }
   }
+
+  // Carrinho do bot aberto agora (cabeçalho do Mini App, se o bot for desta loja; senão, o da sessão)
+  let botId = session.originBotId || null;
+  const headerBot = req.headers.get("x-wg-bot-id");
+  if (headerBot && /^[0-9a-f-]{36}$/i.test(headerBot) && headerBot !== botId) {
+    const owned = await db.query.telegramBots.findFirst({
+      where: and(eq(telegramBots.id, headerBot), eq(telegramBots.storeId, session.storeId)),
+      columns: { id: true },
+    });
+    if (owned) botId = owned.id;
+  }
+  enterCartBot(botId);
 
   return { session };
 }
