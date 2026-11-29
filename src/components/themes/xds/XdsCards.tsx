@@ -70,7 +70,7 @@ function XdsProductCard({ storeSlug, product, widthClass, aspectClass, cover }: 
         <ProductCoverImage src={product.coverUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
         {cover}
       </Link>
-      <Link href={href(storeSlug, product)} className="block mt-2 text-[13px] font-medium text-white leading-tight line-clamp-2 min-h-[2.5em]">
+      <Link href={href(storeSlug, product)} className="mt-2 text-[13px] font-medium text-white leading-tight line-clamp-2 h-[2.5em] break-words">
         {product.title}
       </Link>
       <div className="mt-1.5 flex items-center justify-between gap-2">
