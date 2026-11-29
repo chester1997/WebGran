@@ -30,7 +30,6 @@ import {
   ExternalLink,
 } from "lucide-react";
 import {
-  PageHeader,
   StatCard,
   Toolbar,
   SearchInput,
@@ -47,6 +46,8 @@ import { getVideoAssignedCount } from "./video-assignment";
 import { ProductVideoPlayer } from "@/components/miniapp/ProductVideoPlayer";
 import { VideoPlanUpgradeModal } from "@/components/billing/VideoPlanUpgradeModal";
 import { InlineVideoLibraryOnboarding } from "./InlineVideoLibraryOnboarding";
+import SellerPageHeader from "@/components/layout/SellerPageHeader";
+import { HeaderMeta } from "@/components/layout/HeaderMeta";
 import { GenerateDeepLinkModal } from "@/components/seller/GenerateDeepLinkModal";
 import { BatchUploadQueue, BatchUploadItem } from "@/lib/upload/batch-upload-manager";
 
@@ -655,7 +656,8 @@ export default function VideoLibraryClientV2({
     return (
       <div className="w-full space-y-6 pb-16">
         {!hideHeader && (
-          <PageHeader
+          <SellerPageHeader
+            portalId="seller-page-header-portal"
             title="Biblioteca de Vídeos"
             subtitle="Habilite o armazenamento em nuvem para entregar conteúdos e vídeos aos seus clientes."
           />
@@ -672,18 +674,15 @@ export default function VideoLibraryClientV2({
 
   return (
     <div className="space-y-6 w-full min-w-0 pb-16">
-      {/* 1. Header Padronizado V2 */}
+      {/* 1. Header fixo no topo do painel (portal), igual a Pedidos e Financeiro */}
       {!hideHeader && (
-        <PageHeader
+        <SellerPageHeader
+          portalId="seller-page-header-portal"
           title="Biblioteca de Vídeos"
+          badge={<HeaderMeta value={stats.total} label={stats.total === 1 ? "vídeo cadastrado" : "vídeos cadastrados"} />}
           subtitle="Gerencie seus vídeos na nuvem com entrega segura e streaming de alta velocidade."
-          badge={
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-blue-500/15 text-blue-400 border border-blue-500/30">
-              {stats.total} {stats.total === 1 ? "vídeo cadastrado" : "vídeos cadastrados"}
-            </span>
-          }
           actions={
-            <div className="flex items-center gap-2">
+            <>
               <Button
                 variant="secondary"
                 size="md"
@@ -702,7 +701,7 @@ export default function VideoLibraryClientV2({
               >
                 Adicionar vídeo
               </Button>
-            </div>
+            </>
           }
         />
       )}

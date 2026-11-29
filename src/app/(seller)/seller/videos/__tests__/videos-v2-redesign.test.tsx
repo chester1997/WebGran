@@ -3,6 +3,13 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 // Mock das dependências de Next e serviços
+// O header vai por portal para o topo fixo do painel; no render estático, mostra inline.
+vi.mock("@/components/layout/SellerPageHeader", () => ({
+  default: ({ title, badge, subtitle, actions }: any) => (
+    <header data-portal="seller-page-header-portal">{title}{badge}{subtitle}{actions}</header>
+  ),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     refresh: vi.fn(),
@@ -238,7 +245,7 @@ describe("ETAPA 4.6 — REDESIGN V2 DA BIBLIOTECA DE VÍDEOS (/seller/videos & /
       );
 
       expect(html).toContain("Biblioteca de Vídeos");
-      expect(html).toContain("2 vídeos cadastrados");
+      expect(html).toContain(">2</span>vídeos cadastrados");
       expect(html).toContain("Atualizar");
       expect(html).toContain("Adicionar vídeo");
     });
