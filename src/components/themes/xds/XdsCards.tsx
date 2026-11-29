@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
@@ -117,19 +118,19 @@ export function XdsFeatured({ storeSlug, products, seconds = 5 }: { storeSlug: s
         onTouchEnd={resume}
         onMouseEnter={pause}
         onMouseLeave={resume}
-        className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory px-[28px] scroll-px-[28px]"
+        className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory px-[16px] scroll-px-[16px]"
       >
         {products.map((p, i) => (
           <Link
             key={p.id}
             href={href(storeSlug, p)}
             aria-label={p.title}
-            className="relative snap-center shrink-0 w-[calc(100%-56px)] aspect-[4/5] rounded-[10px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.08]"
+            className="relative snap-center shrink-0 w-[calc(100%-32px)] aspect-[3/4] rounded-[12px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.08]"
           >
             <ProductCoverImage src={p.coverUrl || p.bannerUrl} alt={p.title} aspectRatioClass="" priority={i === 0} className="w-full h-full object-cover" />
             <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
             <span className="absolute inset-x-0 bottom-0 p-4 text-center">
-              <span className="block text-[19px] font-extrabold uppercase tracking-wide text-white leading-tight line-clamp-2 drop-shadow">{p.title}</span>
+              <span className="block text-[21px] font-extrabold uppercase tracking-wide text-white leading-tight line-clamp-2 drop-shadow">{p.title}</span>
               <span className="block mt-1.5 text-[13px] text-zinc-200">{money(p.price)}</span>
             </span>
           </Link>
@@ -184,35 +185,41 @@ export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }
         </div>
       </div>
 
-      {open && (
-        <div className="fixed inset-0 z-[80] flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title.trim() || subtitle || "Coleção"}>
-          <button type="button" aria-label="Fechar" onClick={() => setOpen(false)} className="absolute inset-0 bg-black/70" />
-          <div className="relative w-full max-w-[560px] max-h-[85dvh] overflow-y-auto rounded-t-[16px] bg-[#141518] border-t border-white/10 p-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
-            <div className="flex items-start gap-3 mb-4">
-              <div className="mr-auto min-w-0">
-                <p className="text-[18px] font-bold text-white leading-tight">{title.trim() || subtitle || "Coleção"}</p>
-                <p className="text-[12px] text-zinc-400 mt-0.5">
-                  {subtitle || "Coleção"} · {products.length} {products.length === 1 ? "título" : "títulos"}
-                </p>
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[120] flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title.trim() || subtitle || "Coleção"}>
+            <button type="button" aria-label="Fechar" onClick={() => setOpen(false)} className="absolute inset-0 bg-black/70" />
+            <div className="relative w-full max-w-[560px] max-h-[85dvh] flex flex-col rounded-t-[16px] bg-[#141518] border-t border-white/10 overflow-hidden">
+              {/* Nome e X fixos; só os produtos rolam por baixo */}
+              <div className="shrink-0 flex items-start gap-3 px-4 pt-4 pb-3 border-b border-white/[0.06] bg-[#141518]">
+                <div className="mr-auto min-w-0">
+                  <p className="text-[18px] font-bold text-white leading-tight">{title.trim() || subtitle || "Coleção"}</p>
+                  <p className="text-[12px] text-zinc-400 mt-0.5">
+                    {subtitle || "Coleção"} · {products.length} {products.length === 1 ? "título" : "títulos"}
+                  </p>
+                </div>
+                <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white shrink-0">
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white">
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(28px+env(safe-area-inset-bottom,0px))]">
+                <div className="grid grid-cols-3 gap-2.5">
+                  {products.map((p) => (
+                    <Link key={p.id} href={href(storeSlug, p)} className="block">
+                      <span className="block aspect-[2/3] rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06]">
+                        <ProductCoverImage src={p.coverUrl} alt={p.title} aspectRatioClass="" className="w-full h-full object-cover" />
+                      </span>
+                      <span className="block mt-1.5 text-[11.5px] font-medium text-zinc-200 leading-tight line-clamp-2">{p.title}</span>
+                      <span className="block text-[11px] text-zinc-500">{money(p.price)}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
             </div>
-            <div className="grid grid-cols-3 gap-2.5">
-              {products.map((p) => (
-                <Link key={p.id} href={href(storeSlug, p)} className="block">
-                  <span className="block aspect-[2/3] rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06]">
-                    <ProductCoverImage src={p.coverUrl} alt={p.title} aspectRatioClass="" className="w-full h-full object-cover" />
-                  </span>
-                  <span className="block mt-1.5 text-[11.5px] font-medium text-zinc-200 leading-tight line-clamp-2">{p.title}</span>
-                  <span className="block text-[11px] text-zinc-500">{money(p.price)}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </section>
   );
 }

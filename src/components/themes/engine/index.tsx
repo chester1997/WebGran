@@ -94,6 +94,13 @@ export async function ThemeEngineProfile({ storeSlug }: { storeSlug: string }) {
 }
 
 export async function ThemeEngineProduct({ storeSlug, productSlug, originBotId }: { storeSlug: string; productSlug: string; originBotId?: string | null }) {
+  // Tema XDs do bot (Bot → Temas): página do produto no estilo do tema
+  const xdsStore = await getStoreBySlug(storeSlug);
+  const look = xdsStore ? await getEffectiveBotAppearance(xdsStore.id, originBotId).catch(() => null) : null;
+  if (look?.theme === "xds") {
+    const { StudioProduct } = await import("../studio/views/StudioProduct");
+    return <StudioProduct storeSlug={storeSlug} productSlug={productSlug} originBotId={originBotId} xds />;
+  }
   const theme = await getResolvedThemeSlug(storeSlug);
   if (theme === 'studio') {
     const { StudioProduct } = await import("../studio/views/StudioProduct");

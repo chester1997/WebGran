@@ -104,7 +104,7 @@ export async function XdsHome({
   return (
     <div className="w-full pb-4">
       <MiniAppAccent storeSlug={storeSlug} color={accentColor} />
-      <XdsHeader storeSlug={storeSlug} name={name} logoUrl={logo} />
+      <XdsHeader storeSlug={storeSlug} name={name} logoUrl={logo} supportType={store.supportType} supportValue={store.supportValue} />
       <XdsCategoryChips storeSlug={storeSlug} categories={cats} />
 
       <div className="mt-4 space-y-7">

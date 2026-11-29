@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { House, Heart, Clapperboard, Search, ShoppingBag, MessageCircle, type LucideIcon } from "lucide-react";
+import { House, Clapperboard, ShoppingBag, type LucideIcon } from "lucide-react";
 import { CartBadge } from "../studio/components/CartBadge";
 
 interface Item {
@@ -33,13 +33,11 @@ export function XdsBottomNav({
   onSupport: () => void;
   onNavigate: (e: React.MouseEvent<HTMLAnchorElement>, href: string) => void;
 }) {
+  // Só Início, Acessos e Carrinho (Busca e Suporte ficam no topo da tela inicial)
   const items: Item[] = [
-    { label: "Início", href: basePath, icon: House, active: active.home, fillable: true },
-    { label: "Favoritos", href: `${basePath}/favorites`, icon: Heart, active: active.favorites, fillable: true },
+    { label: "Início", href: basePath, icon: House, active: active.home },
     { label: "Acessos", href: `${basePath}/accesses`, icon: Clapperboard, active: active.accesses },
-    { label: "Busca", href: `${basePath}/search`, icon: Search, active: active.search },
-    { label: "Carrinho", href: `${basePath}/cart`, icon: ShoppingBag, active: active.cart, fillable: true, cart: true },
-    ...(hasSupport ? [{ label: "Suporte", icon: MessageCircle, active: false, onClick: onSupport } as Item] : []),
+    { label: "Carrinho", href: `${basePath}/cart`, icon: ShoppingBag, active: active.cart, cart: true },
   ];
 
   return (
@@ -47,7 +45,7 @@ export function XdsBottomNav({
       aria-label="Navegação inferior"
       className="fixed bottom-0 left-0 right-0 z-50 w-full bg-[#141519] border-t border-white/[0.07] pb-[env(safe-area-inset-bottom,0px)] select-none"
     >
-      <div className={`mx-auto grid ${hasSupport ? "grid-cols-6 max-w-[560px]" : "grid-cols-5 max-w-[500px]"} h-[62px] items-center`}>
+      <div className="mx-auto grid grid-cols-3 max-w-[420px] h-[62px] items-center">
         {items.map((it) => {
           const Icon = it.icon;
           const inner = (
@@ -55,8 +53,8 @@ export function XdsBottomNav({
               <span className="relative flex items-center justify-center">
                 <Icon
                   className={`w-[22px] h-[22px] transition-colors ${it.active ? "text-white" : "text-zinc-500 group-hover:text-zinc-300"}`}
-                  strokeWidth={it.active ? 2.2 : 1.8}
-                  fill={it.active && it.fillable ? "currentColor" : "none"}
+                  strokeWidth={it.active ? 2.3 : 1.7}
+                  fill="none"
                 />
                 {it.cart && <CartBadge active={it.active} />}
               </span>

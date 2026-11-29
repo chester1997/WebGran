@@ -1,10 +1,13 @@
 import React from "react";
 import { db } from "@/db";
-import { products, telegramBots, accesses, productVideos } from "@/db/schema";
-import { eq, and, ne, desc } from "drizzle-orm";
+import { products, telegramBots, accesses, productVideos, clips } from "@/db/schema";
+import { eq, and, ne, desc, asc } from "drizzle-orm";
 import Link from "next/link";
 import { ArrowLeft, PackageX } from "lucide-react";
 import { StudioProductClient } from "./StudioProductClient";
+import { XdsProductClient } from "../../xds/XdsProductClient";
+import { ProductVideoService } from "@/lib/videos/product-video-service";
+import { BunnyStreamService } from "@/lib/bunny/stream";
 import { getStoreBySlug } from "@/lib/store-cache";
 import { getMiniAppSession } from "@/lib/telegram/session";
 import { CatalogResolverService } from "@/lib/products/catalog-resolver";
@@ -13,11 +16,14 @@ import { inArray } from "drizzle-orm";
 export async function StudioProduct({
   storeSlug,
   productSlug,
-  originBotId: propOriginBotId
+  originBotId: propOriginBotId,
+  xds = false,
 }: {
   storeSlug: string;
   productSlug: string;
   originBotId?: string | null;
+  /** Tema XDs (Bot → Temas): mesma busca de dados, outra página */
+  xds?: boolean;
 }) {
   const store = await getStoreBySlug(storeSlug);
 
@@ -159,6 +165,54 @@ export async function StudioProduct({
   const botUsername = firstBot?.username || null;
   const now = new Date();
   const hasAccess = Boolean(accessRecord && (!accessRecord.expiresAt || new Date(accessRecord.expiresAt) > now));
+
+  if (xds) {
+    // Trailer = clip ligado ao produto; entrega = vídeos do produto (só nome e duração até a compra)
+    const [trailerClip, videoList] = await Promise.all([
+      db.query.clips.findFirst({
+        where: and(eq(clips.storeId, store.id), eq(clips.productId, product.id), eq(clips.status, "READY"), eq(clips.isActive, true)),
+        orderBy: [asc(clips.position)],
+        columns: { bunnyVideoId: true },
+      }).catch(() => null),
+      product.deliveryType === "product_video"
+        ? ProductVideoService.listProductVideos(store.id, product.id, true).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+    return (
+      <XdsProductClient
+        storeSlug={storeSlug}
+        product={{
+          id: product.id,
+          slug: product.slug,
+          title: product.title,
+          description: product.description,
+          shortDescription: product.shortDescription,
+          coverUrl: product.coverUrl,
+          bannerUrl: product.bannerUrl,
+          price: Number(product.price),
+          badge: product.badge,
+          duration: product.duration,
+          deliveryType: product.deliveryType,
+          category: product.category ? { name: product.category.name } : null,
+        }}
+        hasAccess={hasAccess}
+        accessId={accessRecord?.id || null}
+        botUsername={botUsername}
+        episodes={(videoList as any[])
+          .filter((v) => v.status === "READY" && v.active)
+          .map((v) => ({ id: v.id, title: v.title, durationSeconds: v.durationSeconds ?? null }))}
+        trailer={
+          trailerClip
+            ? {
+                playbackUrl: BunnyStreamService.getPlaybackUrl(trailerClip.bunnyVideoId),
+                directUrl: BunnyStreamService.getDirectStreamUrl(trailerClip.bunnyVideoId, "360p"),
+              }
+            : null
+        }
+        suggestions={recommendedProducts.map((p) => ({ id: p.id, slug: p.slug, title: p.title, coverUrl: p.coverUrl, price: Number(p.price) }))}
+      />
+    );
+  }
 
   return (
     <StudioProductClient

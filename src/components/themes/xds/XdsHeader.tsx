@@ -2,25 +2,51 @@
 
 import React, { useEffect } from "react";
 import Link from "next/link";
+import { Search, MessageCircle } from "lucide-react";
+import { parseSupportConfig, openSupportLink } from "@/lib/support/support-helper";
 
-/** Topo do Tema XDs: logo do bot + nome, grande, sem ícones à direita */
-export function XdsHeader({ storeSlug, name, logoUrl }: { storeSlug: string; name: string; logoUrl: string | null }) {
+/** Topo do Tema XDs: logo do bot + nome, fixo no alto; à direita, Busca e Suporte */
+export function XdsHeader({
+  storeSlug,
+  name,
+  logoUrl,
+  supportType,
+  supportValue,
+}: {
+  storeSlug: string;
+  name: string;
+  logoUrl: string | null;
+  supportType?: string | null;
+  supportValue?: string | null;
+}) {
   useEffect(() => {
     document.documentElement.classList.add("dark");
     document.documentElement.classList.remove("light");
   }, []);
   const initial = (name || "L").trim().charAt(0).toUpperCase();
+  const support = parseSupportConfig(supportType, supportValue);
+  const iconBtn = "w-10 h-10 rounded-full flex items-center justify-center text-zinc-200 hover:text-white hover:bg-white/10 active:scale-95 transition";
   return (
-    <header className="w-full max-w-[560px] mx-auto px-4 pt-4 pb-3">
-      <Link href={`/miniapp/${storeSlug}/profile`} className="inline-flex items-center gap-3 min-w-0 max-w-full">
-        {logoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={logoUrl} alt="" className="w-10 h-10 rounded-[9px] object-cover ring-1 ring-white/15 shrink-0" />
-        ) : (
-          <span className="w-10 h-10 rounded-[9px] bg-zinc-800 ring-1 ring-white/15 flex items-center justify-center text-sm font-bold text-white shrink-0">{initial}</span>
+    <header className="sticky top-0 z-40 w-full bg-[#0d0e10]/90 backdrop-blur-xl">
+      <div className="w-full max-w-[560px] mx-auto px-4 pt-4 pb-3 flex items-center gap-2">
+        <Link href={`/miniapp/${storeSlug}/profile`} className="mr-auto inline-flex items-center gap-3 min-w-0">
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logoUrl} alt="" className="w-10 h-10 rounded-[9px] object-cover ring-1 ring-white/15 shrink-0" />
+          ) : (
+            <span className="w-10 h-10 rounded-[9px] bg-zinc-800 ring-1 ring-white/15 flex items-center justify-center text-sm font-bold text-white shrink-0">{initial}</span>
+          )}
+          <span className="text-[24px] font-bold tracking-tight text-white truncate">{name}</span>
+        </Link>
+        <Link href={`/miniapp/${storeSlug}/search`} aria-label="Buscar" className={iconBtn}>
+          <Search className="w-[22px] h-[22px]" strokeWidth={1.9} />
+        </Link>
+        {support.isValid && (
+          <button type="button" aria-label="Suporte" onClick={() => openSupportLink(support)} className={iconBtn}>
+            <MessageCircle className="w-[22px] h-[22px]" strokeWidth={1.9} />
+          </button>
         )}
-        <span className="text-[26px] font-bold tracking-tight text-white truncate">{name}</span>
-      </Link>
+      </div>
     </header>
   );
 }
