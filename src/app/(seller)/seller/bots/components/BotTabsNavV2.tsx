@@ -39,7 +39,7 @@ export interface BotTabGroupV2 {
   tabs: BotTabV2[];
 }
 
-export function buildBotTabGroupsV2(opts: { isAdmin: boolean; mode?: string; showPersonalization?: boolean }): BotTabGroupV2[] {
+export function buildBotTabGroupsV2(opts: { isAdmin: boolean; mode?: string; showPersonalization?: boolean; showThemes?: boolean }): BotTabGroupV2[] {
   const isMiniApp = (opts.mode || "MINI_APP") === "MINI_APP";
 
   const groups: BotTabGroupV2[] = [
@@ -49,7 +49,9 @@ export function buildBotTabGroupsV2(opts: { isAdmin: boolean; mode?: string; sho
       tabs: [
         { id: "visao-geral", label: "Visão geral", icon: SolarSellerOverviewIcon },
         { id: "configuracao", label: "Configuração", icon: SolarSellerBotIcon },
-        ...(opts.showPersonalization && isMiniApp ? [{ id: "personalizacao", label: "Personalização", icon: SolarSellerPersonalizeIcon }, { id: "temas", label: "Temas", icon: SolarSellerBannersIcon }] : []),
+        ...(opts.showPersonalization && isMiniApp ? [{ id: "personalizacao", label: "Personalização", icon: SolarSellerPersonalizeIcon }] : []),
+        // Temas segue em teste: só a conta proprietária (sem o parâmetro, acompanha a Personalização como antes)
+        ...(opts.showPersonalization && (opts.showThemes ?? true) && isMiniApp ? [{ id: "temas", label: "Temas", icon: SolarSellerBannersIcon }] : []),
         { id: "boas-vindas", label: "Boas-vindas", icon: SolarSellerWelcomeIcon },
       ],
     },
@@ -95,11 +97,12 @@ interface BotTabsNavV2Props {
   isAdmin: boolean;
   mode?: "PADRAO" | "MINI_APP" | string;
   showPersonalization?: boolean;
+  showThemes?: boolean;
 }
 
-export default function BotTabsNavV2({ activeTab, onSelectTab, isAdmin, mode = "MINI_APP", showPersonalization = false }: BotTabsNavV2Props) {
+export default function BotTabsNavV2({ activeTab, onSelectTab, isAdmin, mode = "MINI_APP", showPersonalization = false, showThemes = false }: BotTabsNavV2Props) {
   const [sheetOpen, setSheetOpen] = useState(false);
-  const groups = buildBotTabGroupsV2({ isAdmin, mode, showPersonalization });
+  const groups = buildBotTabGroupsV2({ isAdmin, mode, showPersonalization, showThemes });
 
   const flat = groups.flatMap((g) => g.tabs);
   const current = flat.find((t) => t.id === activeTab) || flat[0];

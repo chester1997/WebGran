@@ -54,6 +54,7 @@ interface BotHeaderProps {
   useRedesignV2?: boolean;
   /** Aba Personalização (em teste: só bots da conta proprietária). */
   showPersonalization?: boolean;
+  showThemes?: boolean;
 }
 
 export default function BotHeader({
@@ -70,6 +71,7 @@ export default function BotHeader({
   onOpenConversasModal,
   useRedesignV2 = false,
   showPersonalization = false,
+  showThemes = false,
 }: BotHeaderProps) {
   const router = useRouter();
   const [copiedLink, setCopiedLink] = useState(false);
@@ -558,6 +560,7 @@ export default function BotHeader({
             isAdmin={isAdmin}
             mode={bot.mode || "MINI_APP"}
             showPersonalization={showPersonalization}
+            showThemes={showThemes}
           />
         ) : (
           <BotTabsNav
@@ -565,6 +568,7 @@ export default function BotHeader({
             onSelectTab={onSelectTab}
             isAdmin={isAdmin}
             mode={bot.mode || "MINI_APP"}
+            showPersonalization={showPersonalization}
           />
         )}
       </div>

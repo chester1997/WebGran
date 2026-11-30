@@ -113,6 +113,8 @@ interface SingleBotClientProps {
   useRedesignV2?: boolean;
   /** Aba Personalização (em teste: só bots da conta proprietária). null = aba escondida. */
   personalization?: BotPersonalizationData | null;
+  /** Aba Temas (em teste: só a conta proprietária) */
+  showThemes?: boolean;
 }
 
 export interface BotPersonalizationData {
@@ -139,6 +141,7 @@ export default function SingleBotClient({
   isOwnerAccount = false,
   useRedesignV2 = false,
   personalization = null,
+  showThemes = false,
 }: SingleBotClientProps) {
   // Redesign V2 (apenas conta proprietária): as versões V2 recebem os mesmos dados das clássicas.
   const ConversasCenterTab = useRedesignV2 ? ConversasCenterV2 : ConversasCenter;
@@ -415,6 +418,7 @@ export default function SingleBotClient({
         onOpenConversasModal={() => setIsConversasModalOpen(true)}
         useRedesignV2={useRedesignV2}
         showPersonalization={Boolean(personalization)}
+        showThemes={showThemes}
       />
 
       {/* MODAL IMERSIVO DE CONVERSAS (CENTRAL DE ATENDIMENTO) */}
@@ -486,7 +490,7 @@ export default function SingleBotClient({
         />
       )}
 
-      {activeTab === "temas" && personalization && <BotThemesTab botId={bot.id} botUsername={bot.username} currentTheme={personalization.appearance.theme} ready={personalization.ready} />}
+      {activeTab === "temas" && showThemes && personalization && <BotThemesTab botId={bot.id} botUsername={bot.username} currentTheme={personalization.appearance.theme} ready={personalization.ready} />}
 
       {activeTab === "boas-vindas" && (
         tabCache.welcomeSettings ? (

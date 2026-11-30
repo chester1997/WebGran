@@ -2,6 +2,7 @@
 
 import React, { useEffect } from "react";
 import Link from "next/link";
+import { StudioStickyBar } from "./StudioStickyBar";
 
 /**
  * Topo do Mini App com a marca do bot (Personalização): logo enviada pelo vendedor + nome escolhido.
@@ -17,7 +18,7 @@ export function StudioBrandHeader({ storeSlug, name, logoUrl }: { storeSlug: str
   const initial = (name || "L").trim().charAt(0).toUpperCase();
 
   return (
-    <header className="shrink-0 sticky top-2 z-40 w-full max-w-[460px] mx-auto px-4 select-none bg-transparent border-none shadow-none">
+    <StudioStickyBar>
       <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-white/80 dark:bg-[#111214]/80 backdrop-blur-md border border-black/5 dark:border-white/10 shadow-sm dark:shadow-black/30 transition-colors duration-200">
         <Link href={`/miniapp/${storeSlug}/profile`} className="flex items-center gap-2.5 select-none min-w-0">
           {logoUrl ? (
@@ -31,6 +32,6 @@ export function StudioBrandHeader({ storeSlug, name, logoUrl }: { storeSlug: str
           <span className="text-zinc-900 dark:text-white text-[13px] font-bold tracking-tight truncate">{name}</span>
         </Link>
       </div>
-    </header>
+    </StudioStickyBar>
   );
 }

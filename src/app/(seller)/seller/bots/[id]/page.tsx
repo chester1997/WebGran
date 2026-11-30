@@ -302,8 +302,9 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
     : [];
 
 
-  // Personalização do Mini App (em teste: só os bots da conta proprietária)
-  const canPersonalize = isOwnerUser({ id: store.ownerId });
+  // Personalização do Mini App: liberada para todos os vendedores (o Tema segue só na conta proprietária)
+  const canPersonalize = true;
+  const canUseThemes = isOwnerUser({ id: store.ownerId });
   let personalization: import("./SingleBotClient").BotPersonalizationData | null = null;
   if (canPersonalize) {
     const { getBotAppearanceForEditor } = await import("@/lib/miniapp/bot-appearance");
@@ -342,6 +343,7 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
         isOwnerAccount={ProductManualDeepLinkService.isAuthorized(user.role, user)}
         useRedesignV2={isOwnerUser(user)}
         personalization={personalization}
+        showThemes={canUseThemes}
       />
     </Suspense>
   );

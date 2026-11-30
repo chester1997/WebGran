@@ -1416,12 +1416,10 @@ export async function saveBotAppearanceAction(
   botId: string,
   input: { displayName?: string | null; logoUrl?: string | null; accentColor?: string | null; showExtraButtons?: boolean; welcomeButtonText?: string | null }
 ): Promise<ActionResponse> {
-  const auth = await verifyOwnerActionAccess();
-  if (!auth.authorized) return { success: false, error: auth.error };
+  // Liberada para todos os vendedores: a loja é a do usuário logado e o bot precisa ser dela (checado no save)
   const store = await getCurrentStore();
   if (!store) return { success: false, error: "Loja não encontrada." };
-  const { appearanceAllowedForStore, saveBotAppearance } = await import("@/lib/miniapp/bot-appearance");
-  if (!(await appearanceAllowedForStore(store.id))) return { success: false, error: "A Personalização ainda está em fase de testes." };
+  const { saveBotAppearance } = await import("@/lib/miniapp/bot-appearance");
   const r = await saveBotAppearance(store.id, String(botId || ""), input || {});
   if (!r.ok) return { success: false, error: r.error };
   revalidatePath(`/seller/bots/${botId}`);
@@ -1435,8 +1433,8 @@ export async function saveBotThemeAction(botId: string, theme: string | null): P
   if (!auth.authorized) return { success: false, error: auth.error };
   const store = await getCurrentStore();
   if (!store) return { success: false, error: "Loja não encontrada." };
-  const { appearanceAllowedForStore, saveBotTheme } = await import("@/lib/miniapp/bot-appearance");
-  if (!(await appearanceAllowedForStore(store.id))) return { success: false, error: "Os temas ainda estão em fase de testes." };
+  const { themesAllowedForStore, saveBotTheme } = await import("@/lib/miniapp/bot-appearance");
+  if (!(await themesAllowedForStore(store.id))) return { success: false, error: "Os temas ainda estão em fase de testes." };
   const r = await saveBotTheme(store.id, String(botId || ""), theme);
   if (!r.ok) return { success: false, error: r.error };
   revalidatePath(`/seller/bots/${botId}`);

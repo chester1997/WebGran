@@ -13,6 +13,7 @@ import {
   SolarSellerClipsIcon,
   SolarSellerNotificationsIcon,
   SolarSellerCouponsIcon,
+  SolarSellerPersonalizeIcon,
   type SolarIconProps,
 } from "@/components/icons/solar/seller-icons";
 import { 
@@ -32,6 +33,7 @@ interface BotTabsNavProps {
   onSelectTab: (tabId: string) => void;
   isAdmin: boolean;
   mode?: "PADRAO" | "MINI_APP" | string;
+  showPersonalization?: boolean;
 }
 
 export default function BotTabsNav({
@@ -39,6 +41,7 @@ export default function BotTabsNav({
   onSelectTab,
   isAdmin,
   mode = "MINI_APP",
+  showPersonalization = false,
 }: BotTabsNavProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -65,6 +68,7 @@ export default function BotTabsNav({
   const botManagementTabs: TabDefinition[] = [
     { id: "visao-geral", label: "Visão geral", icon: SolarSellerOverviewIcon },
     { id: "configuracao", label: "Configuração", icon: SolarSellerBotIcon },
+    ...(showPersonalization && mode === "MINI_APP" ? [{ id: "personalizacao", label: "Personalização", icon: SolarSellerPersonalizeIcon }] : []),
     { id: "boas-vindas", label: "Boas-vindas", icon: SolarSellerWelcomeIcon },
   ];
 

@@ -6,8 +6,8 @@ import { isOwnerUser } from "@/lib/bots/owner-guard";
 /**
  * Bot → Personalização: nome e logo no topo do Mini App, cor principal e botões extras das boas-vindas.
  *
- * Em teste: só vale para os bots da conta proprietária. Para qualquer outra loja estas funções devolvem
- * "sem personalização" (Mini App e boas-vindas exatamente como hoje). Sem a tabela (migration 0036), idem.
+ * Liberada para todas as lojas. O Tema do Mini App (Temas) segue em teste: só vale nos bots da conta
+ * proprietária; nas outras lojas o tema volta sempre como Padrão. Sem a tabela (migration 0036) = sem personalização.
  */
 
 import { DEFAULT_ACCENT } from "./appearance-colors";
@@ -43,8 +43,13 @@ export const normalizeHex = (v: unknown): string | null => {
   return /^#[0-9a-f]{6}$/i.test(s) ? s.toUpperCase() : null;
 };
 
-/** A loja pode usar a Personalização? (em teste: só a conta proprietária) */
-export async function appearanceAllowedForStore(storeId: string): Promise<boolean> {
+/** A loja pode usar a Personalização? Liberada para todas as lojas. */
+export async function appearanceAllowedForStore(_storeId: string): Promise<boolean> {
+  return true;
+}
+
+/** A loja pode trocar o Tema do Mini App? (em teste: só a conta proprietária) */
+export async function themesAllowedForStore(storeId: string): Promise<boolean> {
   const s = await db.query.stores.findFirst({ where: eq(stores.id, storeId), columns: { ownerId: true } });
   return Boolean(s?.ownerId && isOwnerUser({ id: s.ownerId }));
 }
@@ -89,9 +94,9 @@ export async function getBotAppearanceForEditor(botId: string): Promise<{ ready:
 export async function getEffectiveBotAppearance(storeId: string, botId: string | null | undefined): Promise<BotAppearance> {
   if (!botId) return EMPTY_APPEARANCE;
   try {
-    if (!(await appearanceAllowedForStore(storeId))) return EMPTY_APPEARANCE;
     const row = await readRow(botId);
     if (!row || row.storeId !== storeId) return EMPTY_APPEARANCE;
+    const theme = normalizeTheme(row.theme);
     const accent = normalizeHex(row.accentColor);
     return {
       displayName: row.displayName?.trim() || null,
@@ -99,7 +104,7 @@ export async function getEffectiveBotAppearance(storeId: string, botId: string |
       accentColor: accent && accent !== DEFAULT_ACCENT ? accent : null,
       showExtraButtons: row.showExtraButtons,
       welcomeButtonText: row.welcomeButtonText?.trim() || null,
-      theme: normalizeTheme(row.theme),
+      theme: theme && (await themesAllowedForStore(storeId)) ? theme : null,
     };
   } catch (e) {
     console.warn("[bot-appearance] falha ao ler personalização (segue sem):", (e as Error)?.message || e);
@@ -123,7 +128,7 @@ export async function welcomeShowsExtraButtons(storeId: string, botId: string | 
 export async function getWelcomeKeyboardOptions(storeId: string, botId: string | null | undefined): Promise<{ extraButtons: boolean; openLabel: string }> {
   const plain = { extraButtons: false, openLabel: DEFAULT_OPEN_LABEL };
   try {
-    if (!botId || !(await appearanceAllowedForStore(storeId))) return plain;
+    if (!botId) return plain;
     const row = await readRow(botId);
     if (!row || row.storeId !== storeId) return plain;
     return { extraButtons: Boolean(row.showExtraButtons), openLabel: row.welcomeButtonText?.trim() || DEFAULT_OPEN_LABEL };
