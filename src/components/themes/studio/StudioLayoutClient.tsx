@@ -4,6 +4,7 @@ import React, { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { StudioBottomNav } from "./components/StudioBottomNav";
 import { FloatingPromotionNotification } from "./components/FloatingPromotionNotification";
+import { FloatingCartBar } from "./components/FloatingCartBar";
 import { MiniAppAccentRestore } from "./components/MiniAppAccent";
 import { MiniAppThemeRestore } from "../xds/MiniAppTheme";
 
@@ -51,6 +52,9 @@ export function StudioLayoutClient({
 
       {/* Floating Promotional Toasts */}
       <FloatingPromotionNotification storeSlug={storeSlug} />
+
+      {/* Barra flutuante do carrinho (acima do menu de baixo) */}
+      <FloatingCartBar storeSlug={storeSlug} />
 
       {/* Fixed Bottom Navigation Area */}
       <StudioBottomNav
