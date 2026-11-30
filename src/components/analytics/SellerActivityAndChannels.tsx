@@ -397,7 +397,11 @@ export function SellerActivityAndChannels({
                       {ch.username && (
                         <span>@{ch.username.replace(/^@/, "")}</span>
                       )}
-                      <span>{ch.uniqueStarts || 0} conversas</span>
+                      {ch.channel === "web_store" ? (
+                        <span>{ch.uniqueBuyers || 0} {ch.uniqueBuyers === 1 ? "comprador" : "compradores"}</span>
+                      ) : (
+                        <span>{ch.uniqueStarts || 0} conversas</span>
+                      )}
                     </div>
                   </div>
                 ))}

@@ -448,6 +448,8 @@ export class AnalyticsService {
       db.query.orders.findMany({
         where: orderWhere,
         with: {
+          // Só para saber se a venda veio da Loja Web (cliente sombra 'web:<id>')
+          customer: { columns: { telegramUserId: true } },
           items: {
             with: {
               product: true,
@@ -696,6 +698,9 @@ export class AnalyticsService {
 
     let fallbackTelegramRevenue = 0;
     let fallbackTelegramCount = 0;
+    let webStoreRevenue = 0;
+    let webStoreCount = 0;
+    const webStoreBuyers = new Set<string>();
 
     currentPaidOrders.forEach(o => {
       const orderTotal = Number(o.total || 0);
@@ -715,6 +720,11 @@ export class AnalyticsService {
         stats.revenue += orderTotal;
         stats.salesCount += 1;
         if (o.customerId) stats.uniqueBuyers.add(o.customerId);
+      } else if (String((o as any).customer?.telegramUserId || "").startsWith("web:")) {
+        // Venda feita no navegador (Loja Web), não em bot
+        webStoreRevenue += orderTotal;
+        webStoreCount += 1;
+        if (o.customerId) webStoreBuyers.add(o.customerId);
       } else {
         fallbackTelegramRevenue += orderTotal;
         fallbackTelegramCount += 1;
@@ -731,7 +741,7 @@ export class AnalyticsService {
 
     let botTotalRevenue = 0;
     botStatsMap.forEach(s => { botTotalRevenue += s.revenue; });
-    botTotalRevenue += fallbackTelegramRevenue;
+    botTotalRevenue += fallbackTelegramRevenue + webStoreRevenue;
     const totalBotRev = botTotalRevenue || 1;
 
     const channels: ChannelItem[] = [];
@@ -765,6 +775,19 @@ export class AnalyticsService {
         percentage: Math.round((fallbackTelegramRevenue / totalBotRev) * 100),
         uniqueStarts: 0,
         uniqueBuyers: fallbackTelegramCount,
+        conversionRate: null,
+      });
+    }
+
+    if (webStoreCount > 0) {
+      channels.push({
+        channel: "web_store",
+        label: "Loja Web",
+        revenue: Math.round(webStoreRevenue * 100) / 100,
+        salesCount: webStoreCount,
+        percentage: Math.round((webStoreRevenue / totalBotRev) * 100),
+        uniqueStarts: 0,
+        uniqueBuyers: webStoreBuyers.size,
         conversionRate: null,
       });
     }
