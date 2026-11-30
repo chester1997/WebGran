@@ -15,7 +15,7 @@ interface Step {
 }
 
 interface Props {
-  initial: { enabled: boolean; quietHours: boolean; steps: Step[]; ready: boolean };
+  initial: { enabled: boolean; quietHours: boolean; quietStart: number; quietEnd: number; steps: Step[]; ready: boolean };
   stats: {
     contacted: number;
     messages: number;
@@ -65,12 +65,17 @@ function PreviewText({ text }: { text: string }) {
   );
 }
 
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
+const hourLabel = (h: number) => `${String(h).padStart(2, "0")}h`;
+
 const ORDINAL = ["1ª mensagem", "2ª mensagem", "3ª mensagem"];
 
 export default function RecoveryClient({ initial, stats, storeName }: Props) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(initial.enabled);
   const [quietHours, setQuietHours] = useState(initial.quietHours);
+  const [quietStart, setQuietStart] = useState(initial.quietStart);
+  const [quietEnd, setQuietEnd] = useState(initial.quietEnd);
   const [steps, setSteps] = useState<Step[]>(initial.steps);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -78,8 +83,10 @@ export default function RecoveryClient({ initial, stats, storeName }: Props) {
   const textRefs = useRef<(HTMLTextAreaElement | null)[]>([]);
 
   const dirty = useMemo(
-    () => JSON.stringify({ enabled, quietHours, steps }) !== JSON.stringify({ enabled: initial.enabled, quietHours: initial.quietHours, steps: initial.steps }),
-    [enabled, quietHours, steps, initial]
+    () =>
+      JSON.stringify({ enabled, quietHours, quietStart, quietEnd, steps }) !==
+      JSON.stringify({ enabled: initial.enabled, quietHours: initial.quietHours, quietStart: initial.quietStart, quietEnd: initial.quietEnd, steps: initial.steps }),
+    [enabled, quietHours, quietStart, quietEnd, steps, initial]
   );
 
   const update = (i: number, patch: Partial<Step>) => setSteps((prev) => prev.map((s, j) => (j === i ? { ...s, ...patch } : s)));
@@ -101,8 +108,11 @@ export default function RecoveryClient({ initial, stats, storeName }: Props) {
     for (const [i, s] of steps.entries()) {
       if (s.on && !s.text.trim()) return setToast({ type: "error", message: `Escreva o texto da ${ORDINAL[i].toLowerCase()}.` });
     }
+    if (quietHours && quietStart === quietEnd) {
+      return setToast({ type: "error", message: "O horário de início e de fim do silêncio precisam ser diferentes." });
+    }
     setSaving(true);
-    const res = await saveRecoveryAction({ enabled, quietHours, steps });
+    const res = await saveRecoveryAction({ enabled, quietHours, quietStart, quietEnd, steps });
     setSaving(false);
     if (!res.ok) return setToast({ type: "error", message: res.error || "Não foi possível salvar." });
     setToast({ type: "success", message: enabled ? "Recuperação de vendas ligada e salva." : "Configuração salva." });
@@ -160,11 +170,43 @@ export default function RecoveryClient({ initial, stats, storeName }: Props) {
           onChange={setQuietHours}
           label={
             <span className="inline-flex items-center gap-2">
-              <Moon className="w-4 h-4 text-[#60a5fa]" /> Não enviar de madrugada
+              <Moon className="w-4 h-4 text-[#60a5fa]" /> Não enviar em certo horário
             </span>
           }
-          description="Entre 23h e 8h (horário de Brasília) a mensagem espera e sai às 8h."
+          description={
+            quietHours
+              ? `Entre ${hourLabel(quietStart)} e ${hourLabel(quietEnd)} (horário de Brasília) a mensagem espera e sai às ${hourLabel(quietEnd)}.`
+              : "Desligado: as mensagens saem a qualquer hora."
+          }
         />
+        {quietHours && (
+          <div className="flex flex-wrap items-center gap-2 pl-0 sm:pl-14 text-[13px] text-zinc-300">
+            <Clock className="w-4 h-4 text-[#60a5fa]" />
+            Não enviar das
+            <select
+              aria-label="Início do horário sem envio"
+              value={quietStart}
+              onChange={(e) => setQuietStart(Number(e.target.value))}
+              className="h-9 rounded-lg border border-white/10 bg-[#111] px-2.5 text-white outline-none focus:border-[#3b82f6]/60"
+            >
+              {HOURS.map((h) => (
+                <option key={h} value={h}>{hourLabel(h)}</option>
+              ))}
+            </select>
+            até as
+            <select
+              aria-label="Fim do horário sem envio"
+              value={quietEnd}
+              onChange={(e) => setQuietEnd(Number(e.target.value))}
+              className="h-9 rounded-lg border border-white/10 bg-[#111] px-2.5 text-white outline-none focus:border-[#3b82f6]/60"
+            >
+              {HOURS.map((h) => (
+                <option key={h} value={h}>{hourLabel(h)}</option>
+              ))}
+            </select>
+            {quietStart === quietEnd && <span className="text-[12px] text-amber-300">escolha horários diferentes</span>}
+          </div>
+        )}
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">

@@ -37,6 +37,9 @@ export interface RecoveryStep {
 export interface RecoverySettings {
   enabled: boolean;
   quietHours: boolean;
+  /** Hora (0–23, Brasília) em que o silêncio começa e termina. Padrão 23h → 8h. */
+  quietStart: number;
+  quietEnd: number;
   steps: RecoveryStep[];
 }
 
@@ -63,7 +66,36 @@ export const DEFAULT_STEPS: RecoveryStep[] = [
   },
 ];
 
-export const DEFAULT_SETTINGS: RecoverySettings = { enabled: false, quietHours: true, steps: DEFAULT_STEPS };
+export const DEFAULT_QUIET_START = 23;
+export const DEFAULT_QUIET_END = 8;
+export const DEFAULT_SETTINGS: RecoverySettings = {
+  enabled: false,
+  quietHours: true,
+  quietStart: DEFAULT_QUIET_START,
+  quietEnd: DEFAULT_QUIET_END,
+  steps: DEFAULT_STEPS,
+};
+
+function normalizeHour(v: unknown, fallback: number) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n >= 0 && n <= 23 ? n : fallback;
+}
+
+/**
+ * A coluna jsonb `steps` guarda as mensagens. Antes era só a lista; agora pode ser
+ * { list, quiet: { start, end } } para guardar também o horário de silêncio (sem migração).
+ */
+export function parseStoredSteps(raw: unknown): { steps: RecoveryStep[]; quietStart: number; quietEnd: number } {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const o = raw as { list?: unknown; quiet?: { start?: unknown; end?: unknown } };
+    return {
+      steps: normalizeSteps(o.list),
+      quietStart: normalizeHour(o.quiet?.start, DEFAULT_QUIET_START),
+      quietEnd: normalizeHour(o.quiet?.end, DEFAULT_QUIET_END),
+    };
+  }
+  return { steps: normalizeSteps(raw), quietStart: DEFAULT_QUIET_START, quietEnd: DEFAULT_QUIET_END };
+}
 
 function isMissing(err: unknown) {
   const e = err as { code?: string; message?: string; cause?: { code?: string; message?: string } };
@@ -95,7 +127,7 @@ export async function getRecoverySettings(storeId: string): Promise<RecoverySett
   try {
     const row = await db.query.salesRecoverySettings.findFirst({ where: eq(salesRecoverySettings.storeId, storeId) });
     if (!row) return { ...DEFAULT_SETTINGS, ready: true };
-    return { enabled: row.enabled, quietHours: row.quietHours, steps: normalizeSteps(row.steps), ready: true };
+    return { enabled: row.enabled, quietHours: row.quietHours, ...parseStoredSteps(row.steps), ready: true };
   } catch (err) {
     if (!isMissing(err)) console.warn("[recovery] Falha ao ler configuração:", (err as Error)?.message);
     return { ...DEFAULT_SETTINGS, ready: false };
@@ -103,8 +135,19 @@ export async function getRecoverySettings(storeId: string): Promise<RecoverySett
 }
 
 export async function saveRecoverySettings(storeId: string, input: RecoverySettings) {
-  const steps = normalizeSteps(input.steps);
-  const values = { enabled: Boolean(input.enabled), quietHours: Boolean(input.quietHours), steps, updatedAt: new Date() };
+  const list = normalizeSteps(input.steps);
+  let quietStart = normalizeHour(input.quietStart, DEFAULT_QUIET_START);
+  let quietEnd = normalizeHour(input.quietEnd, DEFAULT_QUIET_END);
+  if (quietStart === quietEnd) {
+    quietStart = DEFAULT_QUIET_START;
+    quietEnd = DEFAULT_QUIET_END;
+  }
+  const values = {
+    enabled: Boolean(input.enabled),
+    quietHours: Boolean(input.quietHours),
+    steps: { list, quiet: { start: quietStart, end: quietEnd } },
+    updatedAt: new Date(),
+  };
   await db
     .insert(salesRecoverySettings)
     .values({ storeId, ...values })
@@ -118,15 +161,21 @@ export async function saveRecoverySettings(storeId: string, input: RecoverySetti
   }
 }
 
-/** Horário de silêncio (23h–8h, horário de Brasília): empurra para as 8h. */
-function respectQuietHours(at: Date): Date {
+/**
+ * Horário de silêncio definido pelo vendedor (horário de Brasília), ex.: 23h → 8h.
+ * Se a mensagem cair dentro dele, espera e sai na hora em que o silêncio termina.
+ * Aceita intervalo que vira a noite (23 → 8) ou no mesmo dia (13 → 15).
+ */
+export function respectQuietHours(at: Date, start = DEFAULT_QUIET_START, end = DEFAULT_QUIET_END): Date {
+  if (start === end) return at;
   const BRT = -3;
   const local = new Date(at.getTime() + BRT * 3_600_000);
   const h = local.getUTCHours();
-  if (h >= 8 && h < 23) return at;
+  const inside = start < end ? h >= start && h < end : h >= start || h < end;
+  if (!inside) return at;
   const target = new Date(local);
-  if (h >= 23) target.setUTCDate(target.getUTCDate() + 1);
-  target.setUTCHours(8, 0, 0, 0);
+  if (h >= end) target.setUTCDate(target.getUTCDate() + 1);
+  target.setUTCHours(end, 0, 0, 0);
   return new Date(target.getTime() - BRT * 3_600_000);
 }
 
@@ -203,7 +252,7 @@ export async function scheduleSalesRecovery(orderId: string): Promise<number> {
     const base = o.createdAt ? new Date(o.createdAt) : new Date();
     const rows = steps.map((s) => {
       let runAt = new Date(base.getTime() + s.delayMinutes * 60_000);
-      if (settings.quietHours) runAt = respectQuietHours(runAt);
+      if (settings.quietHours) runAt = respectQuietHours(runAt, settings.quietStart, settings.quietEnd);
       return {
         storeId: o.storeId,
         botId,
