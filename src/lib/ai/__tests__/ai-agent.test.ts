@@ -117,3 +117,17 @@ describe("Agente de IA: erros explicados no admin", async () => {
     expect(explainOpenRouterError("algo novo")).toBeNull();
   });
 });
+
+describe("Agente de IA: sinopse", async () => {
+  const { cleanTitle, DESCRIPTION_SYSTEM } = await import("@/lib/ai/product-description");
+  it("tira LEG/DUB/COMPLETO/EP do título antes de pedir a sinopse", () => {
+    expect(cleanTitle("A LOBA DEFEITUOSA DA ACADEMIA DE MAGIA - LEG")).toBe("A LOBA DEFEITUOSA DA ACADEMIA DE MAGIA");
+    expect(cleanTitle("Meu Marido CEO (Dublado) Completo")).toBe("Meu Marido CEO");
+    expect(cleanTitle("Amor em Seul EP 1-80")).toBe("Amor em Seul");
+    expect(cleanTitle("Legião do Fogo")).toBe("Legião do Fogo");
+  });
+  it("o pedido é de sinopse da história, sem falar de entrega", () => {
+    expect(DESCRIPTION_SYSTEM).toMatch(/SINOPSES/);
+    expect(DESCRIPTION_SYSTEM).toMatch(/NÃO fale de entrega/);
+  });
+});

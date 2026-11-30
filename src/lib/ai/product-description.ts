@@ -2,21 +2,25 @@ import { aiChat, type ChatMessage } from "./openrouter";
 
 export type ProductKind = "telegram" | "external" | "product_video" | string;
 
-const KIND_LABEL: Record<string, string> = {
-  telegram: "acesso a um grupo ou canal fechado no Telegram",
-  external: "acesso por um link externo",
-  product_video: "vídeo(s) entregue(s) direto no Telegram",
-};
-
 export const DESCRIPTION_SYSTEM = [
-  "Você é o assistente de vendas da WebGran, uma plataforma onde vendedores vendem produtos digitais",
-  "(acesso a grupos/canais VIP do Telegram, links externos e vídeos) por um bot e um Mini App do Telegram.",
-  "Escreva a descrição de um produto para a vitrine do Mini App, em português do Brasil.",
-  "Regras: 2 a 4 frases curtas (máx. 450 caracteres), tom direto e persuasivo, pode usar até 2 emojis,",
-  "fale do que o cliente recebe e por que vale a pena. Use o nome do produto e o que a imagem mostra.",
-  "Não invente preço, prazo, quantidade de conteúdo, garantia ou promessas que não foram informadas.",
-  "Não use markdown, títulos, aspas nem hashtags. Responda SÓ com o texto da descrição.",
+  "Você escreve SINOPSES de séries, novelas curtas (doramas, minisséries verticais), filmes e cursos vendidos na WebGran.",
+  "Escreva em português do Brasil a sinopse da HISTÓRIA a partir do título e da capa: quem é a protagonista ou o protagonista,",
+  "o conflito, o que está em jogo e um gancho de suspense no final, como a sinopse de um streaming.",
+  "Se você conhece essa obra (pelo título em português ou original), baseie-se no enredo real. Se não conhece,",
+  "crie uma sinopse coerente com o título e com o que a capa mostra (personagens, cenário, clima, gênero), sem citar a capa.",
+  "Regras: 3 a 5 frases (máx. 550 caracteres), envolvente, no presente, no máximo 1 emoji no final.",
+  "NÃO fale de entrega, Telegram, app, vídeos, preço, acesso, \"vale a pena\" nem \"conteúdo\": só a história.",
+  "Não repita o título inteiro em maiúsculas. Sem markdown, títulos, aspas ou hashtags. Responda SÓ com a sinopse.",
 ].join(" ");
+
+/** Tira do título marcas de versão (LEG, DUB, COMPLETO, EP 1-80...) que não fazem parte do nome da obra. */
+export function cleanTitle(title: string) {
+  return title
+    .replace(/\s*[-–|•]?\s*\(?\b(leg(endado)?|dub(lado)?|completo|completa|full|hd|4k|ep(s|is[oó]dios?)?\.?\s*\d+(\s*[-a]\s*\d+)?)\b\)?/gi, " ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/[\s\-–|•]+$/g, "")
+    .trim();
+}
 
 /** Baixa a imagem (só https, até 4 MB) e manda como data URL; se não der, manda o link. */
 async function imageForModel(url: string): Promise<string | null> {
@@ -60,13 +64,12 @@ export async function generateProductDescription(input: {
   const title = String(input.title || "").trim().slice(0, 120);
   if (!title) throw new Error("Escreva o nome do produto antes de gerar a descrição.");
 
-  const kindText = KIND_LABEL[String(input.kind || "")] || "produto digital";
+  const work = cleanTitle(title) || title;
   const current = String(input.current || "").trim().slice(0, 600);
   const prompt = [
-    `Nome do produto: ${title}`,
-    `Tipo de entrega: ${kindText}`,
-    current ? `Rascunho do vendedor (melhore mantendo as informações): ${current}` : "",
-    "Escreva a descrição.",
+    `Título da obra: ${work}`,
+    current ? `Anotações do vendedor sobre a história (use o que for enredo e ignore o que for venda): ${current}` : "",
+    "Escreva a sinopse.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -85,7 +88,7 @@ export async function generateProductDescription(input: {
           {
             role: "user",
             content: [
-              { type: "text", text: `${prompt}\nA imagem anexada é a capa do produto: observe o que ela mostra e use na descrição.` },
+              { type: "text", text: `${prompt}\nA imagem anexada é a capa: observe personagens, cenário, roupas, clima e gênero e use isso para enriquecer a história.` },
               { type: "image_url", image_url: { url: image } },
             ],
           },
