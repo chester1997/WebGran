@@ -657,7 +657,7 @@ export default function VideoLibraryClientV2({
   // Se não possuir plano de vídeo e não for ilimitado, renderiza tela de contratação
   if (!usage.hasVideoSubscription && !usage.isUnlimited) {
     return (
-      <div className="w-full space-y-6 pb-16">
+      <div className="wg-bot-surface w-full space-y-6 pb-16">
         {!hideHeader && (
           <SellerPageHeader
             portalId="seller-page-header-portal"
@@ -676,7 +676,7 @@ export default function VideoLibraryClientV2({
   const isNearFull = !isUnlimited && usage.percentage >= 90 && usage.percentage < 100;
 
   return (
-    <div className="space-y-6 w-full min-w-0 pb-16">
+    <div className="wg-bot-surface space-y-6 w-full min-w-0 pb-16">
       {/* 1. Header fixo no topo do painel (portal), igual a Pedidos e Financeiro */}
       {!hideHeader && (
         <SellerPageHeader
