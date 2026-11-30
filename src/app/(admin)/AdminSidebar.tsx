@@ -40,6 +40,8 @@ import {
   SolarShop2Icon,
   SolarCupStarIcon,
 } from "@/components/icons/solar";
+import { SolarMagicStickBoldDuotone } from "@/components/icons/solar/seller-icons";
+import { isOwnerUser } from "@/lib/bots/owner-guard";
 
 interface AdminUser {
   id?: string;
@@ -108,6 +110,8 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
     { label: "Assinaturas WebGran", href: "/admin/subscriptions", icon: SolarCard2Icon },
     { label: "Recursos & Features", href: "/admin/features", icon: SolarTuning4Icon },
     { label: "Gateways dos Vendedores", href: "/admin/seller-gateways", icon: SolarWalletMoneyIcon },
+    // Agente de IA: só a conta proprietária configura (chave do OpenRouter)
+    ...(isOwnerUser(user) ? [{ label: "Agente de IA", href: "/admin/ia", icon: SolarMagicStickBoldDuotone }] : []),
   ];
 
   // Submenu: Biblioteca de Vídeos

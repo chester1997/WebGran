@@ -3,22 +3,35 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, Loader2, Plus } from "lucide-react";
+import { Check, ChevronLeft, Loader2, Plus, Sparkles } from "lucide-react";
 import SellerPageHeader from "@/components/layout/SellerPageHeader";
-import { createFlowAction } from "../actions";
+import { createFlowAction, createFlowWithAiAction } from "../actions";
 import { BTN_GHOST, BTN_PRI, CARD, Callout, FlowTypeIcon, INPUT, useToast } from "../_components/flow-ui";
 import Toaster from "../_components/Toaster";
 
 type Mode = "basic" | "advanced";
 
-export default function NewFlowClient({ available, used, limit }: { available: boolean; used: number; limit: number }) {
+export default function NewFlowClient({ available, used, limit, aiEnabled = false }: { available: boolean; used: number; limit: number; aiEnabled?: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [name, setName] = useState("");
   const [mode, setMode] = useState<Mode>("basic");
   const [template, setTemplate] = useState(true);
   const [pending, start] = useTransition();
+  const [brief, setBrief] = useState("");
+  const [aiPending, startAi] = useTransition();
   const full = used >= limit;
+
+  const createWithAi = () =>
+    startAi(async () => {
+      const res = await createFlowWithAiAction({ brief, name });
+      if (!res.success || !res.data) {
+        toast(res.success ? "Não foi possível criar." : res.error, "err");
+        return;
+      }
+      toast("Fluxo montado pela IA. Revise os textos, escolha o grupo e publique.");
+      router.push(`/seller/fluxos/${res.data}`);
+    });
 
   const create = () =>
     start(async () => {
@@ -113,7 +126,34 @@ export default function NewFlowClient({ available, used, limit }: { available: b
               </button>
             </section>
           ) : (
-            <Callout>O fluxo começa com o bloco <b>Início</b> (quando o cliente manda /start). Clique nos blocos da esquerda para adicionar e ligue um no outro.</Callout>
+            <>
+              <Callout>O fluxo começa com o bloco <b>Início</b> (quando o cliente manda /start). Clique nos blocos da esquerda para adicionar e ligue um no outro.</Callout>
+              {aiEnabled && (
+                <section className={`${CARD} p-5 space-y-3 border-violet-400/30`}>
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet-400/30 bg-violet-400/10 text-violet-300"><Sparkles className="w-4 h-4" /></span>
+                    <div>
+                      <p className="text-[14px] font-semibold text-white">Criar com IA</p>
+                      <p className="text-[12.5px] text-zinc-400 mt-0.5">Conte o que o bot deve fazer e a IA monta os blocos e liga os caminhos. Depois é só revisar, escolher o grupo e publicar.</p>
+                    </div>
+                  </div>
+                  <textarea
+                    value={brief}
+                    onChange={(e) => setBrief(e.target.value.slice(0, 3000))}
+                    rows={5}
+                    placeholder="Ex.: Boas-vindas com o nome do cliente, mostrar 2 planos (VIP mensal R$ 19,90 e vitalício R$ 49,90) em botões, gerar o Pix do plano escolhido, entregar o grupo VIP quando pagar. Se não pagar em 15 min, esperar 1 hora e oferecer 20% de desconto."
+                    className={`${INPUT} !text-[13.5px] resize-y min-h-[110px]`}
+                  />
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <span className="text-[12px] text-zinc-500 tabular-nums">{brief.length}/3000 · {name.trim() ? `Nome: ${name.trim()}` : "Sem nome, a IA sugere um"}</span>
+                    <button type="button" className={BTN_PRI} disabled={brief.trim().length < 15 || aiPending || pending || full || !available} onClick={createWithAi}>
+                      {aiPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                      {aiPending ? "Montando o fluxo..." : "Criar com IA"}
+                    </button>
+                  </div>
+                </section>
+              )}
+            </>
           )}
 
           <div className="flex items-center justify-between gap-3 flex-wrap border-t border-white/[0.08] pt-4">

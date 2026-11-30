@@ -30,6 +30,7 @@ import {
   VideoItemV2,
 } from "./types";
 import { BotPicker } from "./BotPicker";
+import { AiDescriptionButton } from "@/components/ai/AiDescriptionButton";
 import { CarouselOption, carouselsForBots, isCarouselSelected, toggleCarouselSelection, carouselsByBot } from "../ProductCarouselsPicker";
 
 interface ProductDetailsStepProps {
@@ -564,9 +565,18 @@ export function ProductDetailsStep({
 
           {/* Descrição */}
           <div>
-            <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
-              Descrição
-            </label>
+            <div className="flex items-end justify-between gap-2 mb-1.5">
+              <label className="block text-[12px] font-medium text-[#a1a1aa]">
+                Descrição
+              </label>
+              <AiDescriptionButton
+                title={state.title}
+                imageUrl={state.imageUrl}
+                kind={state.deliveryType}
+                current={state.description}
+                onGenerated={(text) => setState((prev) => ({ ...prev, description: text }))}
+              />
+            </div>
             <textarea
               rows={3}
               value={state.description}

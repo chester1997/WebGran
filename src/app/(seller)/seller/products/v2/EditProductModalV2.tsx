@@ -26,6 +26,7 @@ import {
   VideoItemV2,
   DELIVERY_TYPE_CONFIG,
 } from "./types";
+import { AiDescriptionButton } from "@/components/ai/AiDescriptionButton";
 import { BotPicker } from "./BotPicker";
 import { CarouselOption, carouselsForBots, expandCarouselSelection, isCarouselSelected, toggleCarouselSelection, carouselsByBot } from "../ProductCarouselsPicker";
 import { updateProductAction, getProductVisibilitiesAction } from "../actions";
@@ -712,9 +713,18 @@ export function EditProductModalV2({
 
               {/* Descrição */}
               <div>
-                <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
-                  Descrição
-                </label>
+                <div className="flex items-end justify-between gap-2 mb-1.5">
+                  <label className="block text-[12px] font-medium text-[#a1a1aa]">
+                    Descrição
+                  </label>
+                  <AiDescriptionButton
+                    title={title}
+                    imageUrl={imageUrl}
+                    kind={deliveryType}
+                    current={description}
+                    onGenerated={setDescription}
+                  />
+                </div>
                 <textarea
                   rows={3}
                   value={description}

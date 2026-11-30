@@ -42,6 +42,19 @@ export async function createFlowAction(input: { name: string; type: "basic" | "a
   );
 }
 
+/** Fluxo Avançado montado pela IA a partir do que o vendedor descreveu (só com a IA liberada). */
+export async function createFlowWithAiAction(input: { brief: string; name?: string }) {
+  return run(async (storeId) => {
+    const { getCurrentUser } = await import("@/lib/auth");
+    const { aiAvailableFor } = await import("@/lib/ai/openrouter");
+    if (!(await aiAvailableFor(await getCurrentUser()))) throw new Error("Recurso indisponível.");
+    const { generateFlowFromBrief } = await import("@/lib/ai/flow-generator");
+    const built = await generateFlowFromBrief(String(input?.brief ?? ""));
+    const name = String(input?.name ?? "").trim() || built.name;
+    return Flows.importFlow(storeId, { name, type: "advanced", config: built.graph });
+  });
+}
+
 export async function renameFlowAction(flowId: string, name: string) {
   return run((storeId) => Flows.renameFlow(storeId, need(flowId), String(name ?? "")));
 }

@@ -1,15 +1,19 @@
 import { connection } from "next/server";
 import { getCurrentStore } from "@/lib/auth";
 import { requireOwnerAccount } from "@/lib/bots/owner-guard";
+import { aiAvailableFor } from "@/lib/ai/openrouter";
 import { FLOW_LIMIT, listFlows } from "@/lib/flows/flow-service";
 import SetupStoreClient from "../../SetupStoreClient";
 import NewFlowClient from "./NewFlowClient";
 
 export default async function NovoFluxoPage() {
   await connection();
-  await requireOwnerAccount();
+  const user = await requireOwnerAccount();
   const store = await getCurrentStore();
   if (!store) return <SetupStoreClient />;
-  const data = await listFlows(store.id).catch(() => ({ available: true, flows: [], folders: [] }));
-  return <NewFlowClient available={data.available} used={data.flows.length} limit={FLOW_LIMIT} />;
+  const [data, aiEnabled] = await Promise.all([
+    listFlows(store.id).catch(() => ({ available: true, flows: [], folders: [] })),
+    aiAvailableFor(user).catch(() => false),
+  ]);
+  return <NewFlowClient available={data.available} used={data.flows.length} limit={FLOW_LIMIT} aiEnabled={aiEnabled} />;
 }
