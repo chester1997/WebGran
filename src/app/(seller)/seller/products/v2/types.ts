@@ -120,7 +120,7 @@ export const INITIAL_FORM_STATE: NewProductFormStateV2 = {
   discount: "",
   imageUrl: "",
   bannerUrl: "",
-  catalogScope: "STORE_GENERAL",
+  catalogScope: "BOT_GENERAL",
   selectedBotId: "",
   targetBotIds: [],
   sharingMode: "EXCLUSIVE",

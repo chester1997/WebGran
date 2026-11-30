@@ -741,30 +741,13 @@ export function ProductDetailsStep({
             ONDE APARECE
           </div>
 
-          {/* Disponibilidade do Catálogo (3 Cards) */}
+          {/* Disponibilidade do Catálogo (2 Cards) */}
           <div>
             <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
               Disponibilidade do catálogo
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {/* Opção 1: Loja geral */}
-              <button
-                type="button"
-                onClick={() => setState((prev) => ({ ...prev, catalogScope: "STORE_GENERAL", selectedBotId: "" }))}
-                style={{
-                  borderColor: state.catalogScope === "STORE_GENERAL" ? config.cc : "#26262a",
-                  boxShadow: state.catalogScope === "STORE_GENERAL" ? `0 0 0 1px ${config.cc}` : "none",
-                  backgroundColor: state.catalogScope === "STORE_GENERAL" ? config.colorMixBg5 : "#111113",
-                }}
-                className="rounded-[12px] border p-2.5 px-3 text-left transition-all cursor-pointer hover:border-[#3a3a40]"
-              >
-                <div className="text-[13px] font-medium text-[#f4f4f5]">Loja geral</div>
-                <div className="text-[12px] text-[#9a9aa2] mt-0.5 leading-[1.4]">
-                  Catálogo web geral da loja
-                </div>
-              </button>
-
-              {/* Opção 2: Bot geral */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {/* Opção 1: Bot geral (Loja geral é só da Loja Web, que tem os produtos dela) */}
               <button
                 type="button"
                 onClick={() => setState((prev) => ({ ...prev, catalogScope: "BOT_GENERAL", selectedBotId: "" }))}

@@ -12,7 +12,7 @@ vi.mock("@/db", () => ({
       products: { findFirst: vi.fn() },
       stores: { findFirst: vi.fn() },
       sellers: { findFirst: vi.fn() },
-      telegramBots: { findFirst: vi.fn() },
+      telegramBots: { findFirst: vi.fn(), findMany: vi.fn(async () => []) },
       orders: { findFirst: vi.fn() },
       accesses: { findFirst: vi.fn() },
     },

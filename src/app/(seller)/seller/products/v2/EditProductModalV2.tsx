@@ -80,7 +80,9 @@ export function EditProductModalV2({
   const [bannerUrl, setBannerUrl] = useState<string>(product?.bannerUrl || "");
 
   const initialScope: "STORE_GENERAL" | "BOT_GENERAL" | "BOT_SPECIFIC" =
-    (product?.catalogScope as any) || (product?.botId ? "BOT_SPECIFIC" : "STORE_GENERAL");
+    product?.catalogScope === "BOT_SPECIFIC" || (!product?.catalogScope && product?.botId)
+      ? "BOT_SPECIFIC"
+      : "BOT_GENERAL"; // "Loja geral" não existe mais para produtos de bot
   const [catalogScope, setCatalogScope] = useState<"STORE_GENERAL" | "BOT_GENERAL" | "BOT_SPECIFIC">(initialScope);
   const [selectedBotId, setSelectedBotId] = useState<string>(product?.botId || "");
   const [sharingMode, setSharingMode] = useState<"EXCLUSIVE" | "ALL_EXISTING" | "CUSTOM">(
@@ -1121,10 +1123,9 @@ export function EditProductModalV2({
                 <label className="block text-[12px] font-medium text-[#a1a1aa] mb-2">
                   Onde o produto aparece
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {(
                     [
-                      { id: "STORE_GENERAL", title: "Loja geral", desc: "Catálogo web geral da loja" },
                       { id: "BOT_GENERAL", title: "Bot geral", desc: "Mini app de todos os bots ativos" },
                       { id: "BOT_SPECIFIC", title: "Bot específico", desc: "Pertence a um bot proprietário" },
                     ] as const

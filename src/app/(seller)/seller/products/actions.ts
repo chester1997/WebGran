@@ -160,8 +160,9 @@ export async function createProductAction(formData: FormData): Promise<CreatePro
   const rawScope = formData.get("catalogScope") as string | null;
   let botId = (formData.get("botId") as string) || null;
   // Inferência automática de compatibilidade: se botId foi passado e não há rawScope, infere BOT_SPECIFIC
+  // Produto de bot é "Bot geral" ou "Bot específico"; "Loja geral" é só da Loja Web
   const catalogScope: "STORE_GENERAL" | "BOT_GENERAL" | "BOT_SPECIFIC" =
-    rawScope ? (rawScope as any) : botId ? "BOT_SPECIFIC" : "STORE_GENERAL";
+    rawScope === "BOT_SPECIFIC" || (!rawScope && botId) ? "BOT_SPECIFIC" : "BOT_GENERAL";
   const sharingMode = ((formData.get("sharingMode") as string) || "EXCLUSIVE") as "EXCLUSIVE" | "ALL_EXISTING" | "CUSTOM";
 
   const rawTargetBotIds = formData.get("targetBotIds") as string | null;
@@ -188,7 +189,7 @@ export async function createProductAction(formData: FormData): Promise<CreatePro
 
   // Vários bots: liberado para todos os vendedores; cada bot é validado abaixo como sendo da loja.
 
-  if (catalogScope === "STORE_GENERAL" || catalogScope === "BOT_GENERAL") {
+  if (catalogScope === "BOT_GENERAL") {
     botId = null;
     targetBotIds = [];
   } else if (catalogScope === "BOT_SPECIFIC") {
@@ -510,8 +511,9 @@ export async function updateProductAction(productId: string, formData: FormData)
 
   const rawScope = formData.get("catalogScope") as string | null;
   let botId = (formData.get("botId") as string) || null;
+  // Produto de bot é "Bot geral" ou "Bot específico"; "Loja geral" é só da Loja Web
   const catalogScope: "STORE_GENERAL" | "BOT_GENERAL" | "BOT_SPECIFIC" =
-    rawScope ? (rawScope as any) : botId ? "BOT_SPECIFIC" : "STORE_GENERAL";
+    rawScope === "BOT_SPECIFIC" || (!rawScope && botId) ? "BOT_SPECIFIC" : "BOT_GENERAL";
   const sharingMode = ((formData.get("sharingMode") as string) || "EXCLUSIVE") as "EXCLUSIVE" | "ALL_EXISTING" | "CUSTOM";
 
   const rawTargetBotIds = formData.get("targetBotIds") as string | null;
@@ -538,7 +540,7 @@ export async function updateProductAction(productId: string, formData: FormData)
 
   // Vários bots: liberado para todos os vendedores; cada bot é validado abaixo como sendo da loja.
 
-  if (catalogScope === "STORE_GENERAL" || catalogScope === "BOT_GENERAL") {
+  if (catalogScope === "BOT_GENERAL") {
     botId = null;
     targetBotIds = [];
   } else if (catalogScope === "BOT_SPECIFIC") {

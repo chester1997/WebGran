@@ -124,7 +124,7 @@ export class ProductVisibilityService {
         ),
       });
 
-      if (activeBots.length > 0) {
+      if ((activeBots || []).length > 0) {
         const rows = await Promise.all(
           activeBots.map(async (b: any) => {
             const cap = await ProductVisibilityService.checkBotDeliveryCapability(
