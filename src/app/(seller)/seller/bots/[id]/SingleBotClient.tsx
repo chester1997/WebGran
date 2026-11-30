@@ -381,7 +381,7 @@ export default function SingleBotClient({
   }, [startDate, initialOrders]);
 
   return (
-    <div className="space-y-6 fade-in w-full pb-16">
+    <div className={`space-y-6 fade-in w-full pb-16 ${isOwnerAccount ? "wg-bot-surface" : ""}`}>
       {/* Notificação Flutuante */}
       {notification && (
         <div

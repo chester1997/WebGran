@@ -281,7 +281,7 @@ export default function CategoriesClientV2({
       </div>
 
       {/* 3. Card de Configuração de Estilo Visual da Vitrine */}
-      <div className="bg-[#121214] border border-white/[0.08] rounded-2xl p-4 sm:p-5 shadow-xl space-y-3">
+      <div className="bg-[#171717] border border-white/[0.08] rounded-2xl p-4 sm:p-5 shadow-xl space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-white tracking-wide uppercase flex items-center gap-2">
@@ -429,7 +429,7 @@ export default function CategoriesClientV2({
               return (
                 <div
                   key={cat.id}
-                  className="bg-[#121214] border border-white/[0.08] hover:border-white/20 rounded-2xl p-4 shadow-xl flex flex-col justify-between space-y-4 transition-all duration-200"
+                  className="bg-[#171717] border border-white/[0.08] hover:border-white/20 rounded-2xl p-4 shadow-xl flex flex-col justify-between space-y-4 transition-all duration-200"
                 >
                   <div>
                     {/* Header do Card: Imagem / Ícone + Nome e Status */}
@@ -545,7 +545,7 @@ export default function CategoriesClientV2({
           </div>
         ) : (
           /* Visualização em Lista */
-          <div className="bg-[#121214] border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl">
+          <div className="bg-[#171717] border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#17171A] border-b border-white/5 text-zinc-400 font-semibold uppercase tracking-wider text-[11px]">

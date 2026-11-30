@@ -624,3 +624,10 @@ html[data-wg-accent] .wg-accent {
   --color-red-800: color-mix(in oklab, var(--wg-accent) 66%, black);
   --color-red-950: color-mix(in oklab, var(--wg-accent) 32%, black);
 }
+
+
+/* Abas do bot (conta dona): cards do redesign V2 com o mesmo fundo da Visão geral */
+.wg-bot-surface .bg-\[\#0e0e10\] {
+  background-color: #171717;
+  border-color: rgb(255 255 255 / 0.08);
+}

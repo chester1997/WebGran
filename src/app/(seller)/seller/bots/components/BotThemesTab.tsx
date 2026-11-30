@@ -6,7 +6,7 @@ import { Check, Clock, Loader2, Palette, Send } from "lucide-react";
 import { saveBotThemeAction } from "../actions";
 
 const SURFACE =
-  "relative rounded-[14px] border border-white/[0.07] bg-[linear-gradient(180deg,#191a1f_0%,#121317_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.055),0_1px_2px_rgba(0,0,0,0.45),0_14px_30px_-16px_rgba(0,0,0,0.9)]";
+  "relative rounded-[14px] border border-white/[0.08] bg-[#171717] shadow-[inset_0_1px_0_rgba(255,255,255,0.055),0_1px_2px_rgba(0,0,0,0.45),0_14px_30px_-16px_rgba(0,0,0,0.9)]";
 
 type ThemeId = "xds" | null;
 
@@ -127,7 +127,7 @@ export default function BotThemesTab({ botId, botUsername, currentTheme, ready }
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-[860px]">
         {/* Padrão */}
-        <article className={`rounded-[12px] border overflow-hidden ${theme === null ? "border-[#3b82f6]/60 bg-[#3b82f6]/[0.06]" : "border-white/[0.07] bg-black/20"}`}>
+        <article className={`rounded-[12px] border overflow-hidden ${theme === null ? "border-[#3b82f6]/60 bg-[#3b82f6]/[0.06]" : "border-white/[0.08] bg-[#171717]"}`}>
           <div className="relative aspect-[9/14] bg-[#0b0d12] border-b border-white/[0.06]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/miniapp-themes/padrao.webp" alt="Prévia do tema Padrão do Mini App" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover object-top" />
@@ -143,7 +143,7 @@ export default function BotThemesTab({ botId, botUsername, currentTheme, ready }
         </article>
 
         {/* Tema XDs */}
-        <article className={`rounded-[12px] border overflow-hidden ${theme === "xds" ? "border-[#3b82f6]/60 bg-[#3b82f6]/[0.06]" : "border-white/[0.07] bg-black/20"}`}>
+        <article className={`rounded-[12px] border overflow-hidden ${theme === "xds" ? "border-[#3b82f6]/60 bg-[#3b82f6]/[0.06]" : "border-white/[0.08] bg-[#171717]"}`}>
           <div className="relative aspect-[9/14] bg-[#0b0d12] border-b border-white/[0.06] overflow-hidden">
             <XdsMock />
             {theme === "xds" && <InUse />}
@@ -158,7 +158,7 @@ export default function BotThemesTab({ botId, botUsername, currentTheme, ready }
         </article>
 
         {/* Tema V2 */}
-        <article className="rounded-[12px] border border-white/[0.07] bg-black/20 overflow-hidden">
+        <article className="rounded-[12px] border border-white/[0.08] bg-[#171717] overflow-hidden">
           <div className="relative aspect-[9/14] bg-[#0b0d12] border-b border-white/[0.06] flex items-center justify-center overflow-hidden">
             <span aria-hidden="true" className="absolute inset-0 p-3 flex flex-col gap-2 opacity-40">
               <span className="h-6 rounded-[6px] bg-white/[0.08]" />
