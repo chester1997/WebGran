@@ -5,6 +5,10 @@ import { requireAdmin } from "@/lib/auth";
 import { isOwnerUser } from "@/lib/bots/owner-guard";
 import { AiBusyError, aiChat, explainOpenRouterError, getAiSettings, listFreeModels, saveAiSettings, type FreeModel } from "@/lib/ai/openrouter";
 
+/** Imagem de teste embutida (círculo vermelho em fundo azul): não depende de site externo. */
+const TEST_IMAGE =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAABSUlEQVR4nO3cyw3CMBREUapJE3RHndTBmg6QEr/5OFxpCvA9a9uP5+vDfuwRP0H5AAIIIIAAKh5AAAEEEEDFAwgggO4J9D6Os/sLoAsuWSkf0AiNn8kBNE7jZNICSWk8TCogG42aSQIU0REZzQMFdRRGk0BxGgXTGFBcRGQ0AxS30BkBpAeKK0iNVoHi/WqjJaB4ucEIIBlQvNljBJAGKF5rMwJIABTvdBoBNA0ULzQbAQSQEyje5jcCCCCAAAIIoLYBBBBAAAFUPIAAAggggIqnArqH0alegAAyA+1udDYWIAHQvkYXSgHSAO1odC0TIBnQXkaXGwFSAu1itBLITXs9ULPRehpAFqBOo5EuXhwagUqYZnN49ZwA4t18HZMugb87CoBETJ5j839QGdCKVOSc/GEGEEAAAVQ8gAACCCCAigcQQAABlNwXmRaFXYjOpVQAAAAASUVORK5CYII=";
+
 type R<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
 /** Só a conta proprietária mexe na chave da IA. */
@@ -66,8 +70,8 @@ export async function testAiAction(
               {
                 role: "user",
                 content: [
-                  { type: "text", text: "Em uma frase curta em português: o que aparece nesta imagem?" },
-                  { type: "image_url", image_url: { url: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/PNG_transparency_demonstration_1.png/280px-PNG_transparency_demonstration_1.png" } },
+                  { type: "text", text: "Em uma frase curta em português: quais formas e cores aparecem nesta imagem?" },
+                  { type: "image_url", image_url: { url: TEST_IMAGE } },
                 ],
               },
             ]
