@@ -40,13 +40,13 @@ export function StudioHeader({ storeSlug, storeName: _storeName, headerLogoUrl: 
 
   return (
     <StudioStickyBar>
-      <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-white/80 dark:bg-[#111214]/80 backdrop-blur-md border border-black/5 dark:border-white/10 shadow-sm dark:shadow-black/30 transition-colors duration-200">
+      <div className="flex items-center justify-between py-0.5">
         {/* Left: User Profile */}
-        <Link href={`/miniapp/${storeSlug}/profile`} className="flex items-center gap-2.5 group select-none min-w-0">
+        <Link href={`/miniapp/${storeSlug}/profile`} className="flex items-center gap-3 group select-none min-w-0">
           {userPhoto ? (
-            <img src={userPhoto} alt="Perfil" className="w-8 h-8 aspect-square rounded-lg object-cover border border-zinc-200 dark:border-white/20 shadow-sm shrink-0" />
+            <img src={userPhoto} alt="Perfil" className="w-10 h-10 aspect-square rounded-xl object-cover border border-zinc-200 dark:border-white/20 shadow-sm shrink-0" />
           ) : (
-            <div className="w-8 h-8 aspect-square rounded-lg bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-xs font-bold text-zinc-800 dark:text-white border border-zinc-300 dark:border-white/20 shrink-0">
+            <div className="w-10 h-10 aspect-square rounded-xl bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-800 dark:text-white border border-zinc-300 dark:border-white/20 shrink-0">
               {userInitial}
             </div>
           )}
