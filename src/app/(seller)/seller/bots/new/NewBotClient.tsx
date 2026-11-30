@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import NewBotModal, { NewBotFlow } from "../components/NewBotModal";
 
-export default function NewBotClient() {
+export default function NewBotClient({ allowPadrao = false }: { allowPadrao?: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const stepParam = searchParams.get("step");
@@ -22,6 +22,7 @@ export default function NewBotClient() {
     <div className="min-h-[80vh] flex items-center justify-center py-8">
       <NewBotModal
         isOpen={true}
+        allowPadrao={allowPadrao}
         initialStep={initialStep}
         initialFlow={initialFlow}
         initialValidatedBot={initialBot}

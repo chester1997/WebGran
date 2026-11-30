@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { getStorePaidRevenue, listStoreRedemptions } from "@/lib/rewards/service";
 import { getPlaqueArts } from "@/lib/rewards/art";
 import SetupStoreClient from "../SetupStoreClient";
@@ -9,7 +9,7 @@ import PremiacoesClient, { type RedemptionView } from "./PremiacoesClient";
 /** Premiações (placas por faturamento) — por enquanto só a conta proprietária. */
 export default async function PremiacoesPage() {
   const seller = await requireSeller();
-  if (!isOwnerAccount(seller)) redirect("/seller");
+  if (!hasPlatformV2(seller)) redirect("/seller");
 
   const store = await getCurrentStore();
   if (!store) return <SetupStoreClient />;

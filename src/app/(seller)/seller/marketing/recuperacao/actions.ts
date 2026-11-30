@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentStore } from "@/lib/auth";
-import { verifyOwnerActionAccess } from "@/lib/bots/owner-guard";
+import { verifyPlatformV2ActionAccess } from "@/lib/bots/owner-guard";
 import { saveRecoverySettings, type RecoverySettings } from "@/lib/marketing/sales-recovery";
 
-/** Salva a configuração da Recuperação de vendas (fase de testes: só a conta proprietária). */
+/** Salva a configuração da Recuperação de vendas (liberada para todos os vendedores). */
 export async function saveRecoveryAction(input: RecoverySettings): Promise<{ ok: boolean; error?: string }> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) return { ok: false, error: auth.error };
   const store = await getCurrentStore();
   if (!store) return { ok: false, error: "Loja não encontrada." };

@@ -5,7 +5,7 @@ import { orders } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { OrdersClient, SerializedOrder } from "./OrdersClient";
 import { OrdersClientV2 } from "./OrdersClientV2";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import SetupStoreClient from "../SetupStoreClient";
 
 export default async function OrdersPage() {
@@ -59,7 +59,7 @@ export default async function OrdersPage() {
   }));
 
   // Redesign V2: só a conta proprietária vê; lojistas continuam na versão clássica.
-  if (isOwnerAccount(seller)) {
+  if (hasPlatformV2(seller)) {
     return <OrdersClientV2 initialOrders={serializedOrders} />;
   }
 

@@ -4,6 +4,18 @@ import { db } from "@/db";
 import { getCurrentStore, getCurrentUser } from "@/lib/auth";
 import { OWNER_USER_ID, OWNER_EMAIL } from "@/lib/bots/owner-guard";
 
+// Regra de isolamento com a chave PLATFORM_V2_RELEASED desligada (modo restrito ao proprietário).
+// Com a chave ligada (padrão), o V2 vale para todos: ver src/lib/bots/__tests__/platform-v2-release.test.ts
+vi.mock("@/lib/bots/owner-guard", async (importOriginal) => {
+  const m: any = await importOriginal();
+  return {
+    ...m,
+    hasPlatformV2: (u: any) => m.isOwnerUser(u),
+    verifyPlatformV2ActionAccess: () => m.verifyOwnerActionAccess(),
+    requirePlatformV2Account: () => m.requireOwnerAccount(),
+  };
+});
+
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),

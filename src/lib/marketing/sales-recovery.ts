@@ -25,7 +25,7 @@ import {
   telegramBots,
   telegramCustomers,
 } from "@/db/schema";
-import { isOwnerUser } from "@/lib/bots/owner-guard";
+import { isOwnerUser, PLATFORM_V2_RELEASED } from "@/lib/bots/owner-guard";
 
 export interface RecoveryStep {
   on: boolean;
@@ -72,9 +72,9 @@ function isMissing(err: unknown) {
   return code === "42P01" || code === "42703" || /(relation|column) .* does not exist/i.test(msg);
 }
 
-/** Fase de testes: só a loja da conta proprietária usa a recuperação. */
+/** Recuperação de vendas liberada para todas as lojas (só dispara quando o vendedor a liga). */
 export function recoveryAllowedForOwner(ownerId?: string | null) {
-  return isOwnerUser(ownerId ? { id: ownerId } : null);
+  return PLATFORM_V2_RELEASED ? Boolean(ownerId) : isOwnerUser(ownerId ? { id: ownerId } : null);
 }
 
 export function normalizeSteps(raw: unknown): RecoveryStep[] {

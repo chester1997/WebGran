@@ -7,7 +7,7 @@ import { orders } from "@/db/schema";
 import { CustomerBlockService } from "@/lib/customers/customer-block-service";
 import CustomersClient from "./CustomersClient";
 import CustomersClientV2 from "./CustomersClientV2";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 
 import SetupStoreClient from "../SetupStoreClient";
 
@@ -47,7 +47,7 @@ export default async function CustomersPage() {
   }));
 
   // Redesign V2: só a conta proprietária vê; lojistas continuam na versão clássica.
-  if (isOwnerAccount(seller)) {
+  if (hasPlatformV2(seller)) {
     // Compras por cliente e bloqueios: consultas extras só da versão V2, com fallback seguro.
     const [purchaseRows, blockInfo] = await Promise.all([
       db

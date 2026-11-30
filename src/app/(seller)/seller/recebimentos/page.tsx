@@ -4,7 +4,7 @@ import { sellerPaymentConnections } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
 import RecebimentosClient from './RecebimentosClient';
 import RecebimentosClientV2 from './RecebimentosClientV2';
-import { isOwnerAccount } from '@/lib/auth/owner-access';
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import SetupStoreClient from "../SetupStoreClient";
 import { ensurePaymentTables } from '@/db/ensure-payment-tables';
 import { SellerGatewayControlService } from '@/lib/payments/seller-gateway-control-service';
@@ -80,7 +80,7 @@ export default async function RecebimentosPage() {
   }
 
   // Redesign: por enquanto só a conta do dono vê a versão nova.
-  const Client = isOwnerAccount(seller) ? RecebimentosClientV2 : RecebimentosClient;
+  const Client = hasPlatformV2(seller) ? RecebimentosClientV2 : RecebimentosClient;
 
   return (
     <Client

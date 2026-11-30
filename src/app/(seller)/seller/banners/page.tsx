@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { getStoreBanners } from "./actions";
 import BannersClient from "./BannersClient";
 import BannersClientV2 from "./BannersClientV2";
@@ -16,7 +16,7 @@ export default async function SellerBannersPage() {
   }
 
   const { banners, bannerInterval, maxLimit } = await getStoreBanners();
-  const isOwner = isOwnerAccount(user);
+  const isOwner = hasPlatformV2(user);
 
   if (isOwner) {
     return (

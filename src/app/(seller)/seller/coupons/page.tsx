@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import SetupStoreClient from "../SetupStoreClient";
 import CouponsClient from "./CouponsClient";
 import CouponsClientV2 from "./CouponsClientV2";
@@ -16,7 +16,7 @@ export default async function SellerCouponsPage() {
   }
 
   const couponsList = await getCouponsAction();
-  const isOwner = isOwnerAccount(user);
+  const isOwner = hasPlatformV2(user);
 
   if (isOwner) {
     return (

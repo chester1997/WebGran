@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { getWelcomeSettingsAction } from "./actions";
 import WelcomeClient from "./WelcomeClient";
 import WelcomeClientV2 from "./WelcomeClientV2";
@@ -16,7 +16,7 @@ export default async function BoasVindasPage() {
   }
 
   const settings = await getWelcomeSettingsAction();
-  const isOwner = isOwnerAccount(user);
+  const isOwner = hasPlatformV2(user);
 
   if (isOwner) {
     return <WelcomeClientV2 initialSettings={settings} />;

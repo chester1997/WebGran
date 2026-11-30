@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { db } from "@/db";
 import { products, categories, telegramBots, productCarousels, carouselProducts } from "@/db/schema";
 import { eq, desc, and, asc, inArray } from "drizzle-orm";
@@ -88,7 +88,7 @@ export default async function SellerProductsPage() {
     carouselIds: productCarouselMap[p.id] || [],
   }));
 
-  const isOwner = isOwnerAccount(user);
+  const isOwner = hasPlatformV2(user);
 
   if (isOwner) {
     return (

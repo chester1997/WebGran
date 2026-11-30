@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { telegramBots, stores, telegramCustomers, orders, telegramMessages, botStartEvents, products } from "@/db/schema";
 import { eq, and, desc, asc, or, isNull, notLike } from "drizzle-orm";
 import { getCurrentStore } from "@/lib/auth";
-import { requireOwnerAccount, isOwnerUser } from "@/lib/bots/owner-guard";
+import { requirePlatformV2Account, isOwnerUser, hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { ProductManualDeepLinkService } from "@/lib/products/manual-deep-link-service";
 import SingleBotClient from "./SingleBotClient";
 import { loadBotTabData } from "../bot-tab-loaders";
@@ -18,7 +18,7 @@ interface SingleBotPageProps {
 export default async function SingleBotPage({ params, searchParams }: SingleBotPageProps) {
   await connection();
   // Proteção exclusiva da conta proprietária
-  const user = await requireOwnerAccount();
+  const user = await requirePlatformV2Account();
   const store = await getCurrentStore();
 
   if (!store) {
@@ -341,7 +341,7 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
         userRole={user.role}
         isAdmin={user.role === "admin" || user.role === "super_admin"}
         isOwnerAccount={ProductManualDeepLinkService.isAuthorized(user.role, user)}
-        useRedesignV2={isOwnerUser(user)}
+        useRedesignV2={hasPlatformV2(user)}
         personalization={personalization}
         showThemes={canUseThemes}
       />

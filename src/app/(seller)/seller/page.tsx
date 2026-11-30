@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { AnalyticsService } from "@/lib/analytics/analytics-service";
 import { db } from "@/db";
 import { telegramBots, sellerPaymentConnections } from "@/db/schema";
@@ -129,5 +129,5 @@ export default async function SellerDashboardPage() {
     displayName: b.displayName,
   }));
 
-  return <DashboardClient initialData={initialData} bots={cleanBots} setupChecklist={setupChecklist} isOwner={isOwnerAccount(user)} />;
+  return <DashboardClient initialData={initialData} bots={cleanBots} setupChecklist={setupChecklist} isOwner={hasPlatformV2(user)} />;
 }

@@ -15,6 +15,37 @@ export function isOwnerUser(user?: { id?: string; email?: string | null } | null
   );
 }
 
+/**
+ * Redesign V2 e recursos novos do painel: LIBERADOS para todos os vendedores.
+ * Continuam só na conta proprietária: Loja Web (+ e-mails de teste), Meus Fluxos e o Tema XDs do Mini App.
+ * Para voltar a restringir tudo ao proprietário, troque para false.
+ */
+export const PLATFORM_V2_RELEASED = true;
+
+/** O usuário logado vê o Redesign V2 e os recursos liberados? */
+export function hasPlatformV2(user?: { id?: string | null; email?: string | null; role?: string | null } | null): boolean {
+  if (!user || !user.id) return false;
+  return PLATFORM_V2_RELEASED || isOwnerUser({ id: user.id, email: user.email ?? null });
+}
+
+/** Página liberada a todos os vendedores (antes só do proprietário): exige login. */
+export async function requirePlatformV2Account() {
+  const { getCurrentUser } = await import("@/lib/auth");
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (!hasPlatformV2(user)) redirect("/seller");
+  return user;
+}
+
+/** Server Actions liberadas a todos os vendedores: exige login (a loja é sempre a do usuário logado). */
+export async function verifyPlatformV2ActionAccess() {
+  const { getCurrentUser } = await import("@/lib/auth");
+  const user = await getCurrentUser();
+  if (!user) return { authorized: false as const, error: "Usuário não autenticado." };
+  if (!hasPlatformV2(user)) return { authorized: false as const, error: "Recurso ainda não liberado para esta conta." };
+  return { authorized: true as const, user };
+}
+
 /** Contas liberadas para testar a Loja Web (além do proprietário), antes de abrir para todos. */
 export const WEB_STORE_TESTER_EMAILS = ["saviominisseries@gmail.com", "erikaestevo@gmail.com"];
 

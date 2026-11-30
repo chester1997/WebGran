@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { stores, telegramBots, products, orders, orderItems, telegramCustomers, telegramMessages } from "@/db/schema";
 import { eq, and, ne, sql, gte, desc, asc, or, isNull, notLike } from "drizzle-orm";
 import { getCurrentStore } from "@/lib/auth";
-import { verifyOwnerActionAccess } from "@/lib/bots/owner-guard";
+import { verifyOwnerActionAccess, verifyPlatformV2ActionAccess, isOwnerUser } from "@/lib/bots/owner-guard";
 import { encrypt, decrypt } from "@/lib/encryption";
 import { TelegramBotService } from "@/lib/telegram/bot";
 import { prepareAudioForTelegram } from "@/lib/telegram/audio-remuxer";
@@ -28,7 +28,7 @@ export async function validateBotTokenAction(rawToken: string): Promise<ActionRe
   firstName: string;
   photoUrl: string | null;
 }>> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }
@@ -121,13 +121,18 @@ export async function createNewBotAction(params: {
   /** Só no modo PADRAO: fluxo de Meus Fluxos que o bot vai usar (opcional). */
   flowId?: string | null;
 }): Promise<ActionResponse<{ botId: string; slug: string; bot?: BotItemData }>> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }
 
   // Validação estrita do modo no backend: MINI_APP (loja no Telegram) ou PADRAO (venda na conversa, usa Meus Fluxos)
   const selectedMode = params.mode || "MINI_APP";
+
+  // Modo PADRÃO usa Meus Fluxos, que ainda está em teste: só a conta proprietária
+  if (selectedMode === "PADRAO" && !isOwnerUser(auth.user)) {
+    return { success: false, error: "O modo Padrão (venda na conversa) ainda está em fase de testes. Use o Mini App." };
+  }
 
   if (selectedMode !== "MINI_APP" && selectedMode !== "PADRAO") {
     return {
@@ -305,7 +310,7 @@ export async function createNewBotAction(params: {
  * Pausar ou reativar bot
  */
 export async function toggleBotStatusAction(botId: string, newStatus: "active" | "paused"): Promise<ActionResponse> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }
@@ -344,7 +349,7 @@ export async function toggleBotStatusAction(botId: string, newStatus: "active" |
  * Renomear apelido (display name) do bot
  */
 export async function renameBotAction(botId: string, newDisplayName: string): Promise<ActionResponse> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }
@@ -385,7 +390,7 @@ export async function renameBotAction(botId: string, newDisplayName: string): Pr
  * Atualizar token do bot
  */
 export async function updateBotTokenAction(botId: string, newToken: string): Promise<ActionResponse> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }
@@ -473,7 +478,7 @@ export async function updateBotTokenAction(botId: string, newToken: string): Pro
  * Excluir bot da plataforma
  */
 export async function deleteBotAction(botId: string): Promise<ActionResponse> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }
@@ -522,7 +527,7 @@ export async function deleteBotAction(botId: string): Promise<ActionResponse> {
  * Obter métricas reais do bot por período
  */
 export async function getBotMetricsAction(botId: string, period: "today" | "week" | "month" | "year" = "month") {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }
@@ -608,7 +613,7 @@ export async function getBotCustomerMessagesAction(params: {
   isManualMode?: boolean;
   manualModeExpiresAt?: string;
 }>> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }
@@ -708,7 +713,7 @@ export async function getBotCustomersAction(botId: string): Promise<ActionRespon
     manualModeExpiresAt?: string;
   }>;
 }>> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }
@@ -800,7 +805,7 @@ export async function syncBotWebhookAction(botId: string): Promise<ActionRespons
   hasCustomCertificate: boolean;
   pendingUpdateCount: number;
 }>> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }
@@ -867,7 +872,7 @@ export async function syncBotWebhookAction(botId: string): Promise<ActionRespons
  * Sincronizar e re-reconhecer a foto de perfil do bot diretamente do Telegram
  */
 export async function syncBotAvatarAction(botId: string): Promise<ActionResponse<{ photoUrl: string | null; updated: boolean }>> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }
@@ -943,7 +948,7 @@ export async function toggleBotCustomerManualModeAction(params: {
     status: string;
   };
 }>> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }
@@ -1042,7 +1047,7 @@ export async function sendTelegramDirectMessageAction(params: {
   status: "sent" | "failed" | "unknown" | "sending" | "pending";
   messageType?: string;
 }>> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
     return { success: false, error: auth.error };
   }

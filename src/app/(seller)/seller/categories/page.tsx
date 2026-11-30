@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { db } from "@/db";
 import { categories, products } from "@/db/schema";
 import { eq, asc, and } from "drizzle-orm";
@@ -43,7 +43,7 @@ export default async function SellerCategoriesPage() {
     categoryId: p.categoryId,
   }));
 
-  const isOwner = isOwnerAccount(user);
+  const isOwner = hasPlatformV2(user);
 
   // Ponto de integração V2 (Etapa 4 - exclusivo conta proprietária):
   if (isOwner) {

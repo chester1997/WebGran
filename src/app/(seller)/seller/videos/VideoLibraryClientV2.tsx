@@ -91,6 +91,8 @@ export interface VideoLibraryClientV2Props {
   initialVideos: LibraryVideoItem[];
   initialUsage: VideoStorageUsage;
   hideHeader?: boolean;
+  /** "Gerar Deep Link" é ferramenta de admin (o servidor também confere) */
+  canDeepLink?: boolean;
 }
 
 const GB = 1024 * 1024 * 1024;
@@ -137,6 +139,7 @@ export default function VideoLibraryClientV2({
   initialVideos,
   initialUsage,
   hideHeader = false,
+  canDeepLink = false,
 }: VideoLibraryClientV2Props) {
   const [videosList, setVideosList] = useState<LibraryVideoItem[]>(initialVideos);
   const [usage, setUsage] = useState<VideoStorageUsage>(() => normalizeUsage(initialUsage));
@@ -984,12 +987,16 @@ export default function VideoLibraryClientV2({
                       icon: <Play className="w-4 h-4 text-blue-400" />,
                       onClick: () => handleOpenPreview(video),
                     },
-                    {
-                      id: "deeplink",
-                      label: "Gerar Deep Link",
-                      icon: <LinkIcon className="w-4 h-4 text-purple-400" />,
-                      onClick: () => setDeepLinkModalVideo(video),
-                    },
+                    ...(canDeepLink
+                      ? [
+                        {
+                          id: "deeplink",
+                          label: "Gerar Deep Link",
+                          icon: <LinkIcon className="w-4 h-4 text-purple-400" />,
+                          onClick: () => setDeepLinkModalVideo(video),
+                        },
+                        ]
+                      : []),
                   ]
                 : []),
               {
@@ -1183,12 +1190,16 @@ export default function VideoLibraryClientV2({
                             icon: <Play className="w-4 h-4 text-blue-400" />,
                             onClick: () => handleOpenPreview(video),
                           },
-                          {
-                            id: "deeplink",
-                            label: "Gerar Deep Link",
-                            icon: <LinkIcon className="w-4 h-4 text-purple-400" />,
-                            onClick: () => setDeepLinkModalVideo(video),
-                          },
+                          ...(canDeepLink
+                            ? [
+                              {
+                                id: "deeplink",
+                                label: "Gerar Deep Link",
+                                icon: <LinkIcon className="w-4 h-4 text-purple-400" />,
+                                onClick: () => setDeepLinkModalVideo(video),
+                              },
+                              ]
+                            : []),
                         ]
                       : []),
                     {

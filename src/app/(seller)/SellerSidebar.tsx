@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { ChevronDown, ChevronUp, Megaphone, X } from "lucide-react";
 import SidebarNavItem from "@/components/layout/SidebarNavItem";
-import { canUseWebStore, isOwnerUser } from "@/lib/bots/owner-guard";
+import { canUseWebStore, isOwnerUser, hasPlatformV2 } from "@/lib/bots/owner-guard";
 import SalesVolumeCardV2 from "./SalesVolumeCardV2";
 import {
   SolarSellerDashboardIcon,
@@ -92,7 +92,9 @@ export default function SellerSidebar({
 
   const isAdminOrSuperAdmin = sellerProfile?.role === "admin" || sellerProfile?.role === "super_admin";
 
-  const isOwner = isOwnerUser(sellerProfile);
+  // Redesign V2 liberado para todos; Meus Fluxos segue só na conta proprietária
+  const isOwner = hasPlatformV2(sellerProfile);
+  const canUseFlows = isOwnerUser(sellerProfile);
   const webStore = canUseWebStore(sellerProfile);
   const isBotsRouteActive = pathname === "/seller/bots" || pathname.startsWith("/seller/bots/");
 
@@ -318,16 +320,16 @@ export default function SellerSidebar({
         {/* ==================================================== */}
         {/* AUTOMAÇÕES (EXCLUSIVO PROPRIETÁRIO — Redesign V2)     */}
         {/* ==================================================== */}
-        {(isOwner || webStore) && (
+        {(canUseFlows || webStore) && (
           <div className="mt-[var(--section-label-margin-top,28px)]">
             <div className="px-1 pb-2 flex items-center gap-2.5 select-none">
               <span className="text-[10px] font-medium uppercase tracking-[0.05em] text-slate-400 shrink-0">
-                {isOwner ? "AUTOMAÇÕES" : "LOJA WEB"}
+                {canUseFlows ? "AUTOMAÇÕES" : "LOJA WEB"}
               </span>
               <div className="h-px flex-1 bg-white/[0.08]" />
             </div>
             <div className="space-y-[var(--nav-item-gap,4px)] mt-1">
-              {isOwner && (
+              {canUseFlows && (
                 <SidebarNavItem
                   href="/seller/fluxos"
                   label="Meus Fluxos"

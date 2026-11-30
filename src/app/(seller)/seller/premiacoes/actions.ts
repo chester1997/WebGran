@@ -5,7 +5,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { plaqueRedemptions } from "@/db/schema";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { getPlaque } from "@/lib/rewards/plaques";
 import { getStorePaidRevenue, isMissingRedemptionsTable } from "@/lib/rewards/service";
 import { validateRedemptionForm } from "@/lib/rewards/validate";
@@ -15,7 +15,7 @@ export type RedemptionResult = { ok: true } | { ok: false; error: string };
 /** Pedido de resgate da placa física. Só a conta proprietária enquanto a área não é liberada. */
 export async function requestPlaqueRedemption(plaqueValue: number, fd: FormData): Promise<RedemptionResult> {
   const seller = await requireSeller();
-  if (!isOwnerAccount(seller)) return { ok: false, error: "Área de premiações ainda não disponível." };
+  if (!hasPlatformV2(seller)) return { ok: false, error: "Área de premiações ainda não disponível." };
 
   const store = await getCurrentStore();
   if (!store) return { ok: false, error: "Loja não encontrada." };

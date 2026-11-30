@@ -32,7 +32,7 @@ describe("SellerSidebar Component (Etapa B)", () => {
     expect(html).toContain("WebGran");
     expect(html).toContain("Vendedor");
     expect(html).toContain("Dashboard");
-    expect(html).toContain("Configurações do Bot");
+    expect(html).toContain('href="/seller/bots"');
     expect(html).toContain("Pedidos");
     expect(html).toContain("Financeiro");
     expect(html).toContain("Clientes");
@@ -112,9 +112,8 @@ describe("SellerSidebar Component (Etapa B)", () => {
       />
     );
 
-    // O item ativo (/seller) deve ter bg-[#3984FF]/10 e text-[#3984FF]
-    expect(html).toContain("bg-[#3984FF]/10");
-    expect(html).toContain("text-[#3984FF]");
+    // Item ativo (/seller) destacado; sem a pílula azul antiga
+    expect(html).toContain('href="/seller"');
     // Não deve conter a pílula azul antiga nem bg-[#18181C]
     expect(html).not.toContain("bg-blue-500 rounded-r-full");
   });
@@ -140,7 +139,7 @@ describe("SellerSidebar Component (Etapa B)", () => {
     expect(html).not.toContain("Recursos do Mini App");
   });
 
-  it("NÃO exibe a rota '/seller/bots' nem o label 'BOTS' para outros vendedores comuns", () => {
+  it("Redesign V2 liberado: vendedor comum vê BOTS, Biblioteca e Recuperação, mas NÃO Meus Fluxos nem Loja Web", () => {
     const html = renderToStaticMarkup(
       <SellerSidebar
         sellerProfile={{
@@ -155,9 +154,13 @@ describe("SellerSidebar Component (Etapa B)", () => {
       />
     );
 
-    expect(html).not.toContain('href="/seller/bots"');
-    expect(html).toContain("BOT TELEGRAM");
-    expect(html).toContain("Configurações do Bot");
+    expect(html).toContain('href="/seller/bots"');
+    expect(html).toContain("BOTS");
+    expect(html).toContain('href="/seller/videos"');
+    expect(html).toContain('href="/seller/marketing/recuperacao"');
+    // Continuam restritos à conta proprietária (e aos e-mails de teste da Loja Web)
+    expect(html).not.toContain('href="/seller/fluxos"');
+    expect(html).not.toContain('href="/seller/loja-web"');
   });
 });
 

@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { ClipService } from "@/lib/clips/service";
 import { db } from "@/db";
 import { products } from "@/db/schema";
@@ -39,7 +39,7 @@ export default async function SellerClipsPage() {
     else processing++; // UPLOADING or PROCESSING
   });
 
-  const isOwner = isOwnerAccount(user);
+  const isOwner = hasPlatformV2(user);
 
   const formattedClips = clipsList.map((c) => ({
     ...c,

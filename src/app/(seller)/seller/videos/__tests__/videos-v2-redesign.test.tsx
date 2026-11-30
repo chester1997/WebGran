@@ -4,6 +4,18 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 // Mock das dependências de Next e serviços
 // O header vai por portal para o topo fixo do painel; no render estático, mostra inline.
+// Regra de isolamento com a chave PLATFORM_V2_RELEASED desligada (modo restrito ao proprietário).
+// Com a chave ligada (padrão), o V2 vale para todos: ver src/lib/bots/__tests__/platform-v2-release.test.ts
+vi.mock("@/lib/bots/owner-guard", async (importOriginal) => {
+  const m: any = await importOriginal();
+  return {
+    ...m,
+    hasPlatformV2: (u: any) => m.isOwnerUser(u),
+    verifyPlatformV2ActionAccess: () => m.verifyOwnerActionAccess(),
+    requirePlatformV2Account: () => m.requireOwnerAccount(),
+  };
+});
+
 vi.mock("@/components/layout/SellerPageHeader", () => ({
   default: ({ title, badge, subtitle, actions }: any) => (
     <header data-portal="seller-page-header-portal">{title}{badge}{subtitle}{actions}</header>

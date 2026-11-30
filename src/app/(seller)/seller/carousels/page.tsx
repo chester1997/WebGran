@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { db } from "@/db";
 import { productCarousels, products } from "@/db/schema";
 import { eq, desc, asc, and } from "drizzle-orm";
@@ -46,7 +46,7 @@ export default async function SellerCarouselsPage() {
     columns: { id: true, title: true, price: true, badge: true }
   });
 
-  const isOwner = isOwnerAccount(user);
+  const isOwner = hasPlatformV2(user);
 
   // Ponto de integração V2 (Etapa 4 - exclusivo conta proprietária):
   if (isOwner) {

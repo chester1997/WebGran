@@ -31,6 +31,8 @@ export interface NewBotModalProps {
   onBotCreated?: (botId: string, newBot?: any) => void;
   initialStep?: 1 | 2 | 2.5 | 3;
   initialFlow?: NewBotFlow;
+  /** Modo Padrão (venda na conversa) usa Meus Fluxos, ainda em teste: só a conta proprietária */
+  allowPadrao?: boolean;
   initialValidatedBot?: {
     numericId: string;
     username: string;
@@ -299,7 +301,8 @@ export default function NewBotModal({
   onBotCreated,
   initialStep = 1,
   initialFlow = "telegram",
-  initialValidatedBot = null
+  initialValidatedBot = null,
+  allowPadrao = false,
 }: NewBotModalProps) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
@@ -1074,7 +1077,7 @@ export default function NewBotModal({
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className={`grid grid-cols-1 ${allowPadrao ? "md:grid-cols-2" : ""} gap-4`}>
                       {/* CARD 1 — MINI APP (Loja dentro do Telegram - FUNCIONANDO / PADRÃO) */}
                       <div
                         role="button"
@@ -1121,7 +1124,8 @@ export default function NewBotModal({
                         </div>
                       </div>
 
-                      {/* CARD 2 — PADRÃO (Venda na conversa: usa Meus Fluxos) */}
+                      {/* CARD 2 — PADRÃO (Venda na conversa: usa Meus Fluxos) — só a conta proprietária */}
+                      {allowPadrao && (
                       <div
                         role="button"
                         tabIndex={0}
@@ -1163,6 +1167,7 @@ export default function NewBotModal({
                           </p>
                         </div>
                       </div>
+                      )}
                     </div>
 
                     {salesMode === "PADRAO" && (

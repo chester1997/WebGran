@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { db } from "@/db";
 import { storeFloatingNotifications, products } from "@/db/schema";
 import { eq, asc, desc, and } from "drizzle-orm";
@@ -55,7 +55,7 @@ export default async function SellerBotNotificationsPage() {
     floatingNotificationsIntervalMax: store.floatingNotificationsIntervalMax ?? 30,
   };
 
-  const isOwner = isOwnerAccount(user);
+  const isOwner = hasPlatformV2(user);
 
   // Redesign V2 — exclusivo da conta proprietária
   if (isOwner) {

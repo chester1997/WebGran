@@ -6,7 +6,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu } from "lucide-react";
 import SellerSidebar, { SellerProfileData } from "./SellerSidebar";
-import { isOwnerUser } from "@/lib/bots/owner-guard";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import MobileTopBarV2 from "./MobileTopBarV2";
 import { SaleNotificationSoundHandler } from "@/components/audio/SaleNotificationSoundHandler";
 
@@ -193,7 +193,7 @@ function SellerLayoutContent({ children }: SellerLayoutProps) {
 
   const initialLetter = (sellerProfile?.name || sellerProfile?.email || "V").charAt(0).toUpperCase();
   // Redesign V2 do header do celular: só a conta proprietária.
-  const ownerMobileHeader = isOwnerUser(sellerProfile);
+  const ownerMobileHeader = hasPlatformV2(sellerProfile);
   // V2: a linha entre o header e o conteúdo só aparece depois de rolar.
   // Guarda em qual rota o conteúdo está rolado; ao trocar de página a linha volta a sumir.
   const [scrolledPath, setScrolledPath] = useState<string | null>(null);

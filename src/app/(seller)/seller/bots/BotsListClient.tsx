@@ -24,11 +24,12 @@ import {
 export type BotItem = BotCardData;
 
 interface BotsListClientProps {
+  allowPadrao?: boolean;
   bots: BotItem[];
   storeSlug: string;
 }
 
-export default function BotsListClient({ bots: initialBots, storeSlug }: BotsListClientProps) {
+export default function BotsListClient({ bots: initialBots, storeSlug, allowPadrao = false }: BotsListClientProps) {
   const router = useRouter();
   const [bots, setBots] = useState<BotItem[]>(initialBots);
 
@@ -335,6 +336,7 @@ export default function BotsListClient({ bots: initialBots, storeSlug }: BotsLis
 
       {/* Modal: Novo Bot (Onboarding / Conexão em 3 passos) */}
       <NewBotModal
+        allowPadrao={allowPadrao}
         isOpen={isNewBotModalOpen}
         onClose={() => setIsNewBotModalOpen(false)}
         onBotCreated={(botId, newBot) => {

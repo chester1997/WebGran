@@ -5,7 +5,7 @@ import { orders } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import FinanceiroClient from "./FinanceiroClient";
 import FinanceiroClientV2 from "./FinanceiroClientV2";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import SetupStoreClient from "../SetupStoreClient";
 import { hasFeature } from "@/lib/entitlements/entitlement-service";
 import { DollarSign, Lock } from "lucide-react";
@@ -90,7 +90,7 @@ export default async function FinanceiroPage() {
   });
 
   // Redesign V2: só a conta proprietária vê; lojistas continuam na versão clássica.
-  if (isOwnerAccount(seller)) {
+  if (hasPlatformV2(seller)) {
     return <FinanceiroClientV2 metrics={metrics} transactions={formattedTransactions} />;
   }
 

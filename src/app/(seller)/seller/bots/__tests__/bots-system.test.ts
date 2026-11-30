@@ -1,6 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock das dependências externas
+// Regra de isolamento com a chave PLATFORM_V2_RELEASED desligada (modo restrito ao proprietário).
+// Com a chave ligada (padrão), o V2 vale para todos: ver src/lib/bots/__tests__/platform-v2-release.test.ts
+vi.mock("@/lib/bots/owner-guard", async (importOriginal) => {
+  const m: any = await importOriginal();
+  return {
+    ...m,
+    hasPlatformV2: (u: any) => m.isOwnerUser(u),
+    verifyPlatformV2ActionAccess: () => m.verifyOwnerActionAccess(),
+    requirePlatformV2Account: () => m.requireOwnerAccount(),
+  };
+});
+
 vi.mock("@/lib/auth", () => ({
   getCurrentUser: vi.fn(),
   getCurrentStore: vi.fn(),

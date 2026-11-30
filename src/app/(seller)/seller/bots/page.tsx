@@ -4,13 +4,12 @@ import { db } from "@/db";
 import { telegramBots } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { getCurrentStore } from "@/lib/auth";
-import { requireOwnerAccount } from "@/lib/bots/owner-guard";
+import { requirePlatformV2Account, isOwnerUser } from "@/lib/bots/owner-guard";
 import BotsListClient from "./BotsListClient";
 
 export default async function SellerBotsPage() {
   await connection();
-  // Proteção estrita: exclusivo da conta do proprietário
-  await requireOwnerAccount();
+  const user = await requirePlatformV2Account();
 
   const store = await getCurrentStore();
   if (!store) {
@@ -47,7 +46,7 @@ export default async function SellerBotsPage() {
 
   return (
     <Suspense fallback={<div className="p-8 text-zinc-400 text-sm">Carregando lista de bots...</div>}>
-      <BotsListClient bots={bots} storeSlug={store.slug} />
+      <BotsListClient bots={bots} storeSlug={store.slug} allowPadrao={isOwnerUser(user)} />
     </Suspense>
   );
 }

@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { telegramCustomers } from "@/db/schema";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { CustomerBlockService, isMissingTableError } from "@/lib/customers/customer-block-service";
 
 type ActionResult = { success: true } | { success: false; error: string };
@@ -16,7 +16,7 @@ const TABLE_MISSING =
 /** Garante vendedor dono da conta (Redesign V2) e que o cliente é desta loja. */
 async function resolveContext(telegramUserId: string) {
   const seller = await requireSeller();
-  if (!isOwnerAccount(seller)) return { error: "Recurso ainda não liberado para esta conta." } as const;
+  if (!hasPlatformV2(seller)) return { error: "Recurso ainda não liberado para esta conta." } as const;
 
   const store = await getCurrentStore();
   if (!store) return { error: "Loja não encontrada." } as const;

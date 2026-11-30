@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { PlatformCommissionService } from "@/lib/commission/platform-commission-service";
 import SettingsClient from "./SettingsClient";
 import SettingsClientV2 from "./SettingsClientV2";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 
 export default async function SettingsPage() {
   await connection();
@@ -49,7 +49,7 @@ export default async function SettingsPage() {
   }
 
   // Redesign V2: só a conta proprietária vê; lojistas continuam na versão clássica.
-  const Client = isOwnerAccount(seller) ? SettingsClientV2 : SettingsClient;
+  const Client = hasPlatformV2(seller) ? SettingsClientV2 : SettingsClient;
 
   return (
     <Client

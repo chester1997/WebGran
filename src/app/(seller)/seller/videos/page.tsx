@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { isOwnerAccount } from "@/lib/auth/owner-access";
+import { hasPlatformV2 } from "@/lib/bots/owner-guard";
+import { ProductManualDeepLinkService } from "@/lib/products/manual-deep-link-service";
 import { ProductVideoService } from "@/lib/videos/product-video-service";
 import { hasFeature } from "@/lib/entitlements/entitlement-service";
 import SetupStoreClient from "../SetupStoreClient";
@@ -89,7 +90,7 @@ export default async function SellerVideosPage() {
     isUnlimited: Boolean(rawUsage.isUnlimited),
   };
 
-  const isOwner = isOwnerAccount(seller);
+  const isOwner = hasPlatformV2(seller);
 
   if (isOwner) {
     return (
@@ -100,6 +101,7 @@ export default async function SellerVideosPage() {
           updatedAt: v.updatedAt ? new Date(v.updatedAt).toISOString() : new Date().toISOString(),
         }))}
         initialUsage={usage}
+        canDeepLink={ProductManualDeepLinkService.isAuthorized(seller.role, seller)}
       />
     );
   }
