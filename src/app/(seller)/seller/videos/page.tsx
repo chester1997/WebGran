@@ -3,6 +3,8 @@ import { requireSeller, getCurrentStore } from "@/lib/auth";
 import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { ProductManualDeepLinkService } from "@/lib/products/manual-deep-link-service";
 import { ProductVideoService } from "@/lib/videos/product-video-service";
+import { videoFoldersAllowed } from "@/lib/videos/folders-access";
+import { listLibraryFolders } from "@/lib/videos/folder-service";
 import { hasFeature } from "@/lib/entitlements/entitlement-service";
 import SetupStoreClient from "../SetupStoreClient";
 import VideosClient from "./VideosClient";
@@ -72,6 +74,10 @@ export default async function SellerVideosPage() {
       }),
   ]);
 
+  // Pastas: por enquanto só a conta proprietária
+  const foldersEnabled = videoFoldersAllowed(seller);
+  const initialFolders = foldersEnabled ? await listLibraryFolders(store.id) : null;
+
   const usedGB = rawUsage.usedBytes / (1024 * 1024 * 1024);
   const quotaGB = rawUsage.quotaGb ?? 0;
   const freeGB = rawUsage.remainingBytes !== null ? rawUsage.remainingBytes / (1024 * 1024 * 1024) : Math.max(0, quotaGB - usedGB);
@@ -102,6 +108,8 @@ export default async function SellerVideosPage() {
         }))}
         initialUsage={usage}
         canDeepLink={ProductManualDeepLinkService.isAuthorized(seller.role, seller)}
+        foldersEnabled={foldersEnabled}
+        initialFolders={initialFolders}
       />
     );
   }

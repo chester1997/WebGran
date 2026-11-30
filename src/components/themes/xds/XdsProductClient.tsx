@@ -1,6 +1,7 @@
 "use client";
 
 import { botScopedKey } from "@/lib/miniapp/current-bot";
+import { SeasonPicker, useSeasons } from "@/components/themes/shared/SeasonPicker";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -30,6 +31,8 @@ export interface XdsEpisode {
   id: string;
   title: string;
   durationSeconds: number | null;
+  /** Temporada (1ª se vazio) */
+  season?: number;
 }
 
 export interface XdsSuggestion {
@@ -68,6 +71,7 @@ export function XdsProductClient({
   suggestions: XdsSuggestion[];
 }) {
   const router = useRouter();
+  const { seasons, counts, season, setSeason, visible: seasonEpisodes } = useSeasons(episodes);
   const [tab, setTab] = useState<"entrega" | "sugestoes">("entrega");
   const [inList, setInList] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -192,6 +196,7 @@ export function XdsProductClient({
   const description = (product.description || product.shortDescription || "").trim();
   const meta = [
     product.category?.name,
+    isVideo && seasons.length > 1 ? `${seasons.length} temporadas` : null,
     isVideo && episodes.length > 0 ? `${episodes.length} ${episodes.length === 1 ? "episódio" : "episódios"}` : null,
     durationLabel(product.duration),
   ].filter(Boolean);
@@ -283,9 +288,12 @@ export function XdsProductClient({
         {tab === "entrega" ? (
           <div className="pt-4 space-y-3">
             {!access && <p className="text-[12.5px] text-zinc-400 flex items-center gap-1.5"><Lock className="w-3.5 h-3.5" /> Liberado depois da compra</p>}
+            {isVideo && seasons.length > 1 && (
+              <SeasonPicker seasons={seasons} counts={counts} value={season} onChange={setSeason} className="w-full" />
+            )}
             {isVideo ? (
               episodes.length > 0 ? (
-                episodes.map((ep, i) => {
+                seasonEpisodes.map((ep, i) => {
                   const row = (
                     <>
                       <span className="relative w-[42%] shrink-0 aspect-video rounded-[6px] overflow-hidden bg-zinc-900">

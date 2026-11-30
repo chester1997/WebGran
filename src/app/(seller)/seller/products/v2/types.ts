@@ -7,6 +7,8 @@ export interface VideoItemV2 {
   durationSeconds?: number | null;
   fileSizeBytes?: number | null;
   status: string;
+  /** Temporada do episódio (1ª se vazio) */
+  season?: number;
 }
 
 export interface NewProductFormStateV2 {

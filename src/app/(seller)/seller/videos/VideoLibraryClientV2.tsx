@@ -50,6 +50,11 @@ import SellerPageHeader from "@/components/layout/SellerPageHeader";
 import { HeaderMeta } from "@/components/layout/HeaderMeta";
 import { GenerateDeepLinkModal } from "@/components/seller/GenerateDeepLinkModal";
 import { BatchUploadQueue, BatchUploadItem } from "@/lib/upload/batch-upload-manager";
+import { FolderInput } from "lucide-react";
+import type { LibraryFolders } from "@/lib/videos/folder-service";
+import type { FolderNode } from "@/lib/videos/seasons";
+import { ConfirmDeleteFolderModal, FolderBrowser, FolderNameModal, MoveToFolderModal, countInFolder } from "./LibraryFolders";
+import { createFolderAction, deleteFolderAction, moveVideosAction, renameFolderAction } from "./folder-actions";
 
 export interface LibraryVideoItem {
   id: string;
@@ -93,6 +98,9 @@ export interface VideoLibraryClientV2Props {
   hideHeader?: boolean;
   /** "Gerar Deep Link" é ferramenta de admin (o servidor também confere) */
   canDeepLink?: boolean;
+  /** Pastas na biblioteca (por enquanto só a conta proprietária) */
+  foldersEnabled?: boolean;
+  initialFolders?: LibraryFolders | null;
 }
 
 const GB = 1024 * 1024 * 1024;
@@ -140,8 +148,19 @@ export default function VideoLibraryClientV2({
   initialUsage,
   hideHeader = false,
   canDeepLink = false,
+  foldersEnabled = false,
+  initialFolders = null,
 }: VideoLibraryClientV2Props) {
   const [videosList, setVideosList] = useState<LibraryVideoItem[]>(initialVideos);
+
+  // ---------------- Pastas ----------------
+  const [folderData, setFolderData] = useState<LibraryFolders>(initialFolders || { ready: false, folders: [], items: {} });
+  const [currentFolder, setCurrentFolder] = useState<string | null>(null);
+  const [folderNameModal, setFolderNameModal] = useState<{ mode: "create" | "rename"; folder?: FolderNode } | null>(null);
+  const [folderToDelete, setFolderToDelete] = useState<FolderNode | null>(null);
+  const [moveIds, setMoveIds] = useState<string[] | null>(null);
+  const [folderBusy, setFolderBusy] = useState(false);
+  const canMove = foldersEnabled && folderData.ready;
   const [usage, setUsage] = useState<VideoStorageUsage>(() => normalizeUsage(initialUsage));
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -313,6 +332,83 @@ export default function VideoLibraryClientV2({
   }, [videosList]);
 
   // Filtragem
+  const folderFail = (error: string) => setToast({ type: "error", message: error });
+
+  const handleSaveFolderName = async (name: string) => {
+    if (!folderNameModal) return;
+    setFolderBusy(true);
+    if (folderNameModal.mode === "create") {
+      const r = await createFolderAction(name, currentFolder);
+      setFolderBusy(false);
+      if (!r.ok || !r.data) return folderFail(r.ok ? "Não foi possível criar." : r.error);
+      const id = r.data;
+      setFolderData((d) => ({ ...d, folders: [...d.folders, { id, parentId: currentFolder, name, position: d.folders.length }] }));
+      setToast({ type: "success", message: `Pasta “${name}” criada.` });
+    } else if (folderNameModal.folder) {
+      const target = folderNameModal.folder;
+      const r = await renameFolderAction(target.id, name);
+      setFolderBusy(false);
+      if (!r.ok) return folderFail(r.error);
+      setFolderData((d) => ({ ...d, folders: d.folders.map((f) => (f.id === target.id ? { ...f, name } : f)) }));
+    }
+    setFolderNameModal(null);
+  };
+
+  const handleDeleteFolder = async () => {
+    if (!folderToDelete) return;
+    setFolderBusy(true);
+    const r = await deleteFolderAction(folderToDelete.id);
+    setFolderBusy(false);
+    if (!r.ok) return folderFail(r.error);
+    // A pasta e as subpastas somem; os vídeos voltam para a raiz
+    setFolderData((d) => {
+      const gone = new Set<string>([folderToDelete.id]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const f of d.folders) if (f.parentId && gone.has(f.parentId) && !gone.has(f.id)) { gone.add(f.id); grew = true; }
+      }
+      const items = Object.fromEntries(Object.entries(d.items).filter(([, fid]) => !gone.has(fid)));
+      return { ...d, folders: d.folders.filter((f) => !gone.has(f.id)), items };
+    });
+    if (currentFolder === folderToDelete.id) setCurrentFolder(folderToDelete.parentId ?? null);
+    setToast({ type: "success", message: "Pasta apagada. Os vídeos voltaram para a biblioteca." });
+    setFolderToDelete(null);
+  };
+
+  const handleMoveVideos = async (ids: string[], folderId: string | null) => {
+    if (!ids.length) return;
+    setFolderBusy(true);
+    const r = await moveVideosAction(ids, folderId);
+    setFolderBusy(false);
+    if (!r.ok) return folderFail(r.error);
+    setFolderData((d) => {
+      const items = { ...d.items };
+      for (const id of ids) {
+        if (folderId) items[id] = folderId;
+        else delete items[id];
+      }
+      return { ...d, items };
+    });
+    const name = folderId ? folderData.folders.find((f) => f.id === folderId)?.name : "Biblioteca";
+    setToast({ type: "success", message: `${ids.length} ${ids.length === 1 ? "vídeo movido" : "vídeos movidos"} para “${name}”.` });
+    setMoveIds(null);
+    setSelectedVideoIds(new Set());
+  };
+
+  /** Arrastar: leva o vídeo (ou todos os selecionados, se ele estiver entre eles). */
+  const dragProps = (videoId: string) =>
+    canMove
+      ? {
+          draggable: true,
+          onDragStart: (e: React.DragEvent) => {
+            const ids = selectedVideoIds.has(videoId) ? Array.from(selectedVideoIds) : [videoId];
+            e.dataTransfer.setData("application/x-webgran-videos", JSON.stringify(ids));
+            e.dataTransfer.effectAllowed = "move";
+          },
+        }
+      : {};
+
   const filteredVideos = useMemo(() => {
     return videosList.filter((video) => {
       const query = searchQuery.toLowerCase().trim();
@@ -336,9 +432,13 @@ export default function VideoLibraryClientV2({
       const matchesLink =
         linkFilter === "ALL" ? true : linkFilter === "UNLINKED" ? assigned === 0 : assigned > 0;
 
-      return matchesSearch && matchesStatus && matchesActive && matchesLink;
+      // Com pastas ligadas e sem busca: só os vídeos da pasta aberta (raiz = sem pasta)
+      const matchesFolder =
+        !foldersEnabled || query ? true : (folderData.items[video.id] ?? null) === currentFolder;
+
+      return matchesSearch && matchesStatus && matchesActive && matchesLink && matchesFolder;
     });
-  }, [videosList, searchQuery, statusFilter, activeFilter, linkFilter]);
+  }, [videosList, searchQuery, statusFilter, activeFilter, linkFilter, foldersEnabled, folderData.items, currentFolder]);
 
   // Contagem de filtros ativos
   const activeFiltersCount = useMemo(() => {
@@ -931,6 +1031,17 @@ export default function VideoLibraryClientV2({
             Desmarcar todos
           </button>
 
+          {canMove && (
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<FolderInput className="w-3.5 h-3.5" />}
+              onClick={() => setMoveIds(Array.from(selectedVideoIds))}
+            >
+              Mover para pasta
+            </Button>
+          )}
+
           <Button
             variant="danger"
             size="sm"
@@ -942,8 +1053,59 @@ export default function VideoLibraryClientV2({
         </div>
       )}
 
+      {/* Pastas (caminho + pastas da pasta aberta) */}
+      {foldersEnabled && !searchQuery.trim() && (
+        <FolderBrowser
+          folders={folderData.folders}
+          items={folderData.items}
+          current={currentFolder}
+          ready={folderData.ready}
+          onOpen={(id) => {
+            setCurrentFolder(id);
+            setSelectedVideoIds(new Set());
+          }}
+          onCreate={() => setFolderNameModal({ mode: "create" })}
+          onRename={(f) => setFolderNameModal({ mode: "rename", folder: f })}
+          onDelete={(f) => setFolderToDelete(f)}
+          onDropVideos={(ids, folderId) => handleMoveVideos(ids, folderId)}
+        />
+      )}
+
+      {folderNameModal && (
+        <FolderNameModal
+          title={folderNameModal.mode === "create" ? (currentFolder ? "Nova subpasta" : "Nova pasta") : "Renomear pasta"}
+          initial={folderNameModal.folder?.name || ""}
+          busy={folderBusy}
+          onClose={() => setFolderNameModal(null)}
+          onSave={handleSaveFolderName}
+        />
+      )}
+      {folderToDelete && (
+        <ConfirmDeleteFolderModal
+          folder={folderToDelete}
+          count={countInFolder(folderData.folders, folderData.items, folderToDelete.id)}
+          busy={folderBusy}
+          onClose={() => setFolderToDelete(null)}
+          onConfirm={handleDeleteFolder}
+        />
+      )}
+      {moveIds && (
+        <MoveToFolderModal
+          folders={folderData.folders}
+          count={moveIds.length}
+          current={moveIds.length === 1 ? folderData.items[moveIds[0]] ?? null : currentFolder}
+          busy={folderBusy}
+          onClose={() => setMoveIds(null)}
+          onMove={(fid) => handleMoveVideos(moveIds, fid)}
+        />
+      )}
+
       {/* 5. Conteúdo: Grade, Lista ou Estado Vazio */}
-      {filteredVideos.length === 0 ? (
+      {filteredVideos.length === 0 && foldersEnabled && !searchQuery.trim() && videosList.length > 0 && activeFiltersCount === 0 ? (
+        <div className="rounded-2xl border border-dashed border-white/[0.1] p-8 text-center text-[13px] text-[#71717a]">
+          {currentFolder ? "Pasta vazia. Arraste vídeos para cá ou use “Mover para pasta” no menu do vídeo." : "Todos os vídeos estão em pastas."}
+        </div>
+      ) : filteredVideos.length === 0 ? (
         <EmptyState
           icon={videosList.length === 0 ? <Film className="w-8 h-8" /> : <Clock className="w-8 h-8" />}
           title={videosList.length === 0 ? "Nenhum vídeo na biblioteca" : "Nenhum vídeo encontrado"}
@@ -1005,6 +1167,16 @@ export default function VideoLibraryClientV2({
                 icon: <Edit2 className="w-4 h-4 text-[#9a9aa2]" />,
                 onClick: () => handleOpenEdit(video),
               },
+              ...(canMove
+                ? [
+                    {
+                      id: "move",
+                      label: "Mover para pasta…",
+                      icon: <FolderInput className="w-4 h-4 text-[#60a5fa]" />,
+                      onClick: () => setMoveIds([video.id]),
+                    },
+                  ]
+                : []),
               {
                 id: "toggle-active",
                 label: video.active !== false ? "Desativar vídeo" : "Ativar vídeo",
@@ -1023,6 +1195,7 @@ export default function VideoLibraryClientV2({
             return (
               <Card
                 key={video.id}
+                {...dragProps(video.id)}
                 padding="none"
                 interactive
                 className={`flex flex-col justify-between overflow-hidden group space-y-0 ${
@@ -1208,6 +1381,16 @@ export default function VideoLibraryClientV2({
                       icon: <Edit2 className="w-4 h-4 text-[#9a9aa2]" />,
                       onClick: () => handleOpenEdit(video),
                     },
+                    ...(canMove
+                      ? [
+                          {
+                            id: "move",
+                            label: "Mover para pasta…",
+                            icon: <FolderInput className="w-4 h-4 text-[#60a5fa]" />,
+                            onClick: () => setMoveIds([video.id]),
+                          },
+                        ]
+                      : []),
                     {
                       id: "toggle-active",
                       label: video.active !== false ? "Desativar vídeo" : "Ativar vídeo",

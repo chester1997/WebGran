@@ -1,6 +1,7 @@
 "use client";
 
 import { botScopedKey } from "@/lib/miniapp/current-bot";
+import { SeasonPicker, useSeasons } from "@/components/themes/shared/SeasonPicker";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -66,6 +67,8 @@ export function StudioProductClient({
   // Product Videos state & client access state
   const [productVideos, setProductVideos] = useState<any[]>([]);
   const [loadingVideos, setLoadingVideos] = useState(false);
+  // Temporadas: com 2 ou mais, aparece o botão "1ª Temporada ▾" e a lista mostra só a escolhida
+  const { seasons, counts, season, setSeason, visible: seasonVideos } = useSeasons(productVideos);
   const [clientHasAccess, setClientHasAccess] = useState(hasAccess);
   const [currentAccessId, setCurrentAccessId] = useState<string | null>(accessId || null);
 
@@ -509,7 +512,10 @@ export function StudioProductClient({
               ) : productVideos.length > 0 ? (
                 /* ESTADO C — COMPROU / CONTEÚDO DISPONÍVEL */
                 <div className="space-y-2.5">
-                  {productVideos.map((vid, idx) => {
+                  {seasons.length > 1 && (
+                    <SeasonPicker seasons={seasons} counts={counts} value={season} onChange={setSeason} className="w-full" />
+                  )}
+                  {seasonVideos.map((vid, idx) => {
                     const isCompleted = vid.progress?.completed;
                     const posSecs = vid.progress?.positionSeconds || 0;
                     const hasStarted = posSecs > 0;

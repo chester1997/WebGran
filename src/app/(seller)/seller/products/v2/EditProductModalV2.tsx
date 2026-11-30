@@ -27,6 +27,7 @@ import {
   DELIVERY_TYPE_CONFIG,
 } from "./types";
 import { AiDescriptionButton } from "@/components/ai/AiDescriptionButton";
+import { SeasonsEpisodesEditor, useSeasonsAvailable } from "./SeasonsEpisodesEditor";
 import { BotPicker } from "./BotPicker";
 import { CarouselOption, carouselsForBots, expandCarouselSelection, isCarouselSelected, toggleCarouselSelection, carouselsByBot } from "../ProductCarouselsPicker";
 import { updateProductAction, getProductVisibilitiesAction } from "../actions";
@@ -145,6 +146,8 @@ export function EditProductModalV2({
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const config = DELIVERY_TYPE_CONFIG[deliveryType];
+  // Temporadas (pastas da biblioteca): por enquanto só a conta proprietária
+  const seasonsOn = useSeasonsAvailable();
 
   useEffect(() => {
     setMounted(true);
@@ -172,6 +175,7 @@ export function EditProductModalV2({
                       durationSeconds: v.durationSeconds,
                       fileSizeBytes: v.fileSizeBytes,
                       status: v.status,
+                      season: Number(v.season) || 1,
                     }))
                   );
                 }
@@ -357,7 +361,14 @@ export function EditProductModalV2({
         status: v.status,
       }));
 
-    setSelectedVideos(selected);
+    setSelectedVideos((prev) => {
+      if (!seasonsOn) return selected;
+      // Com temporadas: mantém a ordem e a temporada de quem já estava e põe os novos no fim
+      const chosen = new Set(selected.map((v) => v.id));
+      const kept = prev.filter((v) => chosen.has(v.id));
+      const keptIds = new Set(kept.map((v) => v.id));
+      return [...kept, ...selected.filter((v) => !keptIds.has(v.id))];
+    });
     setIsLibraryPickerOpen(false);
   };
 
@@ -498,6 +509,9 @@ export function EditProductModalV2({
       if (deliveryType === "product_video") {
         formData.set("deliveryValue", selectedVideos[0]?.id || "");
         formData.set("videoIds", JSON.stringify(selectedVideos.map((v) => v.id)));
+        if (seasonsOn) {
+          formData.set("videoSeasons", JSON.stringify(Object.fromEntries(selectedVideos.map((v) => [v.id, v.season ?? 1]))));
+        }
       } else {
         formData.set("deliveryValue", deliveryValue.trim());
       }
@@ -1045,7 +1059,9 @@ export function EditProductModalV2({
                       <p className="text-[12px] text-[#f87171] mb-2">{errors.videos}</p>
                     )}
 
-                    {selectedVideos.length > 0 ? (
+                    {seasonsOn ? (
+                      <SeasonsEpisodesEditor videos={selectedVideos} accent={config.cc} onChange={setSelectedVideos} />
+                    ) : selectedVideos.length > 0 ? (
                       <div className="space-y-2">
                         {selectedVideos.map((video) => (
                           <div

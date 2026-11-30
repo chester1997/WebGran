@@ -6,6 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 // O header vai por portal para o topo fixo do painel; no render estático, mostra inline.
 // Regra de isolamento com a chave PLATFORM_V2_RELEASED desligada (modo restrito ao proprietário).
 // Com a chave ligada (padrão), o V2 vale para todos: ver src/lib/bots/__tests__/platform-v2-release.test.ts
+vi.mock("@/lib/videos/folder-service", () => ({ listLibraryFolders: vi.fn(async () => ({ ready: true, folders: [], items: {} })) }));
+vi.mock("../folder-actions", () => ({ createFolderAction: vi.fn(), deleteFolderAction: vi.fn(), moveVideosAction: vi.fn(), renameFolderAction: vi.fn(), listFoldersAction: vi.fn(), videoFoldersAvailableAction: vi.fn() }));
 vi.mock("@/lib/bots/owner-guard", async (importOriginal) => {
   const m: any = await importOriginal();
   return {

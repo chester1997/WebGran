@@ -1073,6 +1073,38 @@ export const productVideosRelations = relations(productVideos, ({ one, many }) =
   progresses: many(videoProgress),
 }));
 
+// Biblioteca → pastas (migration 0043_video_folders_seasons.sql). Só organização no painel:
+// nada muda no Bunny. Vídeo sem linha em video_folder_items fica na raiz.
+export const videoFolders = pgTable('video_folders', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').notNull().references(() => stores.id, { onDelete: 'cascade' }),
+  parentId: uuid('parent_id'),
+  name: text('name').notNull(),
+  position: integer('position').notNull().default(0),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (t) => ({
+  storeParentIdx: index('video_folders_store_parent_idx').on(t.storeId, t.parentId),
+}));
+
+export const videoFolderItems = pgTable('video_folder_items', {
+  videoId: uuid('video_id').primaryKey().references(() => productVideos.id, { onDelete: 'cascade' }),
+  storeId: uuid('store_id').notNull().references(() => stores.id, { onDelete: 'cascade' }),
+  folderId: uuid('folder_id').notNull().references(() => videoFolders.id, { onDelete: 'cascade' }),
+}, (t) => ({
+  folderIdx: index('video_folder_items_folder_idx').on(t.folderId),
+}));
+
+// Produto de vídeo → temporada de cada episódio (sem linha = 1ª temporada).
+export const productVideoSeasons = pgTable('product_video_seasons', {
+  storeId: uuid('store_id').notNull().references(() => stores.id, { onDelete: 'cascade' }),
+  productId: uuid('product_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
+  videoId: uuid('video_id').notNull().references(() => productVideos.id, { onDelete: 'cascade' }),
+  season: integer('season').notNull().default(1),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.productId, t.videoId] }),
+}));
+
 export const productVideoAssignmentsRelations = relations(productVideoAssignments, ({ one }) => ({
   store: one(stores, {
     fields: [productVideoAssignments.storeId],

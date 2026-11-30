@@ -31,6 +31,7 @@ import {
 } from "./types";
 import { BotPicker } from "./BotPicker";
 import { AiDescriptionButton } from "@/components/ai/AiDescriptionButton";
+import { SeasonsEpisodesEditor, useSeasonsAvailable } from "./SeasonsEpisodesEditor";
 import { CarouselOption, carouselsForBots, isCarouselSelected, toggleCarouselSelection, carouselsByBot } from "../ProductCarouselsPicker";
 
 interface ProductDetailsStepProps {
@@ -63,6 +64,8 @@ export function ProductDetailsStep({
   // Cada bot tem os seus carrosséis: só os do(s) bot(s) deste produto
   const botCarousels = carouselsForBots(carousels || [], state.catalogScope, [state.selectedBotId, ...(state.targetBotIds || [])]);
   const config = DELIVERY_TYPE_CONFIG[state.deliveryType];
+  // Temporadas (pastas da biblioteca): por enquanto só a conta proprietária
+  const seasonsOn = useSeasonsAvailable();
   const bodyRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -186,10 +189,14 @@ export function ProductDetailsStep({
         status: v.status,
       }));
 
-    setState((prev) => ({
-      ...prev,
-      selectedVideos: selected,
-    }));
+    setState((prev) => {
+      if (!seasonsOn) return { ...prev, selectedVideos: selected };
+      // Com temporadas: mantém a ordem e a temporada de quem já estava e põe os novos no fim
+      const chosen = new Set(selected.map((v) => v.id));
+      const kept = prev.selectedVideos.filter((v) => chosen.has(v.id));
+      const keptIds = new Set(kept.map((v) => v.id));
+      return { ...prev, selectedVideos: [...kept, ...selected.filter((v) => !keptIds.has(v.id))] };
+    });
     clearError("videos");
     setIsLibraryPickerOpen(false);
   };
@@ -503,7 +510,18 @@ export function ProductDetailsStep({
               )}
 
               {/* Lista de vídeos vinculados */}
-              {state.selectedVideos.length > 0 ? (
+              {seasonsOn ? (
+                <div className="mt-2.5">
+                  <SeasonsEpisodesEditor
+                    videos={state.selectedVideos}
+                    accent={config.cc}
+                    onChange={(next) => {
+                      setState((prev) => ({ ...prev, selectedVideos: next }));
+                      if (next.length) clearError("videos");
+                    }}
+                  />
+                </div>
+              ) : state.selectedVideos.length > 0 ? (
                 <div className="mt-2.5 space-y-2">
                   {state.selectedVideos.map((video) => (
                     <div

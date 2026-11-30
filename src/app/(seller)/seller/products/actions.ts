@@ -419,6 +419,7 @@ export async function createProductAction(formData: FormData): Promise<CreatePro
   if (deliveryType === "product_video" && Array.isArray(videoIds) && videoIds.length > 0) {
     try {
       await ProductVideoService.assignVideosToProduct(store.id, createdProduct.id, videoIds, seller.id);
+      await saveVideoSeasonsFromForm(formData, store.id, createdProduct.id, seller, null);
     } catch (err: any) {
       console.warn("[createProductAction] Video assignment warning:", err.message);
     }
@@ -479,6 +480,7 @@ export async function updateProductAction(productId: string, formData: FormData)
         const videoIds = JSON.parse(videoIdsRaw);
         if (Array.isArray(videoIds) && videoIds.length > 0) {
           await ProductVideoService.assignVideosToProduct(store.id, productId, videoIds, seller.id);
+          await saveVideoSeasonsFromForm(formData, store.id, productId, seller, videoIds);
         }
       } catch (err: any) {
         console.error("[updateProductAction] Erro ao vincular vídeos:", err);
@@ -1002,3 +1004,35 @@ export async function getProductVisibilitiesAction(productId: string) {
   };
 }
 
+/**
+ * Temporadas dos episódios (só quem tem pastas liberadas; hoje a conta proprietária).
+ * Na edição também grava a ordem da lista. Sem a migração 0043, só a ordem é salva.
+ */
+async function saveVideoSeasonsFromForm(
+  formData: FormData,
+  storeId: string,
+  productId: string,
+  seller: { id?: string; email?: string | null },
+  orderedIds: string[] | null
+) {
+  const raw = formData.get("videoSeasons");
+  if (typeof raw !== "string" || !raw) return;
+  const { videoFoldersAllowed } = await import("@/lib/videos/folders-access");
+  if (!videoFoldersAllowed(seller)) return;
+  let map: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) map = parsed;
+  } catch {
+    return;
+  }
+  if (orderedIds?.length) {
+    // A lista da tela é a lista do produto: quem foi removido sai (só o vínculo; o vídeo fica na biblioteca)
+    const keep = new Set(orderedIds.map(String));
+    const current = await ProductVideoService.listProductVideos(storeId, productId);
+    for (const v of current) if (!keep.has(v.id)) await ProductVideoService.removeVideoAssignment(storeId, productId, v.id);
+    await ProductVideoService.reorderProductVideos(storeId, productId, orderedIds.map(String));
+  }
+  const { saveProductSeasons } = await import("@/lib/videos/folder-service");
+  await saveProductSeasons(storeId, productId, map);
+}

@@ -129,7 +129,11 @@ export class ProductVideoService {
       }
     }
 
-    resultList.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    // Temporada de cada episódio (sem a tabela ou sem linha = 1ª), ordenado por temporada e posição
+    const { getProductSeasons } = await import("./folder-service");
+    const seasons = await getProductSeasons(storeId, productId);
+    for (const v of resultList) v.season = seasons.get(v.id) ?? 1;
+    resultList.sort((a, b) => a.season - b.season || (a.position ?? 0) - (b.position ?? 0));
     return resultList;
   }
 
@@ -701,7 +705,11 @@ export class ProductVideoService {
       }
     }
 
-    const sortedList = Array.from(videoMap.values()).sort((a, b) => a.position - b.position);
+    const { getProductSeasons } = await import("./folder-service");
+    const seasons = await getProductSeasons(storeId, productId);
+    const sortedList = Array.from(videoMap.values()).sort(
+      (a, b) => (seasons.get(a.video.id) ?? 1) - (seasons.get(b.video.id) ?? 1) || a.position - b.position
+    );
 
     const result = await Promise.all(
       sortedList.map(async ({ video, position }) => {
@@ -711,6 +719,7 @@ export class ProductVideoService {
           title: video.title,
           description: video.description,
           position,
+          season: seasons.get(video.id) ?? 1,
           durationSeconds: video.durationSeconds || 0,
           thumbnailUrl: video.thumbnailUrl,
           progress: progress

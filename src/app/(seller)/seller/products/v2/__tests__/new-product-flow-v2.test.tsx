@@ -7,6 +7,7 @@ import { NewProductFlowV2 } from "../NewProductFlowV2";
 import { INITIAL_FORM_STATE, NewProductFormStateV2 } from "../types";
 
 // Mock next/navigation
+vi.mock("../SeasonsEpisodesEditor", () => ({ SeasonsEpisodesEditor: () => null, useSeasonsAvailable: () => false }));
 vi.mock("@/components/ai/AiDescriptionButton", () => ({ AiDescriptionButton: () => null }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({

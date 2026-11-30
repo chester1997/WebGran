@@ -143,6 +143,9 @@ export function NewProductFlowV2({
         formData.append("deliveryValue", firstVidId);
         const videoIds = formState.selectedVideos.map((v) => v.id);
         formData.append("videoIds", JSON.stringify(videoIds));
+        if (formState.selectedVideos.some((v) => (v.season ?? 1) > 1)) {
+          formData.append("videoSeasons", JSON.stringify(Object.fromEntries(formState.selectedVideos.map((v) => [v.id, v.season ?? 1]))));
+        }
       } else {
         formData.append("deliveryValue", formState.deliveryValue.trim());
       }

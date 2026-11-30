@@ -203,7 +203,7 @@ export async function StudioProduct({
         botUsername={botUsername}
         episodes={(videoList as any[])
           .filter((v) => v.status === "READY" && v.active)
-          .map((v) => ({ id: v.id, title: v.title, durationSeconds: v.durationSeconds ?? null }))}
+          .map((v) => ({ id: v.id, title: v.title, durationSeconds: v.durationSeconds ?? null, season: Number(v.season) || 1 }))}
         trailer={
           trailerClip
             ? {
