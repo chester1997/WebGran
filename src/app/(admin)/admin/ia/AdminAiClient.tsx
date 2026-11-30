@@ -10,7 +10,7 @@ import { refreshFreeModelsAction, saveAiSettingsAction, testAiAction } from "./a
 const CARD = "rounded-2xl border border-white/[0.08] bg-[#171717] p-5 space-y-4";
 const INPUT = "w-full h-10 rounded-lg border border-white/10 bg-[#0f0f10] px-3 text-[13px] text-white outline-none focus:border-[#3b82f6]/60";
 
-type Test = { ok: boolean; text: string } | null;
+type Test = { ok: boolean; text: string; details?: string[]; hint?: string | null } | null;
 
 export default function AdminAiClient({ settings, models: initialModels, modelsError }: { settings: AiSettings; models: FreeModel[]; modelsError: string | null }) {
   const router = useRouter();
@@ -54,7 +54,10 @@ export default function AdminAiClient({ settings, models: initialModels, modelsE
     setTesting(null);
     setTests((t) => ({
       ...t,
-      [kind]: r.ok && r.data ? { ok: true, text: `${r.data.model} respondeu em ${(r.data.ms / 1000).toFixed(1)}s: “${r.data.reply}”` } : { ok: false, text: r.ok ? "Sem resposta." : r.error },
+      [kind]:
+        r.ok && r.data
+          ? { ok: true, text: `${r.data.model} respondeu em ${(r.data.ms / 1000).toFixed(1)}s: “${r.data.reply}”` }
+          : { ok: false, text: r.ok ? "Sem resposta." : r.error, details: r.details, hint: r.hint },
     }));
   };
 
@@ -77,7 +80,17 @@ export default function AdminAiClient({ settings, models: initialModels, modelsE
     t ? (
       <p className={`flex items-start gap-2 text-[12.5px] ${t.ok ? "text-emerald-300" : "text-red-300"}`}>
         {t.ok ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <XCircle className="w-4 h-4 shrink-0 mt-0.5" />}
-        <span className="break-words">{t.text}</span>
+        <span className="break-words space-y-1.5 min-w-0">
+          <span className="block">{t.text}</span>
+          {t.hint && <span className="block text-amber-200">{t.hint}</span>}
+          {t.details?.length ? (
+            <span className="block rounded-md border border-white/[0.08] bg-black/30 p-2 font-mono text-[11px] text-zinc-400 space-y-0.5">
+              {t.details.map((d, i) => (
+                <span key={i} className="block break-all">{d}</span>
+              ))}
+            </span>
+          ) : null}
+        </span>
       </p>
     ) : null;
 

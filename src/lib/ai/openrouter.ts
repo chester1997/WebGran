@@ -140,13 +140,17 @@ export async function listFreeModels(force = false): Promise<FreeModel[]> {
 }
 
 // Famílias que costumam escrever bem em português e seguir instruções de formato.
-const TEXT_PREF = [/deepseek/i, /qwen/i, /llama-3\.3|llama-4/i, /gemini/i, /mistral/i, /gemma/i, /gpt-oss/i];
-const VISION_PREF = [/gemini/i, /qwen.*vl|qwen2\.5-vl|qwen3-vl/i, /llama-4|llama.*vision/i, /gemma-3/i, /mistral-small/i, /kimi.*vl/i];
+const TEXT_PREF = [/gemma-4|gemma-3/i, /deepseek/i, /qwen/i, /llama-3\.3|llama-4/i, /gemini/i, /nemotron-3(\.5)?-(ultra|super|lightning)/i, /mistral/i, /gpt-oss/i, /ernie/i, /^openrouter\/free$/i];
+const VISION_PREF = [/gemma-4|gemma-3/i, /gemini/i, /qwen.*vl/i, /llama-4|llama.*vision/i, /nemotron.*vl/i, /mistral-small/i, /^openrouter\/free$/i];
 
 function rank(list: FreeModel[], prefs: RegExp[]) {
   const score = (m: FreeModel) => {
     const i = prefs.findIndex((r) => r.test(m.id));
-    return i === -1 ? prefs.length : i;
+    let sc = i === -1 ? prefs.length : i;
+    // Modelos que "pensam" gastam os tokens antes de responder; minúsculos escrevem mal
+    if (/reasoning|thinking|-r1\b/i.test(m.id)) sc += 20;
+    if (/[-_](0\.5|1|1\.5|1\.7|2|3)b\b/i.test(m.id)) sc += 30;
+    return sc;
   };
   return [...list].sort((a, b) => score(a) - score(b) || b.context - a.context);
 }
@@ -171,6 +175,28 @@ export type ChatContent = string | Array<{ type: "text"; text: string } | { type
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: ChatContent;
+}
+
+/** Nenhum modelo respondeu: `details` (modelo → motivo) só é mostrado no admin. */
+export class AiBusyError extends Error {
+  details: string[];
+  hint: string | null;
+  constructor(details: string[]) {
+    super("A IA está ocupada agora. Tente de novo em alguns segundos.");
+    this.details = details;
+    this.hint = explainOpenRouterError(details.join(" | "));
+  }
+}
+
+/** Tradução dos erros mais comuns do OpenRouter para o que fazer no painel deles. */
+export function explainOpenRouterError(msg: string): string | null {
+  if (/data policy|privacy|No endpoints found matching/i.test(msg))
+    return "No OpenRouter, abra Settings → Privacy e libere os modelos gratuitos (“Enable free endpoints that may train on inputs / publish prompts”). Sem isso, nenhum modelo grátis atende.";
+  if (/rate limit|429|free-models-per-day|per-day/i.test(msg))
+    return "Limite de uso dos modelos gratuitos atingido (por minuto ou por dia). Espere um pouco; contas com pelo menos US$ 10 de crédito no OpenRouter ganham um limite diário bem maior nos modelos grátis.";
+  if (/401|403|invalid|User not found|No auth/i.test(msg)) return "A chave parece inválida ou foi desativada. Gere outra em openrouter.ai → Keys.";
+  if (/resposta vazia/i.test(msg)) return "O modelo respondeu vazio (comum nos que “pensam” antes). Tente outro modelo ou deixe no Automático.";
+  return null;
 }
 
 export class AiNotConfiguredError extends Error {
@@ -200,6 +226,7 @@ export async function aiChat(opts: {
 
   const deadline = Date.now() + (opts.budgetMs ?? 50_000);
   let lastErr = "";
+  const details: string[] = [];
   for (const model of models) {
     const left = deadline - Date.now();
     if (left < 4_000) break;
@@ -215,31 +242,38 @@ export async function aiChat(opts: {
         body: JSON.stringify({
           model,
           messages: opts.messages,
-          max_tokens: opts.maxTokens ?? 800,
+          max_tokens: Math.max(opts.maxTokens ?? 800, 600),
           temperature: opts.temperature ?? 0.7,
+          // Modelos que "pensam": pensar pouco e não devolver o raciocínio
+          reasoning: { effort: "low", exclude: true },
         }),
         signal: AbortSignal.timeout(Math.min(left, 40_000)),
       });
       const json = (await res.json().catch(() => ({}))) as any;
       if (!res.ok || json?.error) {
-        lastErr = String(json?.error?.message || `HTTP ${res.status}`);
+        const raw = json?.error?.metadata?.raw ? ` (${String(json.error.metadata.raw).slice(0, 160)})` : "";
+        lastErr = `HTTP ${res.status}: ${String(json?.error?.message || res.statusText || "erro")}${raw}`;
+        details.push(`${model} → ${lastErr}`);
         if (res.status === 401 || res.status === 403) throw new Error("Chave do OpenRouter inválida ou sem permissão.");
         continue;
       }
       const text = String(json?.choices?.[0]?.message?.content ?? "").trim();
       if (!text) {
-        lastErr = "resposta vazia";
+        lastErr = `resposta vazia (finish: ${json?.choices?.[0]?.finish_reason ?? "?"})`;
+        details.push(`${model} → ${lastErr}`);
         continue;
       }
       return { text, model };
     } catch (err) {
       const msg = (err as Error)?.message || "erro";
       if (/Chave do OpenRouter/.test(msg)) throw err;
-      lastErr = msg;
+      lastErr = /aborted|timeout/i.test(msg) ? "demorou demais" : msg;
+      details.push(`${model} → ${lastErr}`);
     }
   }
-  console.warn("[ai] Nenhum modelo gratuito respondeu:", lastErr);
-  throw new Error("A IA está ocupada agora. Tente de novo em alguns segundos.");
+  if (!details.length) details.push("sem tempo para tentar nenhum modelo");
+  console.warn("[ai] Nenhum modelo gratuito respondeu:", details.join(" | "));
+  throw new AiBusyError(details);
 }
 
 /** Pega o primeiro objeto JSON de uma resposta (os modelos às vezes cercam com ``` ou texto). */

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { isOwnerUser } from "@/lib/bots/owner-guard";
-import { aiChat, getAiSettings, listFreeModels, saveAiSettings, type FreeModel } from "@/lib/ai/openrouter";
+import { AiBusyError, aiChat, explainOpenRouterError, getAiSettings, listFreeModels, saveAiSettings, type FreeModel } from "@/lib/ai/openrouter";
 
 type R<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -47,7 +47,9 @@ export async function refreshFreeModelsAction(): Promise<R<FreeModel[]>> {
 }
 
 /** Teste rápido: manda uma frase e mostra qual modelo gratuito respondeu (só aqui no admin). */
-export async function testAiAction(kind: "text" | "vision"): Promise<R<{ model: string; reply: string; ms: number }>> {
+export async function testAiAction(
+  kind: "text" | "vision"
+): Promise<R<{ model: string; reply: string; ms: number }> & { details?: string[]; hint?: string | null }> {
   try {
     await guard();
     const s = await getAiSettings();
@@ -56,7 +58,7 @@ export async function testAiAction(kind: "text" | "vision"): Promise<R<{ model: 
     const t0 = Date.now();
     const r = await aiChat({
       kind,
-      maxTokens: 60,
+      maxTokens: 600,
       budgetMs: 40_000,
       messages:
         kind === "vision"
@@ -73,6 +75,8 @@ export async function testAiAction(kind: "text" | "vision"): Promise<R<{ model: 
     });
     return { ok: true, data: { model: r.model, reply: r.text.slice(0, 200), ms: Date.now() - t0 } };
   } catch (err) {
-    return { ok: false, error: (err as Error)?.message || "Falhou." };
+    if (err instanceof AiBusyError) return { ok: false, error: "Nenhum modelo gratuito respondeu.", details: err.details, hint: err.hint };
+    const msg = (err as Error)?.message || "Falhou.";
+    return { ok: false, error: msg, hint: explainOpenRouterError(msg) };
   }
 }

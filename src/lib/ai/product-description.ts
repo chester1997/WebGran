@@ -78,7 +78,7 @@ export async function generateProductDescription(input: {
     try {
       const r = await aiChat({
         kind: "vision",
-        maxTokens: 400,
+        maxTokens: 1200,
         budgetMs: 35_000,
         messages: [
           ...messages,
@@ -99,7 +99,7 @@ export async function generateProductDescription(input: {
     }
   }
 
-  const r = await aiChat({ kind: "text", maxTokens: 400, budgetMs: 20_000, messages: [...messages, { role: "user", content: prompt }] });
+  const r = await aiChat({ kind: "text", maxTokens: 1200, budgetMs: 20_000, messages: [...messages, { role: "user", content: prompt }] });
   const out = cleanDescription(r.text);
   if (!out) throw new Error("A IA não conseguiu escrever agora. Tente de novo.");
   return out;

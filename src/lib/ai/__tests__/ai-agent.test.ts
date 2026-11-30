@@ -106,3 +106,14 @@ describe("Agente de IA: só modelos gratuitos", () => {
     expect(order).toContain("google/gemini-2.0-flash-exp:free");
   });
 });
+
+describe("Agente de IA: erros explicados no admin", async () => {
+  const { explainOpenRouterError } = await import("@/lib/ai/openrouter");
+  it("traduz política de privacidade, limite e chave", () => {
+    expect(explainOpenRouterError("HTTP 404: No endpoints found matching your data policy")).toMatch(/Privacy/);
+    expect(explainOpenRouterError("HTTP 429: Rate limit exceeded: free-models-per-day")).toMatch(/Limite/);
+    expect(explainOpenRouterError("HTTP 401: User not found")).toMatch(/chave/i);
+    expect(explainOpenRouterError("x → resposta vazia (finish: length)")).toMatch(/vazio/);
+    expect(explainOpenRouterError("algo novo")).toBeNull();
+  });
+});
