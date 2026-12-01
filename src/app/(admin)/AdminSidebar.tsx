@@ -197,7 +197,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
         tabIndex={-1}
         aria-label="Navegação Administrativa"
         className={`
-          fixed lg:static inset-y-0 left-0 z-50
+          fixed lg:static inset-y-0 left-0 z-50 pt-[env(safe-area-inset-top,0px)] lg:pt-0
           w-[var(--sidebar-w,320px)] max-w-[85vw] lg:max-w-none h-full bg-[var(--admin-bg,#0B0D13)]
           border-0 rounded-none shadow-none
           flex-shrink-0 flex flex-col justify-between overflow-hidden

@@ -214,7 +214,7 @@ function SellerLayoutContent({ children }: SellerLayoutProps) {
           "--sidebar-mobile-w": "min(296px, 85vw)",
         } as React.CSSProperties
       }
-      className="fixed inset-0 h-[100dvh] max-h-[100dvh] w-full overflow-hidden bg-[var(--seller-bg,#0A0A0A)] text-zinc-100 antialiased selection:bg-[#3984FF]/25 selection:text-[#93C5FD]"
+      className="fixed inset-0 h-[100dvh] max-h-[100dvh] w-full overflow-hidden pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] bg-[var(--seller-bg,#0A0A0A)] text-zinc-100 antialiased selection:bg-[#3984FF]/25 selection:text-[#93C5FD]"
     >
       <div className="flex flex-col lg:flex-row h-full w-full overflow-hidden bg-[var(--seller-bg,#0A0A0A)] relative">
 
@@ -248,7 +248,7 @@ function SellerLayoutContent({ children }: SellerLayoutProps) {
           role="dialog"
           aria-modal="true"
           aria-label="Menu do Vendedor"
-          className={`fixed inset-y-0 left-0 z-[70] w-[var(--sidebar-mobile-w,296px)] max-w-[85vw] h-[100dvh] bg-[var(--seller-bg,#0A0A0A)] border-r border-white/10 shadow-2xl flex flex-col transition-transform duration-300 ease-in-out will-change-transform outline-none focus:outline-none overscroll-contain lg:hidden ${
+          className={`fixed inset-y-0 left-0 z-[70] w-[var(--sidebar-mobile-w,296px)] max-w-[85vw] h-[100dvh] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] bg-[var(--seller-bg,#0A0A0A)] border-r border-white/10 shadow-2xl flex flex-col transition-transform duration-300 ease-in-out will-change-transform outline-none focus:outline-none overscroll-contain lg:hidden ${
             mobileDrawerOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >

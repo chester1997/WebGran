@@ -168,7 +168,7 @@ function Inner({ store, customer, children }: { store: ShellStore; customer: She
       </nav>
 
       {/* Topo */}
-      <header className={`fixed top-0 right-0 left-0 lg:left-[var(--rail)] z-30 h-16 flex items-center gap-3 px-4 sm:px-8 transition-[left,background-color,box-shadow] duration-300 ${solid || !isHome ? "bg-[#07080a] shadow-[0_14px_28px_-14px_rgba(0,0,0,0.95)]" : "bg-transparent"}`}>
+      <header className={`fixed top-0 right-0 left-0 lg:left-[var(--rail)] z-30 h-[calc(4rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] flex items-center gap-3 px-4 sm:px-8 transition-[left,background-color,box-shadow] duration-300 ${solid || !isHome ? "bg-[#07080a] shadow-[0_14px_28px_-14px_rgba(0,0,0,0.95)]" : "bg-transparent"}`}>
         <Link href={base} className="flex items-center gap-2.5 min-w-0 mr-auto">
           <span className="lg:hidden">{logo("w-8 h-8", "text-[14px]")}</span>
           <span className={`font-extrabold tracking-tight text-[17px] truncate ${open ? "lg:invisible" : ""}`}>{store.name}</span>
@@ -197,7 +197,7 @@ function Inner({ store, customer, children }: { store: ShellStore; customer: She
         )}
       </header>
 
-      <main className={`lg:pl-[var(--rail)] transition-[padding] duration-300 pb-[calc(84px+env(safe-area-inset-bottom))] lg:pb-0 ${isHome || pathname.startsWith(`${base}/produto/`) || pathname.startsWith(`${base}/buscar`) ? "" : "pt-16"}`}>
+      <main className={`lg:pl-[var(--rail)] transition-[padding] duration-300 pb-[calc(84px+env(safe-area-inset-bottom))] lg:pb-0 ${isHome || pathname.startsWith(`${base}/produto/`) || pathname.startsWith(`${base}/buscar`) ? "" : "pt-[calc(4rem+env(safe-area-inset-top,0px))]"}`}>
         {/* key = endereço: cada página entra com um fade curto, em vez de "piscar" */}
         <div key={pathname} className="animate-[wg-fade_.25s_ease-out]">
           {children}

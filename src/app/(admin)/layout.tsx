@@ -42,9 +42,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div
       style={{ "--admin-bg": "#0B0D13" } as React.CSSProperties}
-      className="min-h-screen bg-[var(--admin-bg,#0B0D13)] text-white selection:bg-blue-500/30 selection:text-blue-200 antialiased"
+      className="min-h-screen pt-[env(safe-area-inset-top,0px)] bg-[var(--admin-bg,#0B0D13)] text-white selection:bg-blue-500/30 selection:text-blue-200 antialiased"
     >
-      <div className="flex flex-col lg:flex-row h-screen overflow-hidden bg-[var(--admin-bg,#0B0D13)]">
+      <div className="flex flex-col lg:flex-row h-[calc(100dvh-env(safe-area-inset-top,0px))] overflow-hidden bg-[var(--admin-bg,#0B0D13)]">
         {/* Modern Sidebar Component wrapped in Suspense */}
         <Suspense fallback={<div className="w-[var(--sidebar-w,320px)] bg-[var(--admin-bg,#0B0D13)] h-full animate-pulse hidden lg:block" />}>
           <AdminSidebarWrapper />
