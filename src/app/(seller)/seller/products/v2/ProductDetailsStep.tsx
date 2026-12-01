@@ -1167,6 +1167,10 @@ export function ProductDetailsStep({
                     const isSelected = selectedInModal.includes(video.id);
                     const isReady = video.status === "READY";
                     const isDisabled = !isReady;
+                    // Produtos que já usam este vídeo (só aviso: o vendedor pode usar mesmo assim)
+                    const inUse: any[] = Array.isArray(video.assignedProducts)
+                      ? video.assignedProducts.filter((p: any) => p && p.id)
+                      : [];
 
                     return (
                       <div
@@ -1183,7 +1187,9 @@ export function ProductDetailsStep({
                           isDisabled
                             ? "opacity-50 bg-[#16161A]/50 border-white/5 cursor-not-allowed"
                             : isSelected
-                            ? "bg-[#16161A] border-[var(--cc)] cursor-pointer"
+                            ? `bg-[#16161A] border-[var(--cc)] cursor-pointer${inUse.length ? " shadow-[inset_3px_0_0_#f59e0b]" : ""}`
+                            : inUse.length
+                            ? "bg-[#f59e0b]/[0.06] border-[#f59e0b]/40 hover:border-[#f59e0b]/70 cursor-pointer"
                             : "bg-[#111113] border-[#26262a] hover:border-[#3a3a40] cursor-pointer"
                         }`}
                       >
@@ -1206,6 +1212,14 @@ export function ProductDetailsStep({
                             >
                               {isReady ? "✓ Pronto para entrega" : "Processando..."}
                             </span>
+                            {inUse.length > 0 && (
+                              <span
+                                className="block text-[10px] font-semibold text-[#fbbf24] truncate"
+                                title={inUse.map((p: any) => p.title).join(", ")}
+                              >
+                                ⚠ Já em uso em {inUse.length === 1 ? `"${inUse[0].title}"` : `${inUse.length} produtos: ${inUse.map((p: any) => p.title).join(", ")}`}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
