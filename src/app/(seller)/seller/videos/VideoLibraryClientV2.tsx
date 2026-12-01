@@ -718,13 +718,7 @@ export default function VideoLibraryClientV2({
     setSelectedVideoIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
-      else {
-        if (next.size >= 50) {
-          setToast({ type: "error", message: "Limite máximo de 50 vídeos por lote atingido." });
-          return next;
-        }
-        next.add(id);
-      }
+      else next.add(id);
       return next;
     });
   };
@@ -742,10 +736,7 @@ export default function VideoLibraryClientV2({
     } else {
       setSelectedVideoIds((prev) => {
         const next = new Set(prev);
-        for (const v of filteredVideos) {
-          if (next.size >= 50) break;
-          next.add(v.id);
-        }
+        for (const v of filteredVideos) next.add(v.id);
         return next;
       });
     }
@@ -756,21 +747,28 @@ export default function VideoLibraryClientV2({
     setIsBulkDeleting(true);
 
     try {
-      const videoIdsArray = Array.from(selectedVideoIds).slice(0, 50);
-      const res = await fetch("/api/seller/videos/bulk-delete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ videoIds: videoIdsArray, force: true }),
-      });
-
-      const data = await res.json();
-      if (!data.results && !data.success && data.error) {
-        throw new Error(data.error);
+      // A API aceita até 50 por chamada: exclui em lotes
+      const allIds = Array.from(selectedVideoIds);
+      let ok = 0;
+      let lastError = "";
+      for (let i = 0; i < allIds.length; i += 50) {
+        const res = await fetch("/api/seller/videos/bulk-delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ videoIds: allIds.slice(i, i + 50), force: true }),
+        });
+        const data = await res.json();
+        if (!data.results && !data.success && data.error) {
+          lastError = data.error;
+          continue;
+        }
+        ok += data.successCount || 0;
       }
+      if (!ok && lastError) throw new Error(lastError);
 
       setToast({
         type: "success",
-        message: `${data.successCount || 0} vídeo(s) excluído(s) com sucesso.`,
+        message: `${ok} vídeo(s) excluído(s) com sucesso.`,
       });
       setSelectedVideoIds(new Set());
       setIsBulkDeleteModalOpen(false);
@@ -825,7 +823,7 @@ export default function VideoLibraryClientV2({
   // Se não possuir plano de vídeo e não for ilimitado, renderiza tela de contratação
   if (!usage.hasVideoSubscription && !usage.isUnlimited) {
     return (
-      <div className="wg-bot-surface w-full space-y-6 pb-16">
+      <div className="wg-bot-surface wg-tight-corners w-full space-y-6 pb-16">
         {!hideHeader && (
           <SellerPageHeader
             portalId="seller-page-header-portal"
@@ -844,7 +842,7 @@ export default function VideoLibraryClientV2({
   const isNearFull = !isUnlimited && usage.percentage >= 90 && usage.percentage < 100;
 
   return (
-    <div className="wg-bot-surface space-y-6 w-full min-w-0 pb-16">
+    <div className="wg-bot-surface wg-tight-corners space-y-6 w-full min-w-0 pb-16">
       {/* 1. Header fixo no topo do painel (portal), igual a Pedidos e Financeiro */}
       {!hideHeader && (
         <SellerPageHeader
