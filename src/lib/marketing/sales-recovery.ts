@@ -223,7 +223,13 @@ export async function scheduleSalesRecovery(orderId: string): Promise<number> {
       .innerJoin(stores, eq(stores.id, orders.storeId))
       .where(eq(orders.id, orderId))
       .limit(1);
-    if (!o || !recoveryAllowedForOwner(o.ownerId)) return 0;
+    if (!o) {
+      // Pedido ainda não visível: a fila tenta de novo daqui a 2 minutos
+      const { scheduleQueueWakeup } = await import("@/lib/qstash");
+      await scheduleQueueWakeup(new Date(Date.now() + 120_000), `recovery-retry-${orderId}`);
+      return 0;
+    }
+    if (!recoveryAllowedForOwner(o.ownerId)) return 0;
     // Só clientes do Telegram (a Loja Web usa ids "web:...").
     if (!/^\d+$/.test(String(o.telegramUserId))) return 0;
 
@@ -265,9 +271,23 @@ export async function scheduleSalesRecovery(orderId: string): Promise<number> {
       };
     });
     const inserted = await db.insert(flowJobs).values(rows).returning({ id: flowJobs.id });
+    // Acorda a fila no horário de cada mensagem (Upstash QStash, se configurado)
+    try {
+      const { scheduleQueueWakeup } = await import("@/lib/qstash");
+      await Promise.all(rows.map((r, i) => scheduleQueueWakeup(r.runAt, `recovery-${inserted[i]?.id || `${o.id}-${i}`}`)));
+    } catch (err) {
+      console.error("[recovery] Falha ao agendar disparo:", (err as Error)?.message);
+    }
     return inserted.length;
   } catch (err) {
-    if (!isMissing(err)) console.error("[recovery] Falha ao agendar:", (err as Error)?.message);
+    if (!isMissing(err)) {
+      console.error("[recovery] Falha ao agendar:", (err as Error)?.message);
+      // Falha inesperada: a fila tenta de novo daqui a 2 minutos (a varredura pega o Pix pendente)
+      try {
+        const { scheduleQueueWakeup } = await import("@/lib/qstash");
+        await scheduleQueueWakeup(new Date(Date.now() + 120_000), `recovery-retry-${orderId}`);
+      } catch {}
+    }
     return 0;
   }
 }
