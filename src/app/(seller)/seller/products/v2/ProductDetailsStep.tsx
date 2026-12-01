@@ -329,7 +329,7 @@ export function ProductDetailsStep({
         {/* Linha 2: Chip do Tipo + Trocar Tipo */}
         <div className="mt-3 flex items-center gap-2.5">
           <div
-            className="inline-flex items-center gap-1.5 text-[12px] font-medium px-2.5 py-1 rounded-full"
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium px-2.5 py-1 rounded-md"
             style={{
               color: config.cc,
               backgroundColor: config.colorMixBg12,
@@ -947,7 +947,7 @@ export function ProductDetailsStep({
                             color: isSelected ? config.cc : "#a1a1aa",
                             backgroundColor: isSelected ? config.colorMixBg12 : "#111113",
                           }}
-                          className="text-[12px] py-1.5 px-[11px] rounded-full border cursor-pointer transition-colors"
+                          className="text-[12px] py-1.5 px-[11px] rounded-md border cursor-pointer transition-colors"
                         >
                           {c.name}
                         </button>
@@ -980,7 +980,7 @@ export function ProductDetailsStep({
                       color: state.showViews ? config.cc : "#a1a1aa",
                       backgroundColor: state.showViews ? config.colorMixBg12 : "#111113",
                     }}
-                    className="text-[12px] py-1.5 px-[11px] rounded-full border cursor-pointer transition-colors inline-flex items-center gap-1.5"
+                    className="text-[12px] py-1.5 px-[11px] rounded-md border cursor-pointer transition-colors inline-flex items-center gap-1.5"
                   >
                     <span>👁 Visualizações</span>
                   </button>
@@ -994,7 +994,7 @@ export function ProductDetailsStep({
                       color: state.showFire ? config.cc : "#a1a1aa",
                       backgroundColor: state.showFire ? config.colorMixBg12 : "#111113",
                     }}
-                    className="text-[12px] py-1.5 px-[11px] rounded-full border cursor-pointer transition-colors inline-flex items-center gap-1.5"
+                    className="text-[12px] py-1.5 px-[11px] rounded-md border cursor-pointer transition-colors inline-flex items-center gap-1.5"
                   >
                     <span>🔥 Foguinho em alta</span>
                   </button>

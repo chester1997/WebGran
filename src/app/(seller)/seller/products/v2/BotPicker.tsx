@@ -113,23 +113,22 @@ export function BotPicker({
             </p>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto">
-            <span className="text-[11px] font-medium text-[#a78bfa] bg-[#7c3aed]/10 px-2 py-0.5 rounded-full border border-[#7c3aed]/25">
+            <span className="h-7 inline-flex items-center text-[11px] font-medium text-[#93c5fd] bg-[#3b82f6]/10 px-2.5 rounded-md border border-[#3b82f6]/30">
               {selectedBotIds.length} {selectedBotIds.length === 1 ? "selecionado" : "selecionados"}
             </span>
             <button
               type="button"
               onClick={handleSelectAll}
               disabled={disabled}
-              className="text-[11px] font-medium text-[#a78bfa] hover:text-[#c4b5fd] transition cursor-pointer disabled:opacity-50"
+              className="h-7 px-2.5 rounded-md border border-[#3b82f6]/40 bg-[#3b82f6]/10 text-[11px] font-medium text-[#93c5fd] hover:bg-[#3b82f6]/20 transition cursor-pointer disabled:opacity-50"
             >
               Selecionar todos
             </button>
-            <span className="text-[#3f3f46]">•</span>
             <button
               type="button"
               onClick={handleDeselectAll}
               disabled={disabled}
-              className="text-[11px] font-medium text-[#71717a] hover:text-[#a1a1aa] transition cursor-pointer disabled:opacity-50"
+              className="h-7 px-2.5 rounded-md border border-[#2a2a2f] bg-[#111113] text-[11px] font-medium text-[#a1a1aa] hover:border-[#3a3a40] hover:text-[#f4f4f5] transition cursor-pointer disabled:opacity-50"
             >
               Desmarcar todos
             </button>

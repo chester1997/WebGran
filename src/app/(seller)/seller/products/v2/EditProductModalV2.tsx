@@ -613,7 +613,7 @@ export function EditProductModalV2({
                 <div className="flex items-center gap-2 mt-1">
                   {/* Delivery pill */}
                   <span
-                    className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md"
                     style={{
                       color: config.cc,
                       backgroundColor: config.colorMixBg12,
@@ -680,7 +680,7 @@ export function EditProductModalV2({
                         backgroundColor: config.colorMixBg12,
                         color: config.cc,
                       }}
-                      className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full"
+                      className="text-[10px] font-semibold px-1.5 py-0.2 rounded-md"
                     >
                       {tab.badge}
                     </span>
@@ -1042,7 +1042,7 @@ export function EditProductModalV2({
                         <span>Vídeos da entrega</span>
                         <span
                           style={{ backgroundColor: config.colorMixBg12, color: config.cc }}
-                          className="text-[11px] font-bold px-1.5 py-0.2 rounded-full"
+                          className="text-[11px] font-bold px-1.5 py-0.2 rounded-md"
                         >
                           {selectedVideos.length}
                         </span>
@@ -1240,7 +1240,7 @@ export function EditProductModalV2({
                   {selectedCarouselIds.length > 0 && (
                     <span
                       style={{ backgroundColor: config.colorMixBg12, color: config.cc }}
-                      className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                      className="text-[11px] font-bold px-2 py-0.5 rounded-md"
                     >
                       {selectedCarouselIds.length} selecionados
                     </span>
@@ -1271,7 +1271,7 @@ export function EditProductModalV2({
                             backgroundColor: isSelected ? config.colorMixBg12 : "#111113",
                             color: isSelected ? config.cc : "#a1a1aa",
                           }}
-                          className="px-3 py-1.5 rounded-full border text-[12px] font-medium transition-all hover:border-[#3a3a40]"
+                          className="px-3 py-1.5 rounded-md border text-[12px] font-medium transition-all hover:border-[#3a3a40]"
                         >
                           {car.name || (car as any).title}
                         </button>
