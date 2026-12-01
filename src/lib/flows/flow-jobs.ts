@@ -126,6 +126,14 @@ export async function processFlowJobs(opts: { budgetMs?: number; limit?: number 
       console.warn("[flow-jobs] Expiração de acessos falhou:", (err as Error)?.message);
     }
 
+    // Recuperação de vendas: agenda os Pix pendentes que ficaram sem mensagens
+    try {
+      const { sweepMissedRecoveries } = await import("@/lib/marketing/sales-recovery");
+      await sweepMissedRecoveries();
+    } catch (err) {
+      console.warn("[flow-jobs] Varredura da recuperação falhou:", (err as Error)?.message);
+    }
+
     let processed = 0;
     while (Date.now() < deadline && processed < limit) {
       let due: Job[];

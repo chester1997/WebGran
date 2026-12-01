@@ -267,7 +267,41 @@ export async function scheduleSalesRecovery(orderId: string): Promise<number> {
     const inserted = await db.insert(flowJobs).values(rows).returning({ id: flowJobs.id });
     return inserted.length;
   } catch (err) {
-    if (!isMissing(err)) console.warn("[recovery] Falha ao agendar:", (err as Error)?.message);
+    if (!isMissing(err)) console.error("[recovery] Falha ao agendar:", (err as Error)?.message);
+    return 0;
+  }
+}
+
+/**
+ * Rede de segurança: a cada passada da fila, agenda a recuperação dos Pix pendentes
+ * das últimas horas que ainda não têm nenhuma mensagem (nem agendada, nem enviada).
+ * Assim nenhum pedido fica de fora, venha do Mini App, do carrinho do bot ou de onde for.
+ */
+export async function sweepMissedRecoveries(limit = 30): Promise<number> {
+  try {
+    const rows = (await db.execute(sql`
+      select o.id
+      from orders o
+      join sales_recovery_settings s on s.store_id = o.store_id and s.enabled = true
+      join telegram_customers c on c.id = o.customer_id
+      where o.status = 'pending'
+        and o.created_at > now() - interval '12 hours'
+        and c.telegram_user_id ~ '^[0-9]+$'
+        and not exists (select 1 from flow_jobs j where j.kind = 'recovery' and j.ref = o.id::text)
+        and not exists (select 1 from sales_recovery_sends r where r.order_id = o.id)
+        and not exists (
+          select 1 from orders newer
+          where newer.customer_id = o.customer_id and newer.store_id = o.store_id and newer.created_at > o.created_at
+        )
+      order by o.created_at asc
+      limit ${limit}
+    `)) as unknown as { rows?: { id: string }[] } | { id: string }[];
+    const list = Array.isArray(rows) ? rows : rows.rows || [];
+    let scheduled = 0;
+    for (const r of list) scheduled += (await scheduleSalesRecovery(String(r.id))) > 0 ? 1 : 0;
+    return scheduled;
+  } catch (err) {
+    if (!isMissing(err)) console.error("[recovery] Varredura falhou:", (err as Error)?.message);
     return 0;
   }
 }
