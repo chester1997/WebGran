@@ -81,3 +81,11 @@ describe("Temporadas: ordem dos episódios", () => {
     expect(cleanSeason(999)).toBe(1);
   });
 });
+
+describe("Envio de pasta: caminho das subpastas", () => {
+  it("a pasta de cada vídeo vem do caminho relativo do arquivo", () => {
+    const dirOf = (rel: string) => rel.split("/").slice(0, -1).filter(Boolean);
+    expect(dirOf("Amor em Seul/Temporada 1/EP01.mp4")).toEqual(["Amor em Seul", "Temporada 1"]);
+    expect(dirOf("Filme.mp4")).toEqual([]);
+  });
+});

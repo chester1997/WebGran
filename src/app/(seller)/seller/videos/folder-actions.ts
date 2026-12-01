@@ -62,3 +62,9 @@ export async function moveVideosAction(videoIds: string[], folderId: string | nu
   const ids = (Array.isArray(videoIds) ? videoIds : []).filter(isId);
   return run((storeId) => Folders.moveVideosToFolder(storeId, ids, isId(folderId) ? folderId : null));
 }
+
+/** Envio de pasta: cria (ou reaproveita) as subpastas e devolve caminho → id. */
+export async function ensureFolderPathsAction(parentId: string | null, paths: string[][]): Promise<R<Record<string, string>>> {
+  const list = (Array.isArray(paths) ? paths : []).filter((p) => Array.isArray(p)).map((p) => p.map((n) => String(n ?? "")));
+  return run((storeId) => Folders.ensureFolderPaths(storeId, isId(parentId) ? parentId : null, list));
+}

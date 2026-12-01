@@ -54,7 +54,8 @@ import { FolderInput } from "lucide-react";
 import type { LibraryFolders } from "@/lib/videos/folder-service";
 import type { FolderNode } from "@/lib/videos/seasons";
 import { ConfirmDeleteFolderModal, FolderBrowser, FolderNameModal, MoveToFolderModal, countInFolder } from "./LibraryFolders";
-import { createFolderAction, deleteFolderAction, moveVideosAction, renameFolderAction } from "./folder-actions";
+import { createFolderAction, deleteFolderAction, ensureFolderPathsAction, listFoldersAction, moveVideosAction, renameFolderAction } from "./folder-actions";
+import { FolderUp } from "lucide-react";
 
 export interface LibraryVideoItem {
   id: string;
@@ -188,6 +189,10 @@ export default function VideoLibraryClientV2({
   const [rejectedFilesMessages, setRejectedFilesMessages] = useState<string[]>([]);
   const queueRef = useRef<BatchUploadQueue | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  /** Envio de pasta: item da fila → pasta da biblioteca onde o vídeo deve ficar */
+  const pendingFolderRef = useRef<Map<string, string>>(new Map());
+  const [preparingFolder, setPreparingFolder] = useState(false);
 
   // Edição
   const [editingVideo, setEditingVideo] = useState<LibraryVideoItem | null>(null);
@@ -263,6 +268,17 @@ export default function VideoLibraryClientV2({
         onItemUpdate: (item) => {
           if (queueRef.current) {
             setBatchItems(queueRef.current.getItems());
+          }
+          // Envio de pasta: assim que o vídeo existe na biblioteca, vai para a pasta dele
+          const targetFolder = pendingFolderRef.current.get(item.id);
+          if (targetFolder && item.videoId) {
+            pendingFolderRef.current.delete(item.id);
+            const vid = item.videoId;
+            moveVideosAction([vid], targetFolder)
+              .then((r) => {
+                if (r.ok) setFolderData((d) => ({ ...d, items: { ...d.items, [vid]: targetFolder } }));
+              })
+              .catch(() => {});
           }
           if (
             item.status === "CREATING_SESSION" ||
@@ -469,6 +485,57 @@ export default function VideoLibraryClientV2({
         setRejectedFilesMessages(res.rejected);
       }
     }
+  };
+
+  /**
+   * Enviar uma pasta do computador: pega só os vídeos (de todas as subpastas).
+   * Com pastas liberadas, recria as subpastas na biblioteca (dentro da pasta aberta)
+   * e cada vídeo vai para a pasta correspondente.
+   */
+  const handleFolderSelect = async (filesList: FileList | null) => {
+    if (!filesList || filesList.length === 0) return;
+    const all = Array.from(filesList);
+    const videos = all.filter((file) => (file.type && file.type.startsWith("video/")) || /\.(mp4|mov|mkv|avi|webm|m4v|3gp|flv)$/i.test(file.name));
+    const ignored = all.length - videos.length;
+    setRejectedFilesMessages(ignored > 0 ? [`${ignored} ${ignored === 1 ? "arquivo que não é vídeo foi ignorado" : "arquivos que não são vídeo foram ignorados"}.`] : []);
+    if (!videos.length) {
+      setRejectedFilesMessages(["Essa pasta não tem nenhum vídeo."]);
+      return;
+    }
+    if (!queueRef.current) return;
+
+    const dirOf = (file: File) => {
+      const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath || "";
+      return rel.split("/").slice(0, -1).filter(Boolean);
+    };
+
+    let pathToFolder: Record<string, string> = {};
+    if (canMove) {
+      const unique = new Map<string, string[]>();
+      for (const v of videos) {
+        const d = dirOf(v);
+        if (d.length) unique.set(d.join("/"), d);
+      }
+      if (unique.size) {
+        setPreparingFolder(true);
+        const r = await ensureFolderPathsAction(currentFolder, Array.from(unique.values()));
+        setPreparingFolder(false);
+        if (r.ok && r.data) {
+          pathToFolder = r.data;
+          const fresh = await listFoldersAction();
+          if (fresh.ok && fresh.data) setFolderData(fresh.data);
+        } else if (!r.ok) {
+          setRejectedFilesMessages((m) => [...m, `Pastas não criadas (${r.error}). Os vídeos vão para a biblioteca sem pasta.`]);
+        }
+      }
+    }
+
+    const res = queueRef.current.addFiles(videos);
+    for (const item of res.added) {
+      const folderId = pathToFolder[dirOf(item.file).join("/")];
+      if (folderId) pendingFolderRef.current.set(item.id, folderId);
+    }
+    if (res.rejected.length > 0) setRejectedFilesMessages((m) => [...m, ...res.rejected]);
   };
 
   const handleStartBatchQueue = () => {
@@ -1558,6 +1625,34 @@ export default function VideoLibraryClientV2({
                     Upload simultâneo com retomada automática e streaming direto
                   </span>
                 </label>
+
+                {/* Enviar uma pasta inteira (com subpastas) */}
+                <input
+                  ref={folderInputRef}
+                  type="file"
+                  multiple
+                  onChange={(e) => {
+                    handleFolderSelect(e.target.files);
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                  id="batch-folder-upload"
+                  {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
+                />
+                <div className="mt-4 pt-4 border-t border-[#26262a] flex flex-col items-center gap-1.5">
+                  <label
+                    htmlFor="batch-folder-upload"
+                    className={`cursor-pointer inline-flex items-center gap-2 h-9 px-4 rounded-xl border border-[#3b82f6]/30 bg-[#3b82f6]/10 text-[12.5px] font-semibold text-[#93c5fd] hover:bg-[#3b82f6]/20 transition-colors ${preparingFolder ? "pointer-events-none opacity-60" : ""}`}
+                  >
+                    {preparingFolder ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderUp className="w-4 h-4" />}
+                    {preparingFolder ? "Criando as pastas..." : "Enviar uma pasta"}
+                  </label>
+                  <span className="text-[11px] text-[#71717a]">
+                    {canMove
+                      ? `Envia todos os vídeos da pasta e das subpastas, recriando as pastas ${currentFolder ? "dentro da pasta aberta" : "na biblioteca"}.`
+                      : "Envia todos os vídeos da pasta e das subpastas."}
+                  </span>
+                </div>
               </div>
 
               {/* Mensagens de Arquivos Rejeitados */}

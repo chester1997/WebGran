@@ -166,3 +166,40 @@ export async function saveProductSeasons(storeId: string, productId: string, sea
     throw err;
   }
 }
+
+/**
+ * Envio de pasta do computador: garante o caminho de pastas (ex.: ["Amor em Seul", "Temporada 1"])
+ * dentro de `parentId`, reaproveitando pastas com o mesmo nome. Devolve caminho → id da pasta final.
+ */
+export async function ensureFolderPaths(storeId: string, parentId: string | null, paths: string[][]): Promise<Record<string, string>> {
+  return guard(async () => {
+    if (parentId) await ownFolder(storeId, parentId);
+    const all = await db
+      .select({ id: videoFolders.id, parentId: videoFolders.parentId, name: videoFolders.name })
+      .from(videoFolders)
+      .where(eq(videoFolders.storeId, storeId));
+    let count = all.length;
+    const key = (p: string | null, n: string) => `${p ?? "root"}|${n.toLowerCase()}`;
+    const index = new Map(all.map((f) => [key(f.parentId, f.name), f.id]));
+    const out: Record<string, string> = {};
+
+    for (const raw of paths.slice(0, 200)) {
+      const names = raw.map(cleanName).filter(Boolean).slice(0, 6);
+      if (!names.length) continue;
+      let cur = parentId;
+      for (const name of names) {
+        const k = key(cur, name);
+        let id = index.get(k);
+        if (!id) {
+          if (count >= MAX_FOLDERS) throw new Error(`Limite de ${MAX_FOLDERS} pastas atingido.`);
+          const [row] = await db.insert(videoFolders).values({ storeId, parentId: cur, name, position: count++ }).returning({ id: videoFolders.id });
+          id = row.id;
+          index.set(k, id);
+        }
+        cur = id;
+      }
+      out[raw.join("/")] = cur as string;
+    }
+    return out;
+  });
+}
