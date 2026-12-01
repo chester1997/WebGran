@@ -170,6 +170,20 @@ export default function VideoLibraryClientV2({
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [activeFilter, setActiveFilter] = useState<string>("ALL");
   const [linkFilter, setLinkFilter] = useState<"ALL" | "UNLINKED" | "LINKED">("ALL");
+  // Ordem dos vídeos: numérica pelo nome (S01E01, S01E02… / Parte 2 antes de Parte 10) ou mais recentes
+  const [sortOrder, setSortOrderState] = useState<"NAME" | "RECENT">("NAME");
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("wg-video-sort");
+      if (saved === "RECENT" || saved === "NAME") setSortOrderState(saved);
+    } catch {}
+  }, []);
+  const setSortOrder = (v: "NAME" | "RECENT") => {
+    setSortOrderState(v);
+    try {
+      window.localStorage.setItem("wg-video-sort", v);
+    } catch {}
+  };
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   // Feedback Toasts
@@ -427,7 +441,7 @@ export default function VideoLibraryClientV2({
       : {};
 
   const filteredVideos = useMemo(() => {
-    return videosList.filter((video) => {
+    const list = videosList.filter((video) => {
       const query = searchQuery.toLowerCase().trim();
       const matchesSearch =
         !query ||
@@ -455,7 +469,10 @@ export default function VideoLibraryClientV2({
 
       return matchesSearch && matchesStatus && matchesActive && matchesLink && matchesFolder;
     });
-  }, [videosList, searchQuery, statusFilter, activeFilter, linkFilter, foldersEnabled, folderData.items, currentFolder]);
+    if (sortOrder !== "NAME") return list;
+    const collator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+    return [...list].sort((a, b) => collator.compare(a.title || "", b.title || ""));
+  }, [videosList, searchQuery, statusFilter, activeFilter, linkFilter, foldersEnabled, folderData.items, currentFolder, sortOrder]);
 
   // Contagem de filtros ativos
   const activeFiltersCount = useMemo(() => {
@@ -1077,6 +1094,17 @@ export default function VideoLibraryClientV2({
               <option value="ALL">Com e sem produto</option>
               <option value="UNLINKED">Não vinculados</option>
               <option value="LINKED">Vinculados a produto</option>
+            </select>
+
+            {/* Ordem dos vídeos */}
+            <select
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as "NAME" | "RECENT")}
+              aria-label="Ordenar vídeos"
+              className="h-10 bg-[#16161a] border border-[#26262a] hover:border-[#3a3a40] focus:border-[#3b82f6] text-xs text-[#f4f4f5] rounded-xl px-3 transition-colors outline-none cursor-pointer"
+            >
+              <option value="NAME">Ordem numérica (1, 2, 3…)</option>
+              <option value="RECENT">Mais recentes primeiro</option>
             </select>
 
             {/* Botão Selecionar Todos Exibidos */}
