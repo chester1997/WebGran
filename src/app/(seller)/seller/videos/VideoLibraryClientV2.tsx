@@ -271,9 +271,10 @@ export default function VideoLibraryClientV2({
           }
           // Envio de pasta: assim que o vídeo existe na biblioteca, vai para a pasta dele
           const targetFolder = pendingFolderRef.current.get(item.id);
-          if (targetFolder && item.videoId) {
+          const libraryId = item.libraryVideoId || item.videoId;
+          if (targetFolder && libraryId && /^[0-9a-f-]{36}$/i.test(libraryId)) {
             pendingFolderRef.current.delete(item.id);
-            const vid = item.videoId;
+            const vid = libraryId;
             moveVideosAction([vid], targetFolder)
               .then((r) => {
                 if (r.ok) setFolderData((d) => ({ ...d, items: { ...d.items, [vid]: targetFolder } }));

@@ -24,6 +24,7 @@ export interface BatchUploadItem {
   uploadSessionId?: string | null;
   uploadAuth?: any;
   videoId?: string | null; // Database video ID
+  libraryVideoId?: string | null; // id do vídeo na biblioteca (product_videos), devolvido pela sessão
   bunnyVideoId?: string | null;
   abortController?: AbortController | null;
   uploader?: TusVideoUploader | null;
@@ -305,6 +306,7 @@ export class BatchUploadQueue {
         item.uploadAuth = uploadAuth;
         item.uploadSessionId = sessionData.reservationId || null;
         item.videoId = sessionData.video?.id || sessionData.videoId || null;
+        item.libraryVideoId = sessionData.productVideo?.id || sessionData.video?.id || sessionData.videoId || null;
         item.bunnyVideoId = sessionData.bunnyVideoId || sessionData.video?.bunnyVideoId || null;
       }
 
