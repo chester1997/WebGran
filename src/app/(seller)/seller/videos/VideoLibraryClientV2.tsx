@@ -488,35 +488,89 @@ export default function VideoLibraryClientV2({
     }
   };
 
+  type FolderEntry = { file: File; dir: string[] };
+  const isVideoFile = (file: File) =>
+    (file.type && file.type.startsWith("video/")) || /\.(mp4|mov|mkv|avi|webm|m4v|3gp|flv)$/i.test(file.name);
+
+  /** Botão "Enviar uma pasta": o caminho de cada arquivo vem do webkitRelativePath. */
+  const handleFolderSelect = (filesList: FileList | null) => {
+    if (!filesList || filesList.length === 0) return;
+    const entries = Array.from(filesList).map((file) => {
+      const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath || "";
+      return { file, dir: rel.split("/").slice(0, -1).filter(Boolean) };
+    });
+    return uploadFolderEntries(entries);
+  };
+
+  /** Lê recursivamente as pastas (e arquivos) arrastadas para o modal. */
+  const readDroppedEntries = async (dt: DataTransfer): Promise<FolderEntry[]> => {
+    type Entry = {
+      isFile: boolean;
+      isDirectory: boolean;
+      name: string;
+      file?: (cb: (f: File) => void, err: (e: unknown) => void) => void;
+      createReader?: () => { readEntries: (cb: (list: Entry[]) => void, err: (e: unknown) => void) => void };
+    };
+    const out: FolderEntry[] = [];
+    const walk = async (entry: Entry, dir: string[]): Promise<void> => {
+      if (entry.isFile && entry.file) {
+        const file = await new Promise<File>((res, rej) => entry.file!(res, rej));
+        out.push({ file, dir });
+      } else if (entry.isDirectory && entry.createReader) {
+        const reader = entry.createReader();
+        const children: Entry[] = [];
+        // readEntries devolve no máximo ~100 por vez: lê até acabar
+        for (;;) {
+          const batch = await new Promise<Entry[]>((res, rej) => reader.readEntries(res, rej));
+          if (!batch.length) break;
+          children.push(...batch);
+        }
+        for (const child of children) await walk(child, [...dir, entry.name]);
+      }
+    };
+    const roots: Entry[] = [];
+    for (const item of Array.from(dt.items || [])) {
+      const entry = (item as DataTransferItem & { webkitGetAsEntry?: () => Entry | null }).webkitGetAsEntry?.();
+      if (entry) roots.push(entry);
+    }
+    if (!roots.length) return Array.from(dt.files || []).map((file) => ({ file, dir: [] }));
+    for (const root of roots) await walk(root, []);
+    return out;
+  };
+
+  const [isDraggingUpload, setIsDraggingUpload] = useState(false);
+  const handleUploadDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDraggingUpload(false);
+    try {
+      const entries = await readDroppedEntries(e.dataTransfer);
+      await uploadFolderEntries(entries);
+    } catch {
+      setRejectedFilesMessages(["Não foi possível ler os arquivos arrastados."]);
+    }
+  };
+
   /**
-   * Enviar uma pasta do computador: pega só os vídeos (de todas as subpastas).
-   * Com pastas liberadas, recria as subpastas na biblioteca (dentro da pasta aberta)
+   * Envia vídeos vindos de uma ou várias pastas (com subpastas).
+   * Com pastas liberadas, recria as pastas na biblioteca (dentro da pasta aberta)
    * e cada vídeo vai para a pasta correspondente.
    */
-  const handleFolderSelect = async (filesList: FileList | null) => {
-    if (!filesList || filesList.length === 0) return;
-    const all = Array.from(filesList);
-    const videos = all.filter((file) => (file.type && file.type.startsWith("video/")) || /\.(mp4|mov|mkv|avi|webm|m4v|3gp|flv)$/i.test(file.name));
+  const uploadFolderEntries = async (all: FolderEntry[]) => {
+    if (!all.length) return;
+    const videos = all.filter((e) => isVideoFile(e.file));
     const ignored = all.length - videos.length;
     setRejectedFilesMessages(ignored > 0 ? [`${ignored} ${ignored === 1 ? "arquivo que não é vídeo foi ignorado" : "arquivos que não são vídeo foram ignorados"}.`] : []);
     if (!videos.length) {
-      setRejectedFilesMessages(["Essa pasta não tem nenhum vídeo."]);
+      setRejectedFilesMessages(["Nenhum vídeo encontrado no que foi enviado."]);
       return;
     }
     if (!queueRef.current) return;
 
-    const dirOf = (file: File) => {
-      const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath || "";
-      return rel.split("/").slice(0, -1).filter(Boolean);
-    };
-
+    const dirByFile = new Map<File, string[]>(videos.map((v) => [v.file, v.dir]));
     let pathToFolder: Record<string, string> = {};
     if (canMove) {
       const unique = new Map<string, string[]>();
-      for (const v of videos) {
-        const d = dirOf(v);
-        if (d.length) unique.set(d.join("/"), d);
-      }
+      for (const v of videos) if (v.dir.length) unique.set(v.dir.join("/"), v.dir);
       if (unique.size) {
         setPreparingFolder(true);
         const r = await ensureFolderPathsAction(currentFolder, Array.from(unique.values()));
@@ -531,9 +585,9 @@ export default function VideoLibraryClientV2({
       }
     }
 
-    const res = queueRef.current.addFiles(videos);
+    const res = queueRef.current.addFiles(videos.map((v) => v.file));
     for (const item of res.added) {
-      const folderId = pathToFolder[dirOf(item.file).join("/")];
+      const folderId = pathToFolder[(dirByFile.get(item.file) || []).join("/")];
       if (folderId) pendingFolderRef.current.set(item.id, folderId);
     }
     if (res.rejected.length > 0) setRejectedFilesMessages((m) => [...m, ...res.rejected]);
@@ -858,7 +912,7 @@ export default function VideoLibraryClientV2({
                 leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-blue-400" : ""}`} />}
                 onClick={() => refreshData()}
                 disabled={isRefreshing}
-                className="text-xs"
+                className="text-xs rounded-md!"
               >
                 Atualizar
               </Button>
@@ -867,6 +921,7 @@ export default function VideoLibraryClientV2({
                 size="md"
                 leftIcon={<Plus className="w-4 h-4 stroke-[2.5]" />}
                 onClick={() => setIsUploadModalOpen(true)}
+                className="rounded-md!"
               >
                 Adicionar vídeo
               </Button>
@@ -1600,7 +1655,17 @@ export default function VideoLibraryClientV2({
 
             <div className="p-5 flex-1 overflow-y-auto space-y-4">
               {/* Dropzone */}
-              <div className="border border-dashed border-[#26262a] hover:border-[#3b82f6]/50 rounded-2xl p-6 text-center bg-[#16161a] transition-colors">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (!isDraggingUpload) setIsDraggingUpload(true);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsDraggingUpload(false);
+                }}
+                onDrop={handleUploadDrop}
+                className={`border border-dashed rounded-2xl p-6 text-center transition-colors ${isDraggingUpload ? "border-[#3b82f6] bg-[#3b82f6]/10" : "border-[#26262a] hover:border-[#3b82f6]/50 bg-[#16161a]"}`}
+              >
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1618,7 +1683,7 @@ export default function VideoLibraryClientV2({
                     <CloudUpload className="w-6 h-6" />
                   </div>
                   <span className="font-semibold text-sm text-[#f4f4f5]">
-                    Clique para selecionar vídeos do computador
+                    Clique para selecionar vídeos ou arraste pastas para cá
                   </span>
                   <span className="text-[11px] text-[#71717a]">
                     Upload simultâneo com retomada automática e streaming direto
@@ -1646,10 +1711,10 @@ export default function VideoLibraryClientV2({
                     {preparingFolder ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderUp className="w-4 h-4" />}
                     {preparingFolder ? "Criando as pastas..." : "Enviar uma pasta"}
                   </label>
-                  <span className="text-[11px] text-[#71717a]">
+                  <span className="text-[11px] text-[#71717a] max-w-md">
                     {canMove
-                      ? `Envia todos os vídeos da pasta e das subpastas, recriando as pastas ${currentFolder ? "dentro da pasta aberta" : "na biblioteca"}.`
-                      : "Envia todos os vídeos da pasta e das subpastas."}
+                      ? `Envia todos os vídeos da pasta e das subpastas, recriando as pastas ${currentFolder ? "dentro da pasta aberta" : "na biblioteca"}. Para várias pastas de uma vez, selecione-as no computador e arraste todas para cá (ou clique de novo para somar outra pasta).`
+                      : "Envia todos os vídeos da pasta e das subpastas. Para várias pastas de uma vez, arraste todas para cá (ou clique de novo para somar outra pasta)."}
                   </span>
                 </div>
               </div>
