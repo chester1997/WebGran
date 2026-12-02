@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Copy, Check, Loader2, CircleCheck, AlertCircle, RefreshCw } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { isValidPixCode } from "@/components/payments/PixPaymentCard";
@@ -76,8 +77,10 @@ export function XdsPixSheet({
   const paid = status === "paid";
   const failed = status === "expired" || status === "failed";
 
-  return (
-    <div className="fixed inset-0 z-[9999] flex items-end justify-center" role="presentation">
+  // Direto no <body>: dentro da página o menu de baixo ficava por cima e cortava o pop-up
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[10000] flex items-end justify-center" role="presentation">
       <div
         className={`absolute inset-0 bg-black/75 backdrop-blur-sm transition-opacity duration-200 ${shown ? "opacity-100" : "opacity-0"}`}
         onClick={onClose}
@@ -153,7 +156,7 @@ export function XdsPixSheet({
 
             {/* QR Code: encolhe em telas baixas para caber sem rolagem */}
             <div className="mt-[min(14px,1.8dvh)] flex justify-center">
-              <div className="bg-white rounded-[10px] p-2.5" style={{ width: "min(62vw, 28dvh, 230px)", aspectRatio: "1 / 1" }}>
+              <div className="bg-white rounded-[10px] p-2.5" style={{ width: "min(58vw, 26dvh, 220px)", aspectRatio: "1 / 1" }}>
                 {qrCodeBase64 ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -212,6 +215,7 @@ export function XdsPixSheet({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
