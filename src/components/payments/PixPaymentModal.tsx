@@ -2,7 +2,9 @@
 
 import React, { useEffect } from "react";
 import { X, QrCode, AlertCircle, RefreshCw } from "lucide-react";
-import { PixPaymentCard, isValidPixCode } from "./PixPaymentCard";
+import { PixPaymentCard } from "./PixPaymentCard";
+import { useMiniAppTheme } from "@/components/themes/xds/MiniAppTheme";
+import { XdsPixSheet } from "@/components/themes/xds/XdsPixSheet";
 
 export interface PixPaymentModalProps {
   isOpen: boolean;
@@ -47,6 +49,8 @@ export function PixPaymentModal({
   onCheckStatus,
   isCheckingStatus,
 }: PixPaymentModalProps) {
+  // Tema XDs do bot (Bot → Temas): pop-up no estilo do tema
+  const miniAppTheme = useMiniAppTheme();
   // ESC key listener & body scroll lock
   useEffect(() => {
     if (!isOpen) return;
@@ -67,6 +71,31 @@ export function PixPaymentModal({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  if (miniAppTheme === "xds") {
+    return (
+      <XdsPixSheet
+        onClose={onClose}
+        pixCode={pixCode}
+        qrCodeBase64={qrCodeBase64}
+        amount={amount}
+        subtotal={subtotal}
+        progressiveDiscount={progressiveDiscount}
+        couponDiscount={couponDiscount}
+        totalDiscount={totalDiscount}
+        itemsCount={itemsCount}
+        orderId={orderId}
+        productTitle={productTitle}
+        status={status}
+        expiresAt={expiresAt}
+        paymentMethod={paymentMethod}
+        onCopy={onCopy}
+        onRetry={onRetry}
+        onCheckStatus={onCheckStatus}
+        isCheckingStatus={isCheckingStatus}
+      />
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3.5 sm:p-6 pb-[calc(80px+env(safe-area-inset-bottom,0px))] sm:pb-[calc(80px+env(safe-area-inset-bottom,0px))] bg-black/80 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto">
