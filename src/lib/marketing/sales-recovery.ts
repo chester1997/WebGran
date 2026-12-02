@@ -105,6 +105,16 @@ function isMissing(err: unknown) {
 }
 
 /** Recuperação de vendas liberada para todas as lojas (só dispara quando o vendedor a liga). */
+/** Ref de cada mensagem de recuperação na fila: "<pedido>:<passo>" */
+export function recoveryRef(orderId: string, step: number) {
+  return `${orderId}:${step}`;
+}
+
+/** Todas as mensagens de recuperação de um pedido (aceita também a ref antiga, só o pedido) */
+function recoveryRefsOf(orderId: string) {
+  return sql`(${flowJobs.ref} = ${orderId} or ${flowJobs.ref} like ${orderId + ":%"})`;
+}
+
 export function recoveryAllowedForOwner(ownerId?: string | null) {
   return PLATFORM_V2_RELEASED ? Boolean(ownerId) : isOwnerUser(ownerId ? { id: ownerId } : null);
 }
@@ -265,7 +275,8 @@ export async function scheduleSalesRecovery(orderId: string): Promise<number> {
         flowId: null,
         telegramUserId: String(o.telegramUserId),
         kind: "recovery",
-        ref: o.id,
+        // Uma ref por mensagem: a fila não aceita duas pendentes com a mesma ref
+        ref: recoveryRef(o.id, s.i),
         runAt,
         payload: { step: s.i, orderId: o.id, customerId: o.customerId },
       };
@@ -307,7 +318,7 @@ export async function sweepMissedRecoveries(limit = 30): Promise<number> {
       where o.status = 'pending'
         and o.created_at > now() - interval '12 hours'
         and c.telegram_user_id ~ '^[0-9]+$'
-        and not exists (select 1 from flow_jobs j where j.kind = 'recovery' and j.ref = o.id::text)
+        and not exists (select 1 from flow_jobs j where j.kind = 'recovery' and (j.ref = o.id::text or j.ref like o.id::text || ':%'))
         and not exists (select 1 from sales_recovery_sends r where r.order_id = o.id)
         and not exists (
           select 1 from orders newer
@@ -363,7 +374,7 @@ type JobRow = typeof flowJobs.$inferSelect;
 export async function runRecoveryJob(job: JobRow, token: string): Promise<"done" | "failed" | "canceled"> {
   const payload = (job.payload || {}) as { step?: number; orderId?: string; customerId?: string };
   const step = Number(payload.step);
-  const orderId = String(payload.orderId || job.ref || "");
+  const orderId = String(payload.orderId || String(job.ref || "").split(":")[0] || "");
   if (!orderId || !Number.isInteger(step)) return "canceled";
 
   const order = await db.query.orders.findFirst({ where: eq(orders.id, orderId) });
@@ -501,7 +512,7 @@ export async function runRecoveryJob(job: JobRow, token: string): Promise<"done"
       await db
         .update(flowJobs)
         .set({ status: "canceled", updatedAt: new Date() })
-        .where(and(eq(flowJobs.kind, "recovery"), eq(flowJobs.ref, order.id), eq(flowJobs.status, "pending")));
+        .where(and(eq(flowJobs.kind, "recovery"), recoveryRefsOf(order.id), eq(flowJobs.status, "pending")));
     }
     return "failed";
   }
