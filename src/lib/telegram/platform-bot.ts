@@ -25,9 +25,17 @@ export function platformBotConfig() {
 
 export function appBaseUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_APP_URL || "";
-  if (explicit && !/localhost|127\.0\.0\.1/.test(explicit)) return explicit.replace(/\/+$/, "");
   const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return prod ? `https://${prod}` : "https://www.webgran.online";
+  let url =
+    explicit && !/localhost|127\.0\.0\.1/.test(explicit)
+      ? explicit
+      : prod
+        ? `https://${prod}`
+        : "https://www.webgran.online";
+  if (!url.startsWith("http")) url = `https://${url}`;
+  // webgran.online redireciona (308) para www, e o Telegram não segue redirecionamento de webhook
+  url = url.replace(/^https?:\/\/webgran\.online/i, "https://www.webgran.online");
+  return url.replace(/\/+$/, "");
 }
 
 function api<T>(method: string, payload?: Record<string, unknown>) {
