@@ -1,7 +1,7 @@
 "use server";
 
 import crypto from "crypto";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { db } from "@/db";
 import { stores, telegramBots, products, orders, orderItems, telegramCustomers, telegramMessages, managedBotRequests } from "@/db/schema";
 import { eq, and, ne, sql, gte, desc, asc, or, isNull, notLike } from "drizzle-orm";
@@ -1552,4 +1552,72 @@ export async function saveBotThemeAction(botId: string, theme: string | null): P
   revalidatePath(`/seller/bots/${botId}`);
   revalidatePath(`/miniapp/${store.slug}`, "layout");
   return { success: true, message: theme ? "Tema aplicado no Mini App." : "Mini App voltou para o tema Padrão." };
+}
+
+function botAppUrl(): string {
+  let raw = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+  if (!raw.startsWith("http")) raw = `https://${raw}`;
+  if (raw.includes("webgran.online") && !raw.includes("www.webgran.online")) {
+    raw = raw.replace("webgran.online", "www.webgran.online");
+  }
+  return raw.replace(/\/+$/, "");
+}
+
+/**
+ * Texto do botão de menu (barra de digitação) do bot. No modo Mini App o Telegram
+ * é atualizado na hora; no modo venda na conversa o texto fica guardado para quando mudar.
+ */
+export async function updateBotMenuButtonTextAction(botId: string, text: string): Promise<ActionResponse> {
+  const auth = await verifyPlatformV2ActionAccess();
+  if (!auth.authorized) return { success: false, error: auth.error };
+
+  const trimmed = (text || "").replace(/\s+/g, " ").trim();
+  if (!trimmed) return { success: false, error: "O texto do botão não pode ficar vazio." };
+  if (trimmed.length > 32) return { success: false, error: "Use no máximo 32 caracteres." };
+
+  const store = await getCurrentStore();
+  if (!store) return { success: false, error: "Loja não encontrada." };
+
+  const bot = await db.query.telegramBots.findFirst({
+    where: and(eq(telegramBots.id, botId), eq(telegramBots.storeId, store.id)),
+  });
+  if (!bot) return { success: false, error: "Bot não encontrado." };
+
+  if (bot.salesMode !== "PADRAO") {
+    try {
+      const service = new TelegramBotService(decrypt(bot.tokenEncrypted));
+      await service.setChatMenuButton({
+        type: "web_app",
+        text: trimmed,
+        web_app: { url: `${botAppUrl()}/miniapp/${store.slug}?b=${bot.id}` },
+      });
+    } catch (err: any) {
+      console.error("[updateBotMenuButtonTextAction] Telegram recusou:", err?.message || err);
+      return { success: false, error: "O Telegram não aceitou a alteração agora. Tente de novo." };
+    }
+  }
+
+  await db.update(telegramBots).set({ buttonText: trimmed, updatedAt: new Date() }).where(eq(telegramBots.id, bot.id));
+  revalidatePath(`/seller/bots/${botId}`);
+  return { success: true, message: "Texto do botão atualizado no Telegram." };
+}
+
+/** Nome da loja conectada aos bots (aparece no Mini App e nas mensagens). */
+export async function renameConnectedStoreAction(newName: string): Promise<ActionResponse> {
+  const auth = await verifyPlatformV2ActionAccess();
+  if (!auth.authorized) return { success: false, error: auth.error };
+
+  const trimmed = (newName || "").replace(/\s+/g, " ").trim();
+  if (trimmed.length < 2) return { success: false, error: "Digite um nome com pelo menos 2 letras." };
+  if (trimmed.length > 60) return { success: false, error: "Use no máximo 60 caracteres." };
+
+  const store = await getCurrentStore();
+  if (!store) return { success: false, error: "Loja não encontrada." };
+
+  await db.update(stores).set({ name: trimmed, updatedAt: new Date() }).where(eq(stores.id, store.id));
+  try {
+    updateTag(`store-${store.slug}`);
+  } catch {}
+  revalidatePath("/seller/bots", "layout");
+  return { success: true, message: "Nome da loja atualizado." };
 }

@@ -10,6 +10,8 @@ import { notFound } from "next/navigation";
 import { StudioAccessCard } from "./StudioAccessCard";
 import { AccessLifecycleService } from "@/lib/orders/access-lifecycle-service";
 import { getStoreBySlug } from "@/lib/store-cache";
+import { getEffectiveBotAppearance } from "@/lib/miniapp/bot-appearance";
+import { XdsAccesses } from "../../xds/XdsAccesses";
 
 export async function StudioAccesses({ storeSlug }: { storeSlug: string }) {
   const store = await getStoreBySlug(storeSlug);
@@ -69,6 +71,12 @@ export async function StudioAccesses({ storeSlug }: { storeSlug: string }) {
       }
     })
   );
+
+  // Tema XDs escolhido em Bot → Temas
+  const look = await getEffectiveBotAppearance(store.id, session.originBotId).catch(() => null);
+  if (look?.theme === "xds") {
+    return <XdsAccesses storeSlug={storeSlug} items={accessesWithDestinations} />;
+  }
 
   return (
     <div className="p-4 pt-8 text-zinc-900 dark:text-white bg-transparent w-full min-h-[80vh]">

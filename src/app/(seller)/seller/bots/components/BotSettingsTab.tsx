@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { updateBotMenuButtonTextAction, renameConnectedStoreAction } from "../actions";
 import { 
   Key, 
   Edit3, 
@@ -14,8 +15,7 @@ import {
   Pause, 
   Play, 
   Trash2, 
-  Store, 
-  ExternalLink,
+  X,
   Lock,
   Radio,
   FileCode2
@@ -50,6 +50,7 @@ export default function BotSettingsTab({
   onOpenDelete,
   showNotification,
 }: BotSettingsTabProps) {
+  const router = useRouter();
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
 
@@ -230,7 +231,7 @@ export default function BotSettingsTab({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
+            <div className="p-4 rounded-lg bg-white/[0.02] border border-white/[0.06] space-y-1">
               <span className="text-[11px] font-medium text-zinc-500 block">Modo Operacional</span>
               <span className="text-xs font-bold text-white block">
                 {bot.mode === "PADRAO" ? "Venda na conversa" : "MINI APP Integrado"}
@@ -242,30 +243,36 @@ export default function BotSettingsTab({
               </p>
             </div>
 
-            <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
-              <span className="text-[11px] font-medium text-zinc-500 block">Texto do Menu Button</span>
-              <span className="text-xs font-bold text-white block truncate">{bot.buttonText || "Abrir App"}</span>
-              <p className="text-[10px] text-zinc-500">Botão principal na barra de digitação.</p>
-            </div>
+            <EditableField
+              label="Texto do Menu Button"
+              value={bot.buttonText || "Abrir App"}
+              maxLength={32}
+              hint={
+                bot.mode === "PADRAO"
+                  ? "Fica guardado. Aparece quando o bot estiver no modo Mini App."
+                  : "Botão principal na barra de digitação."
+              }
+              onSave={async (value) => {
+                const res = await updateBotMenuButtonTextAction(bot.id, value);
+                showNotification(res.success ? "success" : "error", res.success ? res.message || "Salvo." : res.error || "Erro ao salvar.");
+                if (res.success) router.refresh();
+                return res.success;
+              }}
+            />
 
-            <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
-              <span className="text-[11px] font-medium text-zinc-500 block">Loja Conectada</span>
-              <span className="text-xs font-bold text-[#3984FF] block truncate">{bot.storeName}</span>
-              <p className="text-[10px] text-zinc-500 truncate">Slug: {bot.storeSlug}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between pt-2 border-t border-white/[0.06]">
-            <span className="text-xs text-zinc-400">
-              Deseja alterar o suporte ou configurações comerciais?
-            </span>
-            <Link
-              href="/seller/store"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3984FF] hover:underline"
-            >
-              <span>Configurações da Loja</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </Link>
+            <EditableField
+              label="Loja Conectada"
+              value={bot.storeName}
+              maxLength={60}
+              accent
+              hint={`Slug: ${bot.storeSlug}`}
+              onSave={async (value) => {
+                const res = await renameConnectedStoreAction(value);
+                showNotification(res.success ? "success" : "error", res.success ? res.message || "Salvo." : res.error || "Erro ao salvar.");
+                if (res.success) router.refresh();
+                return res.success;
+              }}
+            />
           </div>
         </div>
 
@@ -334,3 +341,99 @@ export default function BotSettingsTab({
   );
 }
 
+
+/** Campo com edição na própria caixa (lápis → campo → salvar/cancelar). */
+function EditableField({
+  label,
+  value,
+  hint,
+  maxLength,
+  accent = false,
+  onSave,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  maxLength: number;
+  accent?: boolean;
+  onSave: (value: string) => Promise<boolean>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [saving, setSaving] = useState(false);
+
+  const start = () => {
+    setDraft(value);
+    setEditing(true);
+  };
+
+  const save = async () => {
+    const next = draft.trim();
+    if (!next || next === value) {
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    const ok = await onSave(next);
+    setSaving(false);
+    if (ok) setEditing(false);
+  };
+
+  return (
+    <div className="p-4 rounded-lg bg-white/[0.02] border border-white/[0.06] space-y-1 min-w-0">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-medium text-zinc-500 block">{label}</span>
+        {!editing && (
+          <button
+            type="button"
+            onClick={start}
+            aria-label={`Editar ${label}`}
+            className="inline-flex items-center justify-center w-6 h-6 rounded-md text-zinc-400 hover:text-[#3b82f6] hover:bg-[#3b82f6]/10 transition-colors cursor-pointer"
+          >
+            <Edit3 className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+      {editing ? (
+        <div className="space-y-2">
+          <input
+            autoFocus
+            value={draft}
+            maxLength={maxLength}
+            disabled={saving}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") save();
+              if (e.key === "Escape") setEditing(false);
+            }}
+            className="w-full rounded-md bg-black/40 border border-white/10 focus:border-[#3b82f6] outline-none px-2.5 py-1.5 text-xs font-semibold text-white"
+          />
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={save}
+              disabled={saving}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#3b82f6] hover:bg-[#2563eb] disabled:opacity-60 text-[11px] font-bold text-white cursor-pointer"
+            >
+              <Check className="w-3 h-3" />
+              {saving ? "Salvando..." : "Salvar"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              disabled={saving}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] font-semibold text-zinc-300 cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+              Cancelar
+            </button>
+            <span className="ml-auto text-[10px] text-zinc-500">{draft.length}/{maxLength}</span>
+          </div>
+        </div>
+      ) : (
+        <span className={`text-xs font-bold block truncate ${accent ? "text-[#3b82f6]" : "text-white"}`}>{value}</span>
+      )}
+      <p className="text-[10px] text-zinc-500 truncate">{hint}</p>
+    </div>
+  );
+}

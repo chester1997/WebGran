@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { RefreshCw, ShoppingCart, Loader2 } from "lucide-react";
+import { RefreshCw, ShoppingCart, Loader2, Play, Send } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { formatAccessExpirationBR } from "@/lib/orders/expiration-utils";
@@ -82,11 +82,14 @@ export function StudioAccessCard({
   storeSlug,
   initialDestinationUrl,
   initialDestinationType,
+  variant = "studio",
 }: {
   access: AccessCardData;
   storeSlug: string;
   initialDestinationUrl?: string | null;
   initialDestinationType?: string | null;
+  /** "xds" = visual do Tema XDs (Bot → Temas) */
+  variant?: "studio" | "xds";
 }) {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -172,6 +175,71 @@ export function StudioAccessCard({
       }
     }
   };
+
+  if (variant === "xds") {
+    const productHref = `/miniapp/${storeSlug}/product/${access.product.slug}`;
+    const statusTone = isExpired || isFailedDelivery ? "text-red-400" : badge.label === "Processando" ? "text-amber-300" : "text-emerald-400";
+    const statusDot = isExpired || isFailedDelivery ? "bg-red-400" : badge.label === "Processando" ? "bg-amber-300" : "bg-emerald-400";
+    const statusText = isExpired
+      ? "Expirado"
+      : isFailedDelivery
+        ? "Falha na entrega"
+        : badge.label === "Processando"
+          ? "Processando"
+          : expInfo.isLifetime
+            ? "Vitalício"
+            : expInfo.dateFormatted + (expInfo.daysRemaining !== null && expInfo.daysRemaining > 0 ? ` · ${expInfo.daysRemaining}d` : "");
+    const primary = "w-full h-10 rounded-[8px] text-[13.5px] font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition";
+    return (
+      <article className={`w-full rounded-[10px] bg-[#16171b] border border-white/[0.07] p-3 ${isExpired ? "opacity-80" : ""}`}>
+        <div className="flex gap-3">
+          <Link href={productHref} className="relative shrink-0 w-[78px] rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/10" style={{ aspectRatio: "2/3" }}>
+            <ProductCoverImage src={access.product.coverUrl} alt={access.product.title} aspectRatioClass="w-[78px]" className={`w-full h-full object-cover ${isExpired ? "grayscale" : ""}`} />
+          </Link>
+          <div className="flex-1 min-w-0 flex flex-col">
+            <h3 className="text-[15px] font-semibold leading-snug text-white line-clamp-2">{access.product.title}</h3>
+            <p className={`mt-1.5 inline-flex items-center gap-1.5 text-[12px] font-semibold ${statusTone}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${statusDot}`} />
+              {statusText}
+            </p>
+            <div className="mt-auto pt-2 flex items-center gap-1.5 text-[11px] text-zinc-500 font-medium min-w-0">
+              <span className="truncate">{formatDateTimeBR(displayDate)}</span>
+              {displayPrice ? <span className="shrink-0">· {formatPriceBR(displayPrice)}</span> : null}
+            </div>
+            <span className="text-[10.5px] text-zinc-600 font-mono tracking-wide">{accessCode}</span>
+          </div>
+        </div>
+
+        {errorMessage && (
+          <p className="mt-3 text-[12px] text-red-300 font-medium bg-red-500/10 px-3 py-2 rounded-[8px] border border-red-500/25">{errorMessage}</p>
+        )}
+
+        <div className="mt-3">
+          {isExpired ? (
+            <Link href={productHref} className={`${primary} border border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.1]`}>
+              <ShoppingCart className="w-4 h-4" />
+              Comprar novamente
+            </Link>
+          ) : isFailedDelivery ? (
+            <Link href={productHref} className={`${primary} border border-amber-400/30 bg-amber-400/10 text-amber-200`}>
+              <RefreshCw className="w-4 h-4" />
+              Tentar liberar acesso
+            </Link>
+          ) : isVideoDelivery ? (
+            <Link href={productHref} className={`${primary} bg-white text-[#0d0e10] hover:bg-zinc-200`}>
+              <Play className="w-4 h-4" fill="currentColor" />
+              Assistir agora
+            </Link>
+          ) : (
+            <button type="button" onClick={handleAccessContent} disabled={loading} className={`${primary} bg-white text-[#0d0e10] hover:bg-zinc-200 disabled:opacity-60`}>
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              {loading ? "Abrindo..." : initialDestinationType === "DIRECT_CHAT" ? "Entrar no grupo" : "Acessar no Telegram"}
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  }
 
   return (
     <div className="w-full rounded-2xl bg-white dark:bg-[#111214] border border-zinc-200 dark:border-white/8 overflow-hidden shadow-md">
