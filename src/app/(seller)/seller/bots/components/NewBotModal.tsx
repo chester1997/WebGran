@@ -20,7 +20,12 @@ import {
   Sparkles,
   Bot as BotIcon
 } from "lucide-react";
-import { validateBotTokenAction, createNewBotAction } from "../actions";
+import {
+  validateBotTokenAction,
+  createNewBotAction,
+  startManagedBotCreationAction,
+  getManagedBotRequestAction,
+} from "../actions";
 import { listFlowOptionsAction } from "../../fluxos/actions";
 
 export type NewBotFlow = "telegram" | "token";
@@ -33,6 +38,10 @@ export interface NewBotModalProps {
   initialFlow?: NewBotFlow;
   /** Modo Padrão (venda na conversa) usa Meus Fluxos, ainda em teste: só a conta proprietária */
   allowPadrao?: boolean;
+  /** Criar pelo Telegram de verdade (Managed Bots): o bot entra conectado sem colar token */
+  managedCreation?: boolean;
+  /** Volta do Mini App: pedido de criação já feito, segue direto para concluir */
+  initialManagedRequestId?: string | null;
   initialValidatedBot?: {
     numericId: string;
     username: string;
@@ -303,6 +312,8 @@ export default function NewBotModal({
   initialFlow = "telegram",
   initialValidatedBot = null,
   allowPadrao = false,
+  managedCreation = false,
+  initialManagedRequestId = null,
 }: NewBotModalProps) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
@@ -352,6 +363,75 @@ export default function NewBotModal({
     photoUrl: string | null;
   } | null>(initialValidatedBot);
 
+  // Criar pelo Telegram (Managed Bots): pedido, link do Mini App e espera pelo bot
+  const [managedRequestId, setManagedRequestId] = useState<string | null>(initialManagedRequestId);
+  const [managedLink, setManagedLink] = useState<string | null>(null);
+  const [managedOpened, setManagedOpened] = useState(Boolean(initialManagedRequestId));
+  const [managedError, setManagedError] = useState("");
+  const isManagedFlow = managedCreation && flow === "telegram";
+
+  // Ao entrar no passo 2, gera o pedido (o botão vira um link direto, sem bloqueio de pop-up)
+  useEffect(() => {
+    if (!isOpen || !isManagedFlow || step !== 2 || managedRequestId) return;
+    let alive = true;
+    setManagedError("");
+    startManagedBotCreationAction()
+      .then((res) => {
+        if (!alive) return;
+        if (res.success && res.data) {
+          setManagedRequestId(res.data.requestId);
+          setManagedLink(res.data.link);
+        } else {
+          setManagedError(res.error || "Não foi possível iniciar a criação pelo Telegram.");
+        }
+      })
+      .catch(() => alive && setManagedError("Não foi possível iniciar a criação pelo Telegram."));
+    return () => {
+      alive = false;
+    };
+  }, [isOpen, isManagedFlow, step, managedRequestId]);
+
+  // Espera o bot ser criado no Telegram e segue sozinho para o passo 3
+  useEffect(() => {
+    if (!isOpen || !isManagedFlow || step !== 2 || !managedRequestId) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const check = async () => {
+      try {
+        const res = await getManagedBotRequestAction(managedRequestId);
+        if (!alive) return;
+        if (res.success && res.data) {
+          const data = res.data;
+          if (data.status === "created" && data.bot) {
+            const b = data.bot;
+            setValidatedBot(b);
+            setDisplayName((d) => d || b.firstName || b.username);
+            setStep(3);
+            return;
+          }
+          if (data.status === "connected" && data.connectedBotId) {
+            router.refresh();
+            router.push(`/seller/bots/${data.connectedBotId}`);
+            onClose();
+            return;
+          }
+          if (data.status === "expired") {
+            setManagedRequestId(null);
+            setManagedLink(null);
+            setManagedOpened(false);
+            return;
+          }
+        }
+      } catch {}
+      if (alive) timer = setTimeout(check, 3000);
+    };
+    check();
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [isOpen, isManagedFlow, step, managedRequestId, router, onClose]);
+
   // Montagem no cliente para createPortal
   useEffect(() => {
     setMounted(true);
@@ -394,6 +474,10 @@ export default function NewBotModal({
     setFlow("telegram");
     setToken("");
     setErrorMessage("");
+    setManagedRequestId(null);
+    setManagedLink(null);
+    setManagedOpened(false);
+    setManagedError("");
     onClose();
   };
 
@@ -428,13 +512,15 @@ export default function NewBotModal({
 
   // Finalizar Conexão no Banco
   const handleFinalizeConnection = async () => {
-    if (!token.trim()) return;
+    const viaManaged = isManagedFlow && !!managedRequestId;
+    if (!viaManaged && !token.trim()) return;
     setErrorMessage("");
     setConnecting(true);
 
     try {
       const res = await createNewBotAction({
-        token: token.trim(),
+        token: viaManaged ? "" : token.trim(),
+        managedRequestId: viaManaged ? managedRequestId : null,
         mode: salesMode,
         flowId: salesMode === "PADRAO" ? selectedFlowId || null : null,
         displayName: displayName.trim() || validatedBot?.firstName || validatedBot?.username,
@@ -708,7 +794,97 @@ export default function NewBotModal({
               {/* ========================================================= */}
               {/* FLUXO A — PASSO 2: PREPARAÇÃO E CRIAÇÃO NO TELEGRAM       */}
               {/* ========================================================= */}
-              {step === 2 && flow === "telegram" && (
+              {step === 2 && isManagedFlow && (
+                <div className="space-y-6 animate-in fade-in duration-200" data-testid="flow-managed-step-2">
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold tracking-wider uppercase text-[#3b82f6]">
+                      CRIAR PELO TELEGRAM · PASSO 2 DE 3
+                    </span>
+                    <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                      O Telegram cria o bot para você
+                    </h2>
+                    <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                      O link abre o WebGran dentro do Telegram, e a criação é feita por lá. Quando o bot existir, esta tela segue sozinha.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-bold tracking-wider uppercase text-zinc-500">Como funciona</p>
+                    <ol className="rounded-lg border border-white/[0.08] bg-white/[0.02] divide-y divide-white/[0.06]">
+                      {[
+                        "Te levamos para o app do WebGran no Telegram.",
+                        "Você escolhe o nome e o @ que o comprador vai ver.",
+                        "Você confirma no Telegram e volta sozinho para cá, com o bot já conectado.",
+                      ].map((t, i) => (
+                        <li key={i} className="flex items-start gap-3 p-3 text-xs sm:text-sm text-zinc-200">
+                          <span className="shrink-0 w-6 h-6 rounded-md bg-[#3b82f6] text-white text-[11px] font-bold flex items-center justify-center">
+                            {i + 1}
+                          </span>
+                          <span className="pt-0.5">{t}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  {managedOpened && !managedError && (
+                    <div className="rounded-lg border border-[#3b82f6]/30 bg-[#3b82f6]/10 p-3 flex items-center gap-3" data-testid="managed-waiting">
+                      <Loader2 className="w-4 h-4 text-[#3b82f6] animate-spin shrink-0" />
+                      <div className="text-xs sm:text-sm">
+                        <p className="font-semibold text-white">Esperando você criar no Telegram…</p>
+                        <p className="text-zinc-400">Esta tela segue sozinha assim que o bot for criado.</p>
+                      </div>
+                    </div>
+                  )}
+                  {managedError && (
+                    <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs sm:text-sm text-red-200 flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{managedError}</span>
+                    </div>
+                  )}
+
+                  <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-white/[0.06]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFlow("token");
+                        setStep(2);
+                      }}
+                      className="w-full sm:w-auto px-5 py-2.5 rounded-md text-xs font-semibold text-zinc-400 hover:text-white bg-white/5 hover:bg-white/10 transition-colors"
+                    >
+                      Prefiro colar o token
+                    </button>
+                    <a
+                      href={managedLink || undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-disabled={!managedLink}
+                      onClick={(e) => {
+                        if (!managedLink) {
+                          e.preventDefault();
+                          return;
+                        }
+                        setManagedOpened(true);
+                      }}
+                      className={`w-full sm:w-auto px-6 py-2.5 rounded-md bg-[#3b82f6] hover:bg-[#2563eb] text-white text-xs font-bold transition-all flex items-center justify-center gap-2 ${managedLink ? "cursor-pointer" : "opacity-60 pointer-events-none"}`}
+                      data-testid="button-open-managed-telegram"
+                    >
+                      {managedLink ? (
+                        <>
+                          <span>{managedOpened ? "Abrir no Telegram de novo" : "Abrir no Telegram"}</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </>
+                      ) : (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Preparando…</span>
+                        </>
+                      )}
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {step === 2 && flow === "telegram" && !isManagedFlow && (
                 <div className="space-y-6 animate-in fade-in duration-200" data-testid="flow-telegram-step-2">
                   <div className="space-y-1.5">
                     <span className="text-[11px] font-bold tracking-wider uppercase text-sky-400">
@@ -1206,7 +1382,13 @@ export default function NewBotModal({
                     <button
                       type="button"
                       onClick={() => {
-                        if (flow === "telegram") {
+                        if (isManagedFlow) {
+                          // Volta para outra tentativa de criação pelo Telegram
+                          setManagedRequestId(null);
+                          setManagedLink(null);
+                          setManagedOpened(false);
+                          setStep(2);
+                        } else if (flow === "telegram") {
                           setStep(2.5);
                         } else {
                           setStep(2);

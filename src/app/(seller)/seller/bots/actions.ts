@@ -3,13 +3,20 @@
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { stores, telegramBots, products, orders, orderItems, telegramCustomers, telegramMessages } from "@/db/schema";
+import { stores, telegramBots, products, orders, orderItems, telegramCustomers, telegramMessages, managedBotRequests } from "@/db/schema";
 import { eq, and, ne, sql, gte, desc, asc, or, isNull, notLike } from "drizzle-orm";
 import { getCurrentStore } from "@/lib/auth";
 import { verifyOwnerActionAccess, verifyPlatformV2ActionAccess, isOwnerUser } from "@/lib/bots/owner-guard";
 import { encrypt, decrypt } from "@/lib/encryption";
 import { TelegramBotService } from "@/lib/telegram/bot";
 import { prepareAudioForTelegram } from "@/lib/telegram/audio-remuxer";
+import {
+  platformBotConfig,
+  createManagedBotRequest,
+  managedBotStartLink,
+  managedRequestToken,
+  type ManagedRequestRow,
+} from "@/lib/telegram/platform-bot";
 
 export type ActionResponse<T = any> = {
   success: boolean;
@@ -94,6 +101,87 @@ export async function validateBotTokenAction(rawToken: string): Promise<ActionRe
   }
 }
 
+// ─── Criar bot pelo Telegram (Managed Bots) ───────────────────────────────────
+
+/** A criação automática pelo Telegram está disponível? (bot da plataforma configurado; em teste só no proprietário) */
+async function managedBotCreationAvailable(user?: { id?: string; email?: string | null } | null) {
+  return platformBotConfig().ready && isOwnerUser(user);
+}
+
+async function loadOwnManagedRequest(requestId: string, storeId: string): Promise<ManagedRequestRow | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(requestId || "")) return null;
+  const [row] = await db
+    .select()
+    .from(managedBotRequests)
+    .where(and(eq(managedBotRequests.id, requestId), eq(managedBotRequests.storeId, storeId)))
+    .limit(1);
+  return row || null;
+}
+
+/** Gera o pedido e o link que abre o Mini App do bot da plataforma no Telegram. */
+export async function startManagedBotCreationAction(): Promise<ActionResponse<{ requestId: string; link: string }>> {
+  const auth = await verifyPlatformV2ActionAccess();
+  if (!auth.authorized) return { success: false, error: auth.error };
+  if (!(await managedBotCreationAvailable(auth.user))) {
+    return { success: false, error: "A criação pelo Telegram ainda não está disponível. Use \"Colar o token\"." };
+  }
+  const store = await getCurrentStore();
+  if (!store) return { success: false, error: "Loja não encontrada." };
+  try {
+    const row = await createManagedBotRequest(store.id, auth.user.id);
+    return { success: true, data: { requestId: row.id, link: managedBotStartLink(row.code) } };
+  } catch (err: any) {
+    console.error("[startManagedBotCreationAction] Falhou:", err?.message || err);
+    return { success: false, error: "Não foi possível iniciar a criação. Tente de novo." };
+  }
+}
+
+/** Situação do pedido; quando o bot chega, devolve os dados dele (sem o token). */
+export async function getManagedBotRequestAction(requestId: string): Promise<ActionResponse<{
+  status: "pending" | "created" | "connected" | "expired";
+  connectedBotId?: string | null;
+  bot?: { numericId: string; username: string; firstName: string; photoUrl: string | null };
+}>> {
+  const auth = await verifyPlatformV2ActionAccess();
+  if (!auth.authorized) return { success: false, error: auth.error };
+  const store = await getCurrentStore();
+  if (!store) return { success: false, error: "Loja não encontrada." };
+  const row = await loadOwnManagedRequest(requestId, store.id);
+  if (!row) return { success: false, error: "Pedido não encontrado." };
+
+  if (row.status === "connected") {
+    return { success: true, data: { status: "connected", connectedBotId: row.connectedBotId } };
+  }
+  if (row.status === "pending") {
+    return { success: true, data: { status: row.expiresAt.getTime() < Date.now() ? "expired" : "pending" } };
+  }
+  const token = managedRequestToken(row);
+  if (!token) return { success: false, error: "Token do bot indisponível. Gere outro pedido." };
+  try {
+    const botService = new TelegramBotService(token);
+    const info = await botService.getMe();
+    const numericId = String(info.id);
+    const other = await db.query.telegramBots.findFirst({
+      where: and(eq(telegramBots.botId, numericId), ne(telegramBots.storeId, store.id)),
+    });
+    if (other) return { success: false, error: "Este bot já está vinculado a outra loja no WebGran." };
+    let photoUrl: string | null = null;
+    try {
+      photoUrl = await botService.getProfilePhotoUrl();
+    } catch {}
+    return {
+      success: true,
+      data: {
+        status: "created",
+        bot: { numericId, username: info.username || row.botUsername || "", firstName: info.first_name || row.botName || "", photoUrl },
+      },
+    };
+  } catch (err: any) {
+    console.error("[getManagedBotRequestAction] getMe falhou:", err?.message || err);
+    return { success: false, error: "O Telegram não respondeu agora. Tentando de novo…" };
+  }
+}
+
 export type BotItemData = {
   id: string;
   botId: string;
@@ -120,6 +208,8 @@ export async function createNewBotAction(params: {
   displayName?: string;
   /** Só no modo PADRAO: fluxo de Meus Fluxos que o bot vai usar (opcional). */
   flowId?: string | null;
+  /** Bot criado pelo Telegram (Managed Bots): o token vem do pedido, nunca do navegador. */
+  managedRequestId?: string | null;
 }): Promise<ActionResponse<{ botId: string; slug: string; bot?: BotItemData }>> {
   const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) {
@@ -141,12 +231,22 @@ export async function createNewBotAction(params: {
     };
   }
 
-  const token = (params.token || "").trim();
+  let token = (params.token || "").trim();
   const buttonName = (params.buttonText || "").trim() || "Abrir App";
 
   const store = await getCurrentStore();
   if (!store) {
     return { success: false, error: "Loja do proprietário não encontrada." };
+  }
+
+  let managedRequest: ManagedRequestRow | null = null;
+  if (params.managedRequestId) {
+    managedRequest = await loadOwnManagedRequest(params.managedRequestId, store.id);
+    const managedToken = managedRequest ? managedRequestToken(managedRequest) : null;
+    if (!managedRequest || !managedToken) {
+      return { success: false, error: "O bot criado pelo Telegram ainda não chegou. Aguarde alguns segundos." };
+    }
+    token = managedToken;
   }
 
   try {
@@ -229,6 +329,13 @@ export async function createNewBotAction(params: {
         status: "active",
       }).returning({ id: telegramBots.id });
       savedBotId = inserted.id;
+    }
+
+    if (managedRequest) {
+      await db
+        .update(managedBotRequests)
+        .set({ status: "connected", connectedBotId: savedBotId, tokenEnc: null, updatedAt: new Date() })
+        .where(eq(managedBotRequests.id, managedRequest.id));
     }
 
     // MINI_APP: botão de menu abre o Mini App da loja com contexto do bot (?b=botId).

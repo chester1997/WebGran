@@ -1967,3 +1967,25 @@ export const botMiniappAppearance = pgTable('bot_miniapp_appearance', {
 }, (t) => ({
   storeIdx: index('bot_miniapp_appearance_store_idx').on(t.storeId),
 }));
+
+// Criar bot pelo Telegram (Managed Bots, migration 0045): pedido do vendedor → bot criado no Mini App
+export const managedBotRequests = pgTable('managed_bot_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  storeId: uuid('store_id').notNull().references(() => stores.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  requestId: integer('request_id').notNull(),
+  telegramUserId: text('telegram_user_id'),
+  status: text('status').notNull().default('pending'), // 'pending' | 'created' | 'connected'
+  botTgId: text('bot_tg_id'),
+  botUsername: text('bot_username'),
+  botName: text('bot_name'),
+  tokenEnc: text('token_enc'),
+  connectedBotId: uuid('connected_bot_id').references(() => telegramBots.id, { onDelete: 'set null' }),
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (t) => ({
+  tgUserIdx: index('managed_bot_requests_tg_user_idx').on(t.telegramUserId, t.createdAt),
+  storeIdx: index('managed_bot_requests_store_idx').on(t.storeId, t.createdAt),
+}));
