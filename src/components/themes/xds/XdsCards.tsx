@@ -328,9 +328,22 @@ export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }
         <div className="relative h-[250px] overflow-hidden">
           {bg && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={bg} alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" />
+            <img
+              src={bg}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              className="absolute inset-0 w-full h-full object-cover"
+              // A imagem some aos poucos no fundo da página (sem faixa marcada onde ela acaba)
+              style={{
+                WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.75) 62%, rgba(0,0,0,0.35) 80%, transparent 100%)",
+                maskImage: "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.75) 62%, rgba(0,0,0,0.35) 80%, transparent 100%)",
+              }}
+            />
           )}
-          <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/40 to-[#0d0e10]" />
+          {/* Só um véu leve para o nome ficar legível */}
+          <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/20 to-transparent" />
           <div className="relative h-full flex flex-col items-center justify-start pt-12 px-6 text-center">
             {title.trim() && <p className="text-[26px] font-extrabold uppercase leading-[1.05] tracking-tight text-white drop-shadow-lg">{title}</p>}
             <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.3em] text-zinc-200">{subtitle || "Coleção"}</p>
