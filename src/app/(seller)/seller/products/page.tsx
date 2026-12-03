@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
-import { hasPlatformV2 } from "@/lib/bots/owner-guard";
+import { hasPlatformV2, isOwnerUser } from "@/lib/bots/owner-guard";
 import { db } from "@/db";
 import { products, categories, telegramBots, productCarousels, carouselProducts } from "@/db/schema";
 import { eq, desc, and, asc, inArray } from "drizzle-orm";
@@ -100,6 +100,7 @@ export default async function SellerProductsPage() {
         userRole={user?.role}
         isOwnerAccount={true}
         carousels={allCarousels}
+        canCopyToBots={isOwnerUser(user as any)}
       />
     );
   }

@@ -1038,3 +1038,82 @@ async function saveVideoSeasonsFromForm(
   const { saveProductSeasons } = await import("@/lib/videos/folder-service");
   await saveProductSeasons(storeId, productId, map);
 }
+
+/**
+ * Copiar vários produtos para outros bots de uma vez (o mesmo que marcar o bot em "Editar" de cada um).
+ * O produto continua um só: passa a aparecer também nos bots escolhidos. "Bot geral" já está em todos.
+ * Em teste: só a conta proprietária.
+ */
+export async function addProductsToBotsAction(
+  productIds: string[],
+  botIds: string[]
+): Promise<{ success: boolean; updated?: number; skipped?: number; error?: string }> {
+  const seller = await requireSeller();
+  if (!isOwnerUser(seller as any)) return { success: false, error: "Recurso ainda não liberado." };
+  const store = await getCurrentStore();
+  if (!store) return { success: false, error: "Loja não encontrada." };
+
+  const pIds = Array.from(new Set((productIds || []).map(String).filter(Boolean))).slice(0, 500);
+  const bIds = Array.from(new Set((botIds || []).map(String).filter(Boolean)));
+  if (!pIds.length) return { success: false, error: "Selecione pelo menos um produto." };
+  if (!bIds.length) return { success: false, error: "Selecione pelo menos um bot." };
+
+  const validBots = await db.query.telegramBots.findMany({
+    where: and(eq(telegramBots.storeId, store.id), inArray(telegramBots.id, bIds)),
+    columns: { id: true },
+  });
+  if (validBots.length !== bIds.length) return { success: false, error: "Algum bot escolhido não é desta loja." };
+
+  const list = await db.query.products.findMany({
+    where: and(eq(products.storeId, store.id), inArray(products.id, pIds)),
+  });
+  const current = await db.query.productBotVisibility.findMany({
+    where: and(eq(productBotVisibility.storeId, store.id), inArray(productBotVisibility.productId, pIds)),
+    columns: { productId: true, botId: true },
+  });
+  const byProduct = new Map<string, string[]>();
+  for (const v of current) byProduct.set(v.productId, [...(byProduct.get(v.productId) || []), v.botId]);
+
+  const { ProductVisibilityService } = await import("@/lib/products/catalog-resolver");
+  let updated = 0;
+  let skipped = 0;
+  for (const p of list) {
+    // "Bot geral" já aparece em todos os bots
+    if (p.catalogScope === "BOT_GENERAL") {
+      skipped++;
+      continue;
+    }
+    const before = byProduct.get(p.id) || (p.botId ? [p.botId] : []);
+    const targets = Array.from(new Set([...before, ...bIds]));
+    if (targets.length === before.length && before.every((b) => targets.includes(b))) {
+      skipped++;
+      continue;
+    }
+    const ownerBot = p.botId && targets.includes(p.botId) ? p.botId : targets[0];
+    const sharingMode = targets.length === 1 && targets[0] === ownerBot ? "EXCLUSIVE" : "CUSTOM";
+    try {
+      await db
+        .update(products)
+        .set({ botId: ownerBot, catalogScope: "BOT_SPECIFIC", sharingMode, updatedAt: new Date() })
+        .where(and(eq(products.id, p.id), eq(products.storeId, store.id)));
+      await ProductVisibilityService.syncProductVisibility(db, {
+        storeId: store.id,
+        productId: p.id,
+        botId: ownerBot,
+        catalogScope: "BOT_SPECIFIC",
+        sharingMode,
+        targetBotIds: targets,
+        deliveryType: p.deliveryType ?? undefined,
+        deliveryValue: p.deliveryValue ?? undefined,
+      });
+      updated++;
+    } catch (err) {
+      console.error("[addProductsToBotsAction] Falha no produto", p.id, (err as Error)?.message);
+    }
+  }
+
+  revalidatePath("/seller/products");
+  revalidatePath("/seller/bots", "layout");
+  revalidatePath("/miniapp/[slug]", "layout");
+  return { success: true, updated, skipped };
+}

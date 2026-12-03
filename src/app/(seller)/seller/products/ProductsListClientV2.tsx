@@ -19,6 +19,7 @@ import {
   Sparkles,
   Search,
   RotateCcw,
+  Copy,
 } from "lucide-react";
 
 import {
@@ -36,6 +37,7 @@ import {
 } from "@/components/seller-v2";
 
 import { NewProductFlowV2 } from "./v2/NewProductFlowV2";
+import { CopyToBotsDialog } from "./v2/CopyToBotsDialog";
 import { EditProductModalV2 } from "./v2/EditProductModalV2";
 import { Edit3 } from "lucide-react";
 
@@ -100,6 +102,8 @@ export interface ProductsListClientV2Props {
   hideHeader?: boolean;
   /** Bot aberto (aba Produtos do bot): o novo produto já nasce com ele como proprietário. */
   currentBotId?: string;
+  /** Botão "Copiar para bots" (em teste: só a conta proprietária) */
+  canCopyToBots?: boolean;
 }
 
 const DURATION_LABELS: Record<string, string> = {
@@ -121,7 +125,9 @@ export default function ProductsListClientV2({
   isOwnerAccount = true,
   carousels = [],
   currentBotId,
+  canCopyToBots = false,
 }: ProductsListClientV2Props) {
+  const [copyOpen, setCopyOpen] = useState(false);
   const router = useRouter();
 
   // Estados de Filtros e Busca
@@ -360,19 +366,26 @@ export default function ProductsListClientV2({
         title="Produtos"
         subtitle="Gerencie o catálogo e a visibilidade dos produtos no seu Mini App e bots do Telegram."
         badge={
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-[#3b82f6]/15 text-[#60a5fa] border border-[#3b82f6]/30">
+          <span className="text-[13px] font-medium tabular-nums text-zinc-500">
             {products.length} {products.length === 1 ? "produto" : "produtos"}
           </span>
         }
         actions={
-          <Button
-            variant="primary"
-            size="md"
-            leftIcon={<Plus className="w-4 h-4 stroke-[2.5]" />}
-            onClick={() => setIsNewProductOpen(true)}
-          >
-            Novo produto
-          </Button>
+          <div className="flex items-center gap-2">
+            {canCopyToBots && bots.length > 0 && (
+              <Button variant="secondary" size="md" leftIcon={<Copy className="w-4 h-4" />} onClick={() => setCopyOpen(true)}>
+                Copiar para bots
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="md"
+              leftIcon={<Plus className="w-4 h-4 stroke-[2.5]" />}
+              onClick={() => setIsNewProductOpen(true)}
+            >
+              Novo produto
+            </Button>
+          </div>
         }
       />
 
@@ -735,6 +748,10 @@ export default function ProductsListClientV2({
             );
           })}
         </Card>
+      )}
+
+      {canCopyToBots && (
+        <CopyToBotsDialog open={copyOpen} onClose={() => setCopyOpen(false)} products={products} bots={bots} />
       )}
 
       {/* 5. Modal Novo Produto V2 (Fluxo de 2 passos preservado) */}
