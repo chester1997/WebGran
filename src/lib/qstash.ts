@@ -7,6 +7,11 @@ import { createHash, createHmac, timingSafeEqual } from "crypto";
 
 const QSTASH_PATH = "/api/qstash/flow-jobs";
 
+/** Lê a variável sem aspas nem espaços (erro comum ao colar no painel da Vercel). */
+function env(name: string): string {
+  return (process.env[name] || "").trim().replace(/^["']+|["']+$/g, "").trim();
+}
+
 function callbackBase(): string | null {
   const explicit = process.env.QSTASH_CALLBACK_BASE || process.env.NEXT_PUBLIC_APP_URL || "";
   if (explicit && !/localhost|127\.0\.0\.1/.test(explicit)) return explicit.replace(/\/+$/, "");
@@ -15,16 +20,16 @@ function callbackBase(): string | null {
 }
 
 export function qstashEnabled(): boolean {
-  return Boolean(process.env.QSTASH_TOKEN && callbackBase());
+  return Boolean(env("QSTASH_TOKEN") && callbackBase());
 }
 
 /** Agenda uma chamada à fila para o horário `at`. Nunca lança erro. */
 export async function scheduleQueueWakeup(at: Date, dedupId?: string): Promise<boolean> {
-  const token = process.env.QSTASH_TOKEN;
+  const token = env("QSTASH_TOKEN");
   const base = callbackBase();
   if (!token || !base) return false;
   try {
-    const api = (process.env.QSTASH_URL || "https://qstash.upstash.io").replace(/\/+$/, "");
+    const api = (env("QSTASH_URL") || "https://qstash.upstash.io").replace(/\/+$/, "");
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
@@ -78,6 +83,6 @@ function verifyWithKey(token: string, key: string, body: string): boolean {
 /** Confere o cabeçalho Upstash-Signature com a chave atual ou a próxima. */
 export function verifyQstashSignature(signature: string | null, body: string): boolean {
   if (!signature) return false;
-  const keys = [process.env.QSTASH_CURRENT_SIGNING_KEY, process.env.QSTASH_NEXT_SIGNING_KEY].filter(Boolean) as string[];
+  const keys = [env("QSTASH_CURRENT_SIGNING_KEY"), env("QSTASH_NEXT_SIGNING_KEY")].filter(Boolean) as string[];
   return keys.some((k) => verifyWithKey(signature, k, body));
 }
