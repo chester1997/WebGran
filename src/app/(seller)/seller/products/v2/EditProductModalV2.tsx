@@ -31,6 +31,8 @@ import { SeasonsEpisodesEditor, useSeasonsAvailable } from "./SeasonsEpisodesEdi
 import { BotPicker } from "./BotPicker";
 import { CarouselOption, carouselsForBots, expandCarouselSelection, isCarouselSelected, toggleCarouselSelection, carouselsByBot } from "../ProductCarouselsPicker";
 import { updateProductAction, getProductVisibilitiesAction } from "../actions";
+import { FieldSelect } from "./FieldSelect";
+import { BADGE_FIELD_OPTIONS, normalizeBadgeValue } from "./badge-options";
 
 export interface EditProductModalV2Props {
   product: any;
@@ -104,7 +106,7 @@ export function EditProductModalV2({
   const [status, setStatus] = useState<"active" | "draft">(
     product?.status === "draft" ? "draft" : "active"
   );
-  const [badge, setBadge] = useState<string>(product?.badge || "");
+  const [badge, setBadge] = useState<string>(normalizeBadgeValue(product?.badge));
 
   const [selectedCarouselIds, setSelectedCarouselIds] = useState<string[]>(
     Array.isArray(product?.carouselIds) ? product.carouselIds : []
@@ -218,7 +220,7 @@ export function EditProductModalV2({
     setSelectedBotIds(initialSelectedBotIds);
     setCategoryId(product?.categoryId || "");
     setStatus(product?.status === "draft" ? "draft" : "active");
-    setBadge(product?.badge || "");
+    setBadge(normalizeBadgeValue(product?.badge));
     setSelectedCarouselIds(Array.isArray(product?.carouselIds) ? product.carouselIds : []);
     setShowViews(Boolean(product?.showViews));
     setViewsCount(Number(product?.viewsCount || 0));
@@ -265,7 +267,7 @@ export function EditProductModalV2({
     }
     if (categoryId !== (product?.categoryId || "")) count++;
     if (status !== (product?.status === "draft" ? "draft" : "active")) count++;
-    if (badge !== (product?.badge || "")) count++;
+    if (badge !== normalizeBadgeValue(product?.badge)) count++;
 
     const initialCarousels = Array.isArray(product?.carouselIds) ? product.carouselIds : [];
     if (
@@ -777,16 +779,17 @@ export function EditProductModalV2({
                   <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
                     Duração
                   </label>
-                  <select
+                  <FieldSelect
                     value={duration}
-                    onChange={(e) => setDuration(e.target.value)}
-                    className="w-full h-[42px] bg-[#111113] rounded-[10px] px-3 text-[13px] text-[#f4f4f5] border border-[#2a2a2f] focus:border-[var(--cc)] focus:outline-none cursor-pointer"
-                  >
-                    <option value="lifetime">Vitalício</option>
-                    <option value="monthly">Mensal (30 dias)</option>
-                    <option value="weekly">Semanal (7 dias)</option>
-                    <option value="annual">Anual (365 dias)</option>
-                  </select>
+                    onChange={setDuration}
+                    ariaLabel="Duração"
+                    options={[
+                      { value: "lifetime", label: "Vitalício" },
+                      { value: "monthly", label: "Mensal (30 dias)" },
+                      { value: "weekly", label: "Semanal (7 dias)" },
+                      { value: "annual", label: "Anual (365 dias)" },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -1178,32 +1181,27 @@ export function EditProductModalV2({
                   <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
                     Categoria
                   </label>
-                  <select
+                  <FieldSelect
                     value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    className="w-full h-[40px] bg-[#111113] rounded-[8px] px-3 text-[13px] text-[#f4f4f5] border border-[#2a2a2f] focus:border-[var(--cc)] focus:outline-none"
-                  >
-                    <option value="">Sem categoria</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setCategoryId}
+                    ariaLabel="Categoria"
+                    options={[{ value: "", label: "Sem categoria" }, ...categories.map((c) => ({ value: c.id, label: c.name }))]}
+                  />
                 </div>
 
                 <div>
                   <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
                     Status
                   </label>
-                  <select
+                  <FieldSelect
                     value={status}
-                    onChange={(e) => setStatus(e.target.value as any)}
-                    className="w-full h-[40px] bg-[#111113] rounded-[8px] px-3 text-[13px] text-[#f4f4f5] border border-[#2a2a2f] focus:border-[var(--cc)] focus:outline-none"
-                  >
-                    <option value="active">Ativo na loja</option>
-                    <option value="draft">Rascunho</option>
-                  </select>
+                    onChange={(v) => setStatus(v as any)}
+                    ariaLabel="Status"
+                    options={[
+                      { value: "active", label: "Ativo na loja", dot: "#22c55e" },
+                      { value: "draft", label: "Rascunho", dot: "#71717a" },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -1212,18 +1210,7 @@ export function EditProductModalV2({
                 <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
                   Badge do produto
                 </label>
-                <select
-                  value={badge}
-                  onChange={(e) => setBadge(e.target.value)}
-                  className="w-full h-[40px] bg-[#111113] rounded-[8px] px-3 text-[13px] text-[#f4f4f5] border border-[#2a2a2f] focus:border-[var(--cc)] focus:outline-none"
-                >
-                  <option value="">Sem badge</option>
-                  <option value="NEW">Lançamento (NEW)</option>
-                  <option value="HOT">Mais Vendido (HOT)</option>
-                  <option value="FEATURED">Destaque</option>
-                  <option value="DUB">Dublado (DUB)</option>
-                  <option value="LEG">Legendado (LEG)</option>
-                </select>
+                <FieldSelect value={badge} onChange={setBadge} ariaLabel="Badge do produto" options={BADGE_FIELD_OPTIONS} />
               </div>
             </div>
           )}

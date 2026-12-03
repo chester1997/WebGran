@@ -30,6 +30,8 @@ import {
   VideoItemV2,
 } from "./types";
 import { BotPicker } from "./BotPicker";
+import { FieldSelect } from "./FieldSelect";
+import { BADGE_FIELD_OPTIONS, normalizeBadgeValue } from "./badge-options";
 import { AiDescriptionButton } from "@/components/ai/AiDescriptionButton";
 import { SeasonsEpisodesEditor, useSeasonsAvailable } from "./SeasonsEpisodesEditor";
 import { CarouselOption, carouselsForBots, isCarouselSelected, toggleCarouselSelection, carouselsByBot } from "../ProductCarouselsPicker";
@@ -634,19 +636,21 @@ export function ProductDetailsStep({
               <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
                 Duração
               </label>
-              <select
+              <FieldSelect
+                size="lg"
                 value={state.duration}
-                onChange={(e) => setState((prev) => ({ ...prev, duration: e.target.value }))}
-                className="w-full h-[44px] sm:h-[40px] bg-[#111113] border border-[#2a2a2f] rounded-[10px] px-3 text-[15px] sm:text-[14px] text-[#f4f4f5] focus:outline-none focus:border-[var(--cc)] transition-all appearance-none cursor-pointer"
-              >
-                <option value="daily">Diário</option>
-                <option value="weekly">Semanal</option>
-                <option value="monthly">Mensal</option>
-                <option value="quarterly">Trimestral</option>
-                <option value="semiannual">Semestral</option>
-                <option value="annual">Anual</option>
-                <option value="lifetime">Vitalício</option>
-              </select>
+                onChange={(v) => setState((prev) => ({ ...prev, duration: v }))}
+                ariaLabel="Duração"
+                options={[
+                  { value: "daily", label: "Diário" },
+                  { value: "weekly", label: "Semanal" },
+                  { value: "monthly", label: "Mensal" },
+                  { value: "quarterly", label: "Trimestral" },
+                  { value: "semiannual", label: "Semestral" },
+                  { value: "annual", label: "Anual" },
+                  { value: "lifetime", label: "Vitalício" },
+                ]}
+              />
             </div>
           </div>
 
@@ -841,32 +845,29 @@ export function ProductDetailsStep({
               <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
                 Categoria
               </label>
-              <select
+              <FieldSelect
+                size="lg"
                 value={state.categoryId}
-                onChange={(e) => setState((prev) => ({ ...prev, categoryId: e.target.value }))}
-                className="w-full h-[44px] sm:h-[40px] bg-[#111113] border border-[#2a2a2f] rounded-[10px] px-3 text-[15px] sm:text-[14px] text-[#f4f4f5] focus:outline-none focus:border-[var(--cc)] appearance-none cursor-pointer"
-              >
-                <option value="">Sem categoria</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => setState((prev) => ({ ...prev, categoryId: v }))}
+                ariaLabel="Categoria"
+                options={[{ value: "", label: "Sem categoria" }, ...categories.map((c) => ({ value: c.id, label: c.name }))]}
+              />
             </div>
 
             <div>
               <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
                 Status
               </label>
-              <select
+              <FieldSelect
+                size="lg"
                 value={state.status}
-                onChange={(e) => setState((prev) => ({ ...prev, status: e.target.value as any }))}
-                className="w-full h-[44px] sm:h-[40px] bg-[#111113] border border-[#2a2a2f] rounded-[10px] px-3 text-[15px] sm:text-[14px] text-[#f4f4f5] focus:outline-none focus:border-[var(--cc)] appearance-none cursor-pointer"
-              >
-                <option value="active">Ativo na loja</option>
-                <option value="draft">Inativo (Rascunho)</option>
-              </select>
+                onChange={(v) => setState((prev) => ({ ...prev, status: v as any }))}
+                ariaLabel="Status"
+                options={[
+                  { value: "active", label: "Ativo na loja", dot: "#22c55e" },
+                  { value: "draft", label: "Inativo (Rascunho)", dot: "#71717a" },
+                ]}
+              />
             </div>
           </div>
 
@@ -875,20 +876,13 @@ export function ProductDetailsStep({
             <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
               Badge do produto
             </label>
-            <select
-              value={state.badge}
-              onChange={(e) => setState((prev) => ({ ...prev, badge: e.target.value }))}
-              className="w-full h-[44px] sm:h-[40px] bg-[#111113] border border-[#2a2a2f] rounded-[10px] px-3 text-[15px] sm:text-[14px] text-[#f4f4f5] focus:outline-none focus:border-[var(--cc)] appearance-none cursor-pointer"
-            >
-              <option value="">Nenhum badge</option>
-              <option value="novo">🟢 Novo (Verde)</option>
-              <option value="dublado">🔵 Dublado (DUB)</option>
-              <option value="legendado">🔴 Legendado (LEG)</option>
-              <option value="br">🇧🇷 BR (Verde e Amarelo)</option>
-              <option value="em_alta">🟡 Em alta (Amarelo)</option>
-              <option value="lancamento">🟣 Lançamento (Roxo)</option>
-              <option value="1_temporada">1 Temporada</option>
-            </select>
+            <FieldSelect
+              size="lg"
+              value={normalizeBadgeValue(state.badge)}
+              onChange={(v) => setState((prev) => ({ ...prev, badge: v }))}
+              ariaLabel="Badge do produto"
+              options={BADGE_FIELD_OPTIONS}
+            />
           </div>
         </div>
 
