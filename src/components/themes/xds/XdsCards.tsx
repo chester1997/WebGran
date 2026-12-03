@@ -119,7 +119,14 @@ export function XdsBuyButton({ storeSlug, product, className = "" }: { storeSlug
         title={error || undefined}
         className={`xds-accent h-8 rounded-[7px] bg-white text-[#0d0e10] text-[12.5px] font-bold flex items-center justify-center gap-1.5 active:scale-[0.97] transition disabled:opacity-70 ${className}`}
       >
-        {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : pix ? "Ver PIX" : error ? "Tentar de novo" : "Comprar"}
+        {busy ? (
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        ) : (
+          <>
+            <ShoppingBag className="w-3.5 h-3.5" strokeWidth={2.3} />
+            {pix ? "Ver PIX" : error ? "Tentar de novo" : "Comprar"}
+          </>
+        )}
       </button>
       <PixPaymentModal
         isOpen={open && Boolean(pix)}
@@ -137,7 +144,7 @@ export function XdsBuyButton({ storeSlug, product, className = "" }: { storeSlug
 
 /**
  * Card de produto do Tema XDs, sem título:
- * - "below": preço embaixo da capa e, na linha de baixo, Comprar + carrinho (cards pequenos)
+ * - "below": preço e carrinho no rodapé da capa (com degradê) e o botão Comprar largo embaixo
  * - "overlay": preço e carrinho pequeno por cima da capa, no rodapé (Top 15 e cards grandes)
  * - "plain": só a capa (fileira da Coleção)
  */
@@ -163,9 +170,10 @@ function XdsProductCard({
           <ProductCoverImage src={product.coverUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
         </Link>
         {cover}
-        {variant === "overlay" && (
+        {(variant === "overlay" || variant === "below") && (
           <>
-            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[26%] bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+            {/* Degradê preto leve de baixo para cima, para o preço e o carrinho lerem bem sobre a capa */}
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-end justify-between gap-2 pointer-events-none">
               <span className="text-[13.5px] font-bold text-white drop-shadow">{money(product.price)}</span>
               <span className="pointer-events-auto">
@@ -177,11 +185,7 @@ function XdsProductCard({
       </div>
       {variant === "below" && (
         <>
-          <p className="mt-2 text-[13px] font-semibold text-white">{money(product.price)}</p>
-          <div className="mt-1.5 flex items-center gap-1.5">
-            <XdsBuyButton storeSlug={storeSlug} product={product} className="flex-1 min-w-0" />
-            <XdsCartButton product={product} />
-          </div>
+          <XdsBuyButton storeSlug={storeSlug} product={product} className="mt-2 w-full" />
         </>
       )}
     </div>
