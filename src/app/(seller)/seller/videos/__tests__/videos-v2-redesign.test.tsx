@@ -297,9 +297,9 @@ describe("ETAPA 4.6 — REDESIGN V2 DA BIBLIOTECA DE VÍDEOS (/seller/videos & /
         />
       );
 
-      expect(html).toContain("PLANO: PROPRIETÁRIO / ILIMITADO");
-      expect(html).toContain("5.0 GB / ILIMITADO");
-      expect(html).toContain("Uso sem restrições de quota");
+      expect(html).toContain("Armazenamento");
+      expect(html).toContain("de 25 TB");
+      expect(html).toContain("livres");
     });
 
     it("deve renderizar Toolbar com campo de busca, filtros de status e botões de grade/lista", () => {

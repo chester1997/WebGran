@@ -965,50 +965,73 @@ export default function VideoLibraryClientV2({
       )}
 
       {/* 2. Barra de Armazenamento V2 */}
-      <Card padding="md" className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#f4f4f5]">
-            <HardDrive className="w-4 h-4 text-blue-400" />
-            <span>PLANO: {usage.planName || (isUnlimited ? "PROPRIETÁRIO / ILIMITADO" : "ATIVO")}</span>
-            {usage.planPriceCents && (
-              <span className="text-[11px] text-[#71717a] font-normal">
-                (R$ {(usage.planPriceCents / 100).toFixed(2).replace(".", ",")} / mês)
+      {(() => {
+        // Conta proprietária: sem bloqueio de envio, exibida contra uma capacidade de 25 TB
+        const OWNER_CAPACITY_GB = 25 * 1000;
+        const capGB = isUnlimited ? OWNER_CAPACITY_GB : usage.quotaGB;
+        const pct = capGB > 0 ? (usage.usedGB / capGB) * 100 : 0;
+        const freeGB = Math.max(capGB - usage.usedGB, 0);
+        const fmt = (gb: number) =>
+          gb >= 1000
+            ? `${(gb / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} TB`
+            : `${gb.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GB`;
+        const fill = isFull ? "bg-red-500" : isNearFull ? "bg-amber-500" : "bg-[#3b82f6]";
+        return (
+          <Card padding="md" className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 shrink-0 rounded-[8px] bg-[#3b82f6]/10 border border-[#3b82f6]/25 flex items-center justify-center">
+                  <HardDrive className="w-4 h-4 text-[#3b82f6]" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#71717a]">
+                    Armazenamento · {isUnlimited ? "Proprietário" : usage.planName || "Ativo"}
+                    {usage.planPriceCents ? ` · R$ ${(usage.planPriceCents / 100).toFixed(2).replace(".", ",")}/mês` : ""}
+                  </p>
+                  <p className="text-[15px] font-semibold text-white tabular-nums">
+                    {fmt(usage.usedGB)} <span className="text-[#71717a] font-normal">de {fmt(capGB)}</span>
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-[13px] font-semibold text-white tabular-nums">
+                  {pct < 0.1 && usage.usedGB > 0 ? "<0,1" : pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%
+                </span>
+                {!isUnlimited && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<Sparkles className="w-3.5 h-3.5 text-blue-400" />}
+                    onClick={() => setIsVideoPlanModalOpen(true)}
+                    className="text-xs"
+                  >
+                    Fazer upgrade
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Barra com marcas de 25% */}
+            <div className="relative h-3 w-full rounded-[4px] bg-white/[0.05] border border-white/[0.06] overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label="Uso do armazenamento">
+              <div
+                className={`h-full ${fill} transition-all duration-500`}
+                style={{ width: `${Math.min(Math.max(pct, usage.usedGB > 0 ? 0.6 : 0), 100)}%` }}
+              />
+              {[25, 50, 75].map((m) => (
+                <span key={m} aria-hidden="true" className="absolute top-0 bottom-0 w-px bg-white/[0.08]" style={{ left: `${m}%` }} />
+              ))}
+            </div>
+
+            <div className="flex justify-between items-center text-[12px] text-[#71717a] tabular-nums">
+              <span>
+                <span className="inline-block w-2 h-2 rounded-[2px] bg-[#3b82f6] mr-1.5 align-middle" />
+                Usado {fmt(usage.usedGB)}
               </span>
-            )}
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-mono text-[#f4f4f5] font-bold">
-              {usage.usedGB.toFixed(1)} GB / {isUnlimited ? "ILIMITADO" : `${usage.quotaGB} GB`}
-            </span>
-            {!isUnlimited && (
-              <Button
-                variant="secondary"
-                size="sm"
-                leftIcon={<Sparkles className="w-3.5 h-3.5 text-blue-400" />}
-                onClick={() => setIsVideoPlanModalOpen(true)}
-                className="text-xs"
-              >
-                Fazer upgrade
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Barra de Progresso */}
-        <div className="w-full bg-[#16161a] border border-[#26262a] rounded-full h-2.5 overflow-hidden p-0.5">
-          <div
-            className={`h-full rounded-full transition-all duration-500 ${
-              isFull ? "bg-red-500 animate-pulse" : isNearFull ? "bg-amber-500" : "bg-blue-500"
-            }`}
-            style={{ width: `${isUnlimited ? 100 : Math.min(Math.max(usage.percentage, 1), 100)}%` }}
-          />
-        </div>
-
-        <div className="flex justify-between items-center text-xs text-[#71717a] font-mono">
-          <span>{isUnlimited ? "Uso sem restrições de quota" : `${usage.percentage.toFixed(1)}% utilizado`}</span>
-          <span>{isUnlimited ? "Ilimitado" : `${usage.freeGB.toFixed(1)} GB disponíveis`}</span>
-        </div>
-      </Card>
+              <span>{fmt(freeGB)} livres</span>
+            </div>
+          </Card>
+        );
+      })()}
 
       {/* 2.1 Aviso: vídeos prontos sem produto (não são entregues a quem compra) */}
       {stats.unlinkedReady > 0 && linkFilter !== "UNLINKED" && (
