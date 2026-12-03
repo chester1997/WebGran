@@ -26,6 +26,7 @@ import {
   telegramCustomers,
 } from "@/db/schema";
 import { isOwnerUser, PLATFORM_V2_RELEASED } from "@/lib/bots/owner-guard";
+import { accessInBot } from "@/lib/orders/access-scope";
 
 export interface RecoveryStep {
   on: boolean;
@@ -439,7 +440,8 @@ export async function runRecoveryJob(job: JobRow, token: string): Promise<"done"
     const rows = await db
       .select({ productId: accesses.productId, expiresAt: accesses.expiresAt })
       .from(accesses)
-      .where(and(eq(accesses.storeId, store.id), eq(accesses.customerId, customer.id), eq(accesses.status, "ACTIVE"), inArray(accesses.productId, productIds)));
+      // Só conta o que está liberado NESTE bot (compra feita em outro bot não vale aqui)
+      .where(and(eq(accesses.storeId, store.id), eq(accesses.customerId, customer.id), eq(accesses.status, "ACTIVE"), inArray(accesses.productId, productIds), accessInBot(job.botId)));
     const now = Date.now();
     for (const r of rows) if (!r.expiresAt || r.expiresAt.getTime() > now) owned.add(r.productId);
   }
