@@ -119,6 +119,50 @@ export async function moveVideosToFolder(storeId: string, videoIds: string[], fo
   });
 }
 
+/**
+ * Move pastas (com tudo o que há dentro) para outra pasta, ou para a raiz com parentId = null.
+ * Uma pasta não pode ir para dentro dela mesma nem de uma subpasta dela.
+ */
+export async function moveFoldersToFolder(storeId: string, folderIds: string[], parentId: string | null) {
+  return guard(async () => {
+    const all = await db
+      .select({ id: videoFolders.id, parentId: videoFolders.parentId, name: videoFolders.name, position: videoFolders.position })
+      .from(videoFolders)
+      .where(eq(videoFolders.storeId, storeId));
+    const byId = new Map(all.map((f) => [f.id, f]));
+    if (parentId && !byId.has(parentId)) throw new Error("Pasta de destino não encontrada.");
+    // Se uma pasta e uma subpasta dela foram escolhidas juntas, basta mover a de cima
+    const picked = new Set(Array.from(new Set(folderIds)).filter((id) => byId.has(id)));
+    const ids = Array.from(picked).filter((id) => {
+      let p = byId.get(id)?.parentId ?? null;
+      while (p) {
+        if (picked.has(p)) return false;
+        p = byId.get(p)?.parentId ?? null;
+      }
+      return true;
+    });
+    if (!ids.length) return 0;
+    if (parentId) {
+      for (const id of ids) {
+        if (folderAndDescendants(all, id).has(parentId)) {
+          throw new Error(`Não dá para mover “${byId.get(id)?.name}” para dentro dela mesma.`);
+        }
+      }
+    }
+    const toMove = ids.filter((id) => (byId.get(id)?.parentId ?? null) !== parentId);
+    if (!toMove.length) return 0;
+    const siblings = all.filter((f) => (f.parentId ?? null) === parentId).length;
+    let pos = siblings;
+    for (const id of toMove) {
+      await db
+        .update(videoFolders)
+        .set({ parentId, position: pos++, updatedAt: new Date() })
+        .where(and(eq(videoFolders.id, id), eq(videoFolders.storeId, storeId)));
+    }
+    return toMove.length;
+  });
+}
+
 /* ---------------- Temporadas ---------------- */
 
 /** videoId → temporada. Sem a tabela (ou sem linha), vale a 1ª. */

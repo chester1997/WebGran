@@ -52,9 +52,9 @@ import { GenerateDeepLinkModal } from "@/components/seller/GenerateDeepLinkModal
 import { BatchUploadQueue, BatchUploadItem } from "@/lib/upload/batch-upload-manager";
 import { FolderInput } from "lucide-react";
 import type { LibraryFolders } from "@/lib/videos/folder-service";
-import type { FolderNode } from "@/lib/videos/seasons";
+import { folderAndDescendants, type FolderNode } from "@/lib/videos/seasons";
 import { ConfirmDeleteFolderModal, FolderBrowser, FolderNameModal, MoveToFolderModal, countInFolder } from "./LibraryFolders";
-import { createFolderAction, deleteFolderAction, ensureFolderPathsAction, listFoldersAction, moveVideosAction, renameFolderAction } from "./folder-actions";
+import { createFolderAction, deleteFolderAction, ensureFolderPathsAction, listFoldersAction, moveFoldersAction, moveVideosAction, renameFolderAction } from "./folder-actions";
 import { FolderUp } from "lucide-react";
 
 export interface LibraryVideoItem {
@@ -160,6 +160,8 @@ export default function VideoLibraryClientV2({
   const [folderNameModal, setFolderNameModal] = useState<{ mode: "create" | "rename"; folder?: FolderNode } | null>(null);
   const [folderToDelete, setFolderToDelete] = useState<FolderNode | null>(null);
   const [moveIds, setMoveIds] = useState<string[] | null>(null);
+  const [pickedFolders, setPickedFolders] = useState<Set<string>>(new Set());
+  const [moveFolderIds, setMoveFolderIds] = useState<string[] | null>(null);
   const [folderBusy, setFolderBusy] = useState(false);
   const canMove = foldersEnabled && folderData.ready;
   const [usage, setUsage] = useState<VideoStorageUsage>(() => normalizeUsage(initialUsage));
@@ -425,6 +427,21 @@ export default function VideoLibraryClientV2({
     setToast({ type: "success", message: `${ids.length} ${ids.length === 1 ? "vídeo movido" : "vídeos movidos"} para “${name}”.` });
     setMoveIds(null);
     setSelectedVideoIds(new Set());
+  };
+
+  const handleMoveFolders = async (ids: string[], parentId: string | null) => {
+    if (!ids.length) return;
+    setFolderBusy(true);
+    const r = await moveFoldersAction(ids, parentId);
+    setFolderBusy(false);
+    if (!r.ok) return folderFail(r.error);
+    const moved = new Set(ids);
+    setFolderData((d) => ({ ...d, folders: d.folders.map((f) => (moved.has(f.id) && f.id !== parentId ? { ...f, parentId } : f)) }));
+    const name = parentId ? folderData.folders.find((f) => f.id === parentId)?.name : "Biblioteca";
+    const n = r.data ?? ids.length;
+    setToast({ type: "success", message: `${n} ${n === 1 ? "pasta movida" : "pastas movidas"} para “${name}”.` });
+    setMoveFolderIds(null);
+    setPickedFolders(new Set());
   };
 
   /** Arrastar: leva o vídeo (ou todos os selecionados, se ele estiver entre eles). */
@@ -1212,11 +1229,16 @@ export default function VideoLibraryClientV2({
           onOpen={(id) => {
             setCurrentFolder(id);
             setSelectedVideoIds(new Set());
+            setPickedFolders(new Set());
           }}
           onCreate={() => setFolderNameModal({ mode: "create" })}
           onRename={(f) => setFolderNameModal({ mode: "rename", folder: f })}
           onDelete={(f) => setFolderToDelete(f)}
           onDropVideos={(ids, folderId) => handleMoveVideos(ids, folderId)}
+          selected={pickedFolders}
+          onSelect={setPickedFolders}
+          onMoveSelected={() => setMoveFolderIds(Array.from(pickedFolders))}
+          onDropFolders={(ids, folderId) => handleMoveFolders(ids, folderId)}
         />
       )}
 
@@ -1246,6 +1268,19 @@ export default function VideoLibraryClientV2({
           busy={folderBusy}
           onClose={() => setMoveIds(null)}
           onMove={(fid) => handleMoveVideos(moveIds, fid)}
+        />
+      )}
+
+      {moveFolderIds && (
+        <MoveToFolderModal
+          kind="folder"
+          folders={folderData.folders}
+          count={moveFolderIds.length}
+          current={currentFolder}
+          blocked={new Set(moveFolderIds.flatMap((id) => Array.from(folderAndDescendants(folderData.folders, id))))}
+          busy={folderBusy}
+          onClose={() => setMoveFolderIds(null)}
+          onMove={(fid) => handleMoveFolders(moveFolderIds, fid)}
         />
       )}
 

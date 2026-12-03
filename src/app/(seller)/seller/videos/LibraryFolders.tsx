@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ChevronRight, Folder, FolderInput, FolderPlus, Home, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { Check, ChevronRight, Folder, FolderInput, FolderPlus, Home, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { childFolders, folderAndDescendants, folderPath, sortFolders, type FolderNode } from "@/lib/videos/seasons";
 
 const MODAL_BG = "fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4";
@@ -28,6 +28,10 @@ export function FolderBrowser({
   onRename,
   onDelete,
   onDropVideos,
+  selected,
+  onSelect,
+  onMoveSelected,
+  onDropFolders,
 }: {
   folders: FolderNode[];
   items: Record<string, string>;
@@ -38,14 +42,34 @@ export function FolderBrowser({
   onRename: (f: FolderNode) => void;
   onDelete: (f: FolderNode) => void;
   onDropVideos: (videoIds: string[], folderId: string | null) => void;
+  /** Pastas marcadas (para mover várias de uma vez) */
+  selected?: Set<string>;
+  onSelect?: (next: Set<string>) => void;
+  onMoveSelected?: () => void;
+  onDropFolders?: (folderIds: string[], folderId: string | null) => void;
 }) {
   const path = folderPath(folders, current);
   const children = childFolders(folders, current);
   const [over, setOver] = useState<string | null>(null);
+  const sel = selected ?? new Set<string>();
+  const canSelect = !!onSelect && ready;
+  const selecting = canSelect && sel.size > 0;
+  const VID = "application/x-webgran-videos";
+  const FOL = "application/x-webgran-folders";
+
+  const toggle = (id: string) => {
+    if (!onSelect) return;
+    const n = new Set(sel);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    onSelect(n);
+  };
+  const allPicked = children.length > 0 && children.every((f) => sel.has(f.id));
 
   const dropProps = (id: string | null) => ({
     onDragOver: (e: React.DragEvent) => {
-      if (!e.dataTransfer.types.includes("application/x-webgran-videos")) return;
+      const t = e.dataTransfer.types;
+      if (!t.includes(VID) && !(onDropFolders && t.includes(FOL))) return;
       e.preventDefault();
       setOver(id ?? "root");
     },
@@ -54,8 +78,13 @@ export function FolderBrowser({
       e.preventDefault();
       setOver(null);
       try {
-        const ids = JSON.parse(e.dataTransfer.getData("application/x-webgran-videos") || "[]");
-        if (Array.isArray(ids) && ids.length) onDropVideos(ids, id);
+        const vids = JSON.parse(e.dataTransfer.getData(VID) || "[]");
+        if (Array.isArray(vids) && vids.length) return onDropVideos(vids, id);
+        const fols = JSON.parse(e.dataTransfer.getData(FOL) || "[]");
+        if (onDropFolders && Array.isArray(fols) && fols.length) {
+          const ids = fols.filter((x: string) => x !== id);
+          if (ids.length) onDropFolders(ids, id);
+        }
       } catch {
         /* nada */
       }
@@ -107,31 +136,83 @@ export function FolderBrowser({
         </p>
       )}
 
+      {selecting && (
+        <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-[#3b82f6]/30 bg-[#3b82f6]/[0.06] px-3 py-2 text-[13px]">
+          <span className="font-semibold text-white tabular-nums">
+            {sel.size} {sel.size === 1 ? "pasta selecionada" : "pastas selecionadas"}
+          </span>
+          <span className="h-4 w-px bg-white/10" />
+          <button
+            type="button"
+            onClick={() => onSelect?.(allPicked ? new Set() : new Set(children.map((f) => f.id)))}
+            className="px-2 py-1 rounded-[6px] text-[#a1a1aa] hover:text-white hover:bg-white/5"
+          >
+            {allPicked ? "Desmarcar todas" : "Selecionar todas"}
+          </button>
+          <button type="button" onClick={() => onSelect?.(new Set())} className="px-2 py-1 rounded-[6px] text-[#a1a1aa] hover:text-white hover:bg-white/5">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={onMoveSelected}
+            className="ml-auto h-8 px-3 rounded-[6px] bg-[#3b82f6] hover:bg-[#2563eb] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5"
+          >
+            <FolderInput className="w-4 h-4" />
+            Mover para pasta
+          </button>
+        </div>
+      )}
+
       {children.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-3">
           {children.map((f) => {
             const n = countInFolder(folders, items, f.id);
             const subs = childFolders(folders, f.id).length;
+            const on = sel.has(f.id);
             return (
               <div
                 key={f.id}
                 {...dropProps(f.id)}
-                className={`group relative rounded-2xl border p-3 transition-colors cursor-pointer ${over === f.id ? "border-[#3b82f6] bg-[#3b82f6]/10" : "border-white/[0.08] bg-[#171717] hover:border-white/20"}`}
-                onClick={() => onOpen(f.id)}
+                draggable={!!onDropFolders && ready}
+                onDragStart={(e) => {
+                  if (!onDropFolders) return;
+                  const ids = on ? Array.from(sel) : [f.id];
+                  e.dataTransfer.setData(FOL, JSON.stringify(ids));
+                  e.dataTransfer.effectAllowed = "move";
+                }}
+                className={`group relative rounded-2xl border p-3 transition-colors cursor-pointer ${over === f.id ? "border-[#3b82f6] bg-[#3b82f6]/10" : on ? "border-[#3b82f6]/70 bg-[#3b82f6]/[0.07]" : "border-white/[0.08] bg-[#171717] hover:border-white/20"}`}
+                onClick={() => (selecting ? toggle(f.id) : onOpen(f.id))}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") onOpen(f.id);
+                  if (e.key === "Enter") (selecting ? toggle(f.id) : onOpen(f.id));
                 }}
                 role="button"
                 tabIndex={0}
                 aria-label={`Abrir pasta ${f.name}`}
               >
-                <Folder className="w-7 h-7 text-[#3b82f6] fill-[#3b82f6]/25" />
+                <Folder className={`w-7 h-7 text-[#3b82f6] fill-[#3b82f6]/25 transition-transform ${canSelect && (selecting || on) ? "translate-x-6" : canSelect ? "sm:group-hover:translate-x-6" : ""}`} />
                 <p className="mt-2 text-[13px] font-semibold text-white truncate pr-12">{f.name}</p>
                 <p className="text-[11.5px] text-[#71717a] tabular-nums">
                   {n} {n === 1 ? "vídeo" : "vídeos"}
                   {subs > 0 ? ` · ${subs} ${subs === 1 ? "pasta" : "pastas"}` : ""}
                 </p>
-                <div className="absolute top-2 right-2 flex gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
+                {canSelect && (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    aria-label={`Selecionar ${f.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggle(f.id);
+                    }}
+                    className={`absolute top-2.5 left-2.5 w-[18px] h-[18px] rounded-[5px] border flex items-center justify-center transition-opacity ${
+                      on ? "bg-[#3b82f6] border-[#3b82f6] text-white opacity-100" : `border-white/30 bg-[#111113] ${selecting ? "opacity-100" : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"}`
+                    }`}
+                  >
+                    {on && <Check className="w-3 h-3" strokeWidth={3} />}
+                  </button>
+                )}
+                <div className={`absolute top-2 right-2 flex gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity ${selecting ? "hidden" : ""}`}>
                   <button
                     type="button"
                     aria-label={`Renomear ${f.name}`}
@@ -244,6 +325,8 @@ export function MoveToFolderModal({
   busy,
   onClose,
   onMove,
+  kind = "video",
+  blocked,
 }: {
   folders: FolderNode[];
   count: number;
@@ -251,6 +334,10 @@ export function MoveToFolderModal({
   busy: boolean;
   onClose: () => void;
   onMove: (folderId: string | null) => void;
+  /** O que está sendo movido */
+  kind?: "video" | "folder";
+  /** Destinos proibidos (as próprias pastas e as subpastas delas) */
+  blocked?: Set<string>;
 }) {
   const [target, setTarget] = useState<string | null>(current);
   const rows = useMemo(() => {
@@ -265,23 +352,27 @@ export function MoveToFolderModal({
     return out;
   }, [folders]);
 
-  const Row = ({ id, label, depth }: { id: string | null; label: string; depth: number }) => (
+  const Row = ({ id, label, depth }: { id: string | null; label: string; depth: number }) => {
+    const off = !!id && !!blocked?.has(id);
+    return (
     <button
       type="button"
+      disabled={off}
       onClick={() => setTarget(id)}
       style={{ paddingLeft: 12 + depth * 18 }}
-      className={`w-full flex items-center gap-2 py-2 pr-3 rounded-lg text-left text-[13px] transition-colors ${target === id ? "bg-[#3b82f6]/15 text-[#93c5fd]" : "text-[#d4d4d8] hover:bg-white/5"}`}
+      className={`w-full flex items-center gap-2 py-2 pr-3 rounded-lg text-left text-[13px] transition-colors ${off ? "text-[#52525b] cursor-not-allowed" : target === id ? "bg-[#3b82f6]/15 text-[#93c5fd]" : "text-[#d4d4d8] hover:bg-white/5"}`}
     >
       {id ? <Folder className="w-4 h-4 shrink-0" /> : <Home className="w-4 h-4 shrink-0" />}
       <span className="truncate">{label}</span>
     </button>
-  );
+    );
+  };
 
   return (
     <div className={MODAL_BG} onClick={onClose}>
       <div className={MODAL} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h3 className="text-[15px] font-semibold text-white">Mover {count} {count === 1 ? "vídeo" : "vídeos"} para…</h3>
+          <h3 className="text-[15px] font-semibold text-white">Mover {count} {kind === "folder" ? (count === 1 ? "pasta" : "pastas") : count === 1 ? "vídeo" : "vídeos"} para…</h3>
           <button type="button" onClick={onClose} aria-label="Fechar" className="p-1 text-[#71717a] hover:text-white"><X className="w-4 h-4" /></button>
         </div>
         <div className="max-h-[50vh] overflow-y-auto rounded-xl border border-[#26262a] bg-[#111113] p-1.5 space-y-0.5">
@@ -293,7 +384,7 @@ export function MoveToFolderModal({
         </div>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className={`${BTN} border border-[#26262a] text-[#a1a1aa] hover:text-white`}>Cancelar</button>
-          <button type="button" onClick={() => onMove(target)} disabled={busy} className={`${BTN} bg-[#3b82f6] text-white hover:bg-[#2563eb]`}>
+          <button type="button" onClick={() => onMove(target)} disabled={busy || (kind === "folder" && (target === current || (!!target && !!blocked?.has(target))))} className={`${BTN} bg-[#3b82f6] text-white hover:bg-[#2563eb]`}>
             {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderInput className="w-4 h-4" />}Mover
           </button>
         </div>
