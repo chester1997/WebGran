@@ -9,7 +9,7 @@
  *    (não pagou, não comprou depois, não tem o produto, não gerou outra compra mais nova).
  *  - Fase de testes: só a loja da conta proprietária. Sem as tabelas (migração 0035), nada acontece.
  */
-import { and, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   accesses,
@@ -397,13 +397,14 @@ export async function runRecoveryJob(job: JobRow, token: string): Promise<"done"
   const [newer] = await db
     .select({ id: orders.id })
     .from(orders)
-    .where(and(eq(orders.storeId, store.id), eq(orders.customerId, customer.id), gt(orders.createdAt, order.createdAt)))
+    // Compara no banco (microssegundos): o JS corta para milissegundos e o próprio pedido parecia "mais novo"
+    .where(and(eq(orders.storeId, store.id), eq(orders.customerId, customer.id), ne(orders.id, order.id), gt(orders.createdAt, sql`(select o2.created_at from orders o2 where o2.id = ${order.id})`)))
     .limit(1);
   if (newer) return "canceled";
   const [paidLater] = await db
     .select({ id: orders.id })
     .from(orders)
-    .where(and(eq(orders.storeId, store.id), eq(orders.customerId, customer.id), inArray(orders.status, ["paid", "fulfilled"]), gt(orders.paidAt, order.createdAt)))
+    .where(and(eq(orders.storeId, store.id), eq(orders.customerId, customer.id), ne(orders.id, order.id), inArray(orders.status, ["paid", "fulfilled"]), gt(orders.paidAt, sql`(select o2.created_at from orders o2 where o2.id = ${order.id})`)))
     .limit(1);
   if (paidLater) return "canceled";
 
