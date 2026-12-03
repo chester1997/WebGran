@@ -226,12 +226,12 @@ export function StudioAccessCard({
               Tentar liberar acesso
             </Link>
           ) : isVideoDelivery ? (
-            <Link href={productHref} className={`${primary} bg-white text-[#0d0e10] hover:bg-zinc-200`}>
+            <Link href={productHref} className={`${primary} xds-accent bg-white text-[#0d0e10] hover:bg-zinc-200`}>
               <Play className="w-4 h-4" fill="currentColor" />
               Assistir agora
             </Link>
           ) : (
-            <button type="button" onClick={handleAccessContent} disabled={loading} className={`${primary} bg-white text-[#0d0e10] hover:bg-zinc-200 disabled:opacity-60`}>
+            <button type="button" onClick={handleAccessContent} disabled={loading} className={`${primary} xds-accent bg-white text-[#0d0e10] hover:bg-zinc-200 disabled:opacity-60`}>
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               {loading ? "Abrindo..." : initialDestinationType === "DIRECT_CHAT" ? "Entrar no grupo" : "Acessar no Telegram"}
             </button>

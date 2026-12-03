@@ -118,7 +118,7 @@ export function XdsPixSheet({
           <div className="px-4 py-8 flex flex-col items-center text-center">
             <CircleCheck className="w-14 h-14 text-emerald-400" strokeWidth={1.6} />
             <p className="mt-3 text-[14px] text-zinc-300">Seu acesso já foi liberado.</p>
-            <button type="button" onClick={onClose} className="mt-5 w-full h-11 rounded-[8px] bg-white text-[#0d0e10] text-[14px] font-bold">
+            <button type="button" onClick={onClose} className="xds-accent mt-5 w-full h-11 rounded-[8px] bg-white text-[#0d0e10] text-[14px] font-bold">
               Continuar
             </button>
           </div>
@@ -129,7 +129,7 @@ export function XdsPixSheet({
               {failed ? "Este Pix não vale mais. Gere um novo para continuar." : "Não foi possível gerar o código Pix."}
             </p>
             {onRetry && (
-              <button type="button" onClick={onRetry} className="mt-5 w-full h-11 rounded-[8px] bg-white text-[#0d0e10] text-[14px] font-bold inline-flex items-center justify-center gap-2">
+              <button type="button" onClick={onRetry} className="xds-accent mt-5 w-full h-11 rounded-[8px] bg-white text-[#0d0e10] text-[14px] font-bold inline-flex items-center justify-center gap-2">
                 <RefreshCw className="w-4 h-4" />
                 Gerar novo Pix
               </button>
@@ -189,7 +189,7 @@ export function XdsPixSheet({
               type="button"
               onClick={copy}
               className={`mt-2 w-full h-12 rounded-[8px] text-[14.5px] font-bold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition ${
-                copied ? "bg-emerald-500 text-white" : "bg-white text-[#0d0e10] hover:bg-zinc-200"
+                copied ? "bg-emerald-500 text-white" : "xds-accent bg-white text-[#0d0e10] hover:bg-zinc-200"
               }`}
             >
               {copied ? <Check className="w-[18px] h-[18px]" strokeWidth={2.6} /> : <Copy className="w-[18px] h-[18px]" />}

@@ -52,13 +52,13 @@ export function XdsBottomNav({
             <>
               <span className="relative flex items-center justify-center">
                 <Icon
-                  className={`w-[22px] h-[22px] transition-colors ${it.active ? "text-white" : "text-zinc-500 group-hover:text-zinc-300"}`}
+                  className={`w-[22px] h-[22px] transition-colors ${it.active ? "xds-accent-text text-white" : "text-zinc-500 group-hover:text-zinc-300"}`}
                   strokeWidth={it.active ? 2.3 : 1.7}
                   fill="none"
                 />
                 {it.cart && <CartBadge active={it.active} />}
               </span>
-              <span className={`mt-1 text-[10.5px] leading-tight truncate max-w-full px-0.5 ${it.active ? "text-white font-semibold" : "text-zinc-500 font-medium group-hover:text-zinc-300"}`}>
+              <span className={`mt-1 text-[10.5px] leading-tight truncate max-w-full px-0.5 ${it.active ? "xds-accent-text text-white font-semibold" : "text-zinc-500 font-medium group-hover:text-zinc-300"}`}>
                 {it.label}
               </span>
             </>

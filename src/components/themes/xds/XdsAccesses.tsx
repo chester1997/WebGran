@@ -57,7 +57,7 @@ export function XdsAccesses({ storeSlug, items }: { storeSlug: string; items: It
                   type="button"
                   onClick={() => setFilter(c.id)}
                   className={`shrink-0 h-9 px-3.5 inline-flex items-center gap-1.5 rounded-[8px] border text-[13px] font-medium transition active:scale-[0.97] ${
-                    on ? "bg-white text-[#0d0e10] border-white" : "bg-white/[0.06] text-zinc-200 border-white/[0.12] hover:bg-white/[0.1]"
+                    on ? "xds-accent bg-white text-[#0d0e10] border-white" : "bg-white/[0.06] text-zinc-200 border-white/[0.12] hover:bg-white/[0.1]"
                   }`}
                 >
                   {c.label}
@@ -77,7 +77,7 @@ export function XdsAccesses({ storeSlug, items }: { storeSlug: string; items: It
             <p className="mt-1 text-[13px] text-zinc-400 max-w-[260px]">Quando você comprar algo, o acesso fica guardado aqui.</p>
             <Link
               href={`/miniapp/${storeSlug}`}
-              className="mt-5 h-10 px-5 rounded-[8px] bg-white text-[#0d0e10] text-[13.5px] font-bold inline-flex items-center active:scale-[0.97] transition"
+              className="xds-accent mt-5 h-10 px-5 rounded-[8px] bg-white text-[#0d0e10] text-[13.5px] font-bold inline-flex items-center active:scale-[0.97] transition"
             >
               Explorar catálogo
             </Link>

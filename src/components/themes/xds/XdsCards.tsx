@@ -54,7 +54,7 @@ export function XdsCartButton({ product, size = "md" }: { product: XdsProduct; s
         setAdded(true);
       }}
       className={`shrink-0 ${size === "sm" ? "w-7 h-7 rounded-[6px]" : "w-8 h-8 rounded-[7px]"} flex items-center justify-center active:scale-95 transition ${
-        inCart ? "bg-white/20 text-white backdrop-blur-md" : "bg-white text-[#0d0e10] hover:bg-zinc-200"
+        inCart ? "bg-white/20 text-white backdrop-blur-md" : "xds-accent bg-white text-[#0d0e10] hover:bg-zinc-200"
       }`}
     >
       {inCart ? (
@@ -117,7 +117,7 @@ export function XdsBuyButton({ storeSlug, product, className = "" }: { storeSlug
         onClick={buy}
         disabled={busy}
         title={error || undefined}
-        className={`h-8 rounded-[7px] bg-white text-[#0d0e10] text-[12.5px] font-bold flex items-center justify-center gap-1.5 active:scale-[0.97] transition disabled:opacity-70 ${className}`}
+        className={`xds-accent h-8 rounded-[7px] bg-white text-[#0d0e10] text-[12.5px] font-bold flex items-center justify-center gap-1.5 active:scale-[0.97] transition disabled:opacity-70 ${className}`}
       >
         {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : pix ? "Ver PIX" : error ? "Tentar de novo" : "Comprar"}
       </button>

@@ -230,12 +230,12 @@ export function XdsProductClient({
         {/* Comprar (ou Assistir, depois de pago) */}
         <div className="mt-5">
           {access ? (
-            <button type="button" onClick={watch} disabled={busy} className="w-full h-[52px] rounded-[8px] bg-white text-black flex items-center justify-center gap-3 text-[16px] font-bold uppercase tracking-[0.18em] active:scale-[0.99] disabled:opacity-70">
+            <button type="button" onClick={watch} disabled={busy} className="xds-accent w-full h-[52px] rounded-[8px] bg-white text-black flex items-center justify-center gap-3 text-[16px] font-bold uppercase tracking-[0.18em] active:scale-[0.99] disabled:opacity-70">
               {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : isVideo ? <Play className="w-5 h-5 fill-current" /> : <Send className="w-5 h-5" />}
               {isVideo ? "Assistir" : "Acessar"}
             </button>
           ) : (
-            <button type="button" onClick={buy} disabled={busy} className="w-full h-[52px] rounded-[8px] bg-white text-black flex items-center justify-center gap-3 text-[16px] font-bold uppercase tracking-[0.18em] active:scale-[0.99] disabled:opacity-70">
+            <button type="button" onClick={buy} disabled={busy} className="xds-accent w-full h-[52px] rounded-[8px] bg-white text-black flex items-center justify-center gap-3 text-[16px] font-bold uppercase tracking-[0.18em] active:scale-[0.99] disabled:opacity-70">
               {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
               {pix ? "Ver PIX" : `Comprar · ${money(product.price)}`}
             </button>
