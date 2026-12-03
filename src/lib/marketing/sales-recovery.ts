@@ -267,9 +267,19 @@ export async function scheduleSalesRecovery(orderId: string): Promise<number> {
     if (!botId) return 0;
 
     const base = o.createdAt ? new Date(o.createdAt) : new Date();
+    let prev: { at: Date; delay: number } | null = null;
     const rows = steps.map((s) => {
       let runAt = new Date(base.getTime() + s.delayMinutes * 60_000);
       if (settings.quietHours) runAt = respectQuietHours(runAt, settings.quietStart, settings.quietEnd);
+      // Se o horário de silêncio empurrou a anterior, esta mantém o mesmo intervalo depois dela (não saem juntas)
+      if (prev) {
+        const gap = Math.max(s.delayMinutes - prev.delay, 1) * 60_000;
+        if (runAt.getTime() < prev.at.getTime() + gap) {
+          runAt = new Date(prev.at.getTime() + gap);
+          if (settings.quietHours) runAt = respectQuietHours(runAt, settings.quietStart, settings.quietEnd);
+        }
+      }
+      prev = { at: runAt, delay: s.delayMinutes };
       return {
         storeId: o.storeId,
         botId,
