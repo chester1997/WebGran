@@ -366,7 +366,7 @@ export default function ProductsListClientV2({
         title="Produtos"
         subtitle="Gerencie o catálogo e a visibilidade dos produtos no seu Mini App e bots do Telegram."
         badge={
-          <span className="text-[13px] font-medium tabular-nums text-zinc-500">
+          <span className="inline-flex items-center h-6 px-2 rounded-[6px] bg-white/[0.06] border border-white/10 text-[12px] font-medium tabular-nums text-zinc-300">
             {products.length} {products.length === 1 ? "produto" : "produtos"}
           </span>
         }
@@ -751,7 +751,7 @@ export default function ProductsListClientV2({
       )}
 
       {canCopyToBots && (
-        <CopyToBotsDialog open={copyOpen} onClose={() => setCopyOpen(false)} products={products} bots={bots} />
+        <CopyToBotsDialog open={copyOpen} onClose={() => setCopyOpen(false)} bots={bots} defaultTargetBotId={currentBotId} />
       )}
 
       {/* 5. Modal Novo Produto V2 (Fluxo de 2 passos preservado) */}

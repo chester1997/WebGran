@@ -1117,3 +1117,34 @@ export async function addProductsToBotsAction(
   revalidatePath("/miniapp/[slug]", "layout");
   return { success: true, updated, skipped };
 }
+
+/** Todos os produtos da loja (dos bots) para a janela "Copiar para bots", inclusive dentro da aba de um bot. */
+export async function listProductsForBotCopyAction(): Promise<{
+  success: boolean;
+  products?: { id: string; title: string; coverUrl: string | null; price: string; catalogScope: string | null; botId: string | null; botVisibilities: { botId: string }[] }[];
+  error?: string;
+}> {
+  const seller = await requireSeller();
+  if (!isOwnerUser(seller as any)) return { success: false, error: "Recurso ainda não liberado." };
+  const store = await getCurrentStore();
+  if (!store) return { success: false, error: "Loja não encontrada." };
+  const { notWebProduct } = await import("@/lib/webstore/scope");
+  const list = await db.query.products.findMany({
+    where: and(eq(products.storeId, store.id), notWebProduct()),
+    columns: { id: true, title: true, coverUrl: true, price: true, catalogScope: true, botId: true },
+    with: { botVisibilities: { columns: { botId: true } } },
+    orderBy: (p, { desc }) => [desc(p.createdAt)],
+  });
+  return {
+    success: true,
+    products: list.map((p: any) => ({
+      id: p.id,
+      title: p.title,
+      coverUrl: p.coverUrl ?? null,
+      price: String(p.price),
+      catalogScope: p.catalogScope ?? null,
+      botId: p.botId ?? null,
+      botVisibilities: p.botVisibilities || [],
+    })),
+  };
+}

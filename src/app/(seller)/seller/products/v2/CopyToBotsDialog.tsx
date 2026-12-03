@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { X, Search, Check, Bot, Loader2, Package } from "lucide-react";
-import { addProductsToBotsAction } from "../actions";
+import { addProductsToBotsAction, listProductsForBotCopyAction } from "../actions";
 
 type P = {
   id: string;
@@ -30,8 +30,21 @@ function Box({ on }: { on: boolean }) {
 }
 
 /** Seleciona vários produtos e os bots de destino; o produto passa a aparecer também nesses bots. */
-export function CopyToBotsDialog({ open, onClose, products, bots }: { open: boolean; onClose: () => void; products: P[]; bots: B[] }) {
+export function CopyToBotsDialog({
+  open,
+  onClose,
+  bots,
+  defaultTargetBotId,
+}: {
+  open: boolean;
+  onClose: () => void;
+  bots: B[];
+  /** Aba de um bot: já vem marcado como destino */
+  defaultTargetBotId?: string;
+}) {
   const router = useRouter();
+  const [products, setProducts] = useState<P[]>([]);
+  const [loading, setLoading] = useState(false);
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [targets, setTargets] = useState<Set<string>>(new Set());
@@ -41,9 +54,18 @@ export function CopyToBotsDialog({ open, onClose, products, bots }: { open: bool
   useEffect(() => {
     if (!open) return;
     setPicked(new Set());
-    setTargets(new Set());
+    setTargets(new Set(defaultTargetBotId ? [defaultTargetBotId] : []));
     setQ("");
     setMsg(null);
+    // Todos os produtos da loja (na aba de um bot, a lista da página mostra só os dele)
+    setLoading(true);
+    listProductsForBotCopyAction()
+      .then((r) => {
+        if (r.success) setProducts(r.products || []);
+        else setMsg({ ok: false, text: r.error || "Não foi possível carregar os produtos." });
+      })
+      .catch(() => setMsg({ ok: false, text: "Erro ao carregar os produtos." }))
+      .finally(() => setLoading(false));
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -92,6 +114,7 @@ export function CopyToBotsDialog({ open, onClose, products, bots }: { open: bool
         if (r.skipped) parts.push(`${r.skipped} já ${r.skipped === 1 ? "estava" : "estavam"} nesses bots`);
         setMsg({ ok: true, text: parts.join(" · ") });
         setPicked(new Set());
+        listProductsForBotCopyAction().then((x) => x.success && setProducts(x.products || [])).catch(() => {});
         router.refresh();
       }
     } catch {
@@ -168,7 +191,11 @@ export function CopyToBotsDialog({ open, onClose, products, bots }: { open: bool
           </button>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-3">
-          {shown.length === 0 ? (
+          {loading ? (
+            <p className="py-10 text-center text-[13px] text-zinc-500 inline-flex w-full items-center justify-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin" /> Carregando produtos...
+            </p>
+          ) : shown.length === 0 ? (
             <p className="py-10 text-center text-[13px] text-zinc-500">Nenhum produto encontrado.</p>
           ) : (
             <ul className="divide-y divide-white/[0.05]">

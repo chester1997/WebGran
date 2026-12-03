@@ -148,7 +148,7 @@ export default function SingleBotClient({
   const NotificationsTab = (useRedesignV2 ? NotificationsClientV2 : NotificationsClient) as typeof NotificationsClient;
   const WelcomeTab = (useRedesignV2 ? WelcomeClientV2 : WelcomeClient) as typeof WelcomeClient;
   const BannersTab = (useRedesignV2 ? BannersClientV2 : BannersClient) as typeof BannersClient;
-  const ProductsListTab = (useRedesignV2 ? ProductsListClientV2 : ProductsListClient) as typeof ProductsListClient;
+  const ProductsListTab = (useRedesignV2 ? ProductsListClientV2 : ProductsListClient) as typeof ProductsListClientV2;
   const CombosTab = (useRedesignV2 ? CombosClientV2 : CombosClient) as typeof CombosClient;
   const CarouselsTab = (useRedesignV2 ? CarouselsClientV2 : CarouselsClient) as React.ComponentType<React.ComponentProps<typeof CarouselsClient> & { botId?: string; xdsTheme?: boolean }>;
   const CategoriesTab = (useRedesignV2 ? CategoriesClientV2 : CategoriesClient) as typeof CategoriesClient;
@@ -532,6 +532,7 @@ export default function SingleBotClient({
             carousels={tabCache.productsData.carousels}
             hideHeader={true}
             currentBotId={bot.id}
+            canCopyToBots={showThemes}
           />
         ) : (
           <div className="flex items-center justify-center p-12 text-zinc-400">
