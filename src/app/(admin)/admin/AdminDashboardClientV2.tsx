@@ -223,39 +223,40 @@ export default function AdminDashboardClientV2() {
 
   return (
     <div className="space-y-5 pb-16 text-zinc-100 w-full max-w-[1800px] mx-auto tabular-nums">
-      <AdminPageHeader
-        title="Visão geral"
-        subtitle={
-          <span className="inline-flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-            {data?.periodLabel || "Carregando"}
-            {data && data.fromKey !== data.toKey ? ` (${data.fromKey.split("-").reverse().join("/")} a ${data.toKey.split("-").reverse().join("/")})` : ""}
-            {data?.updatedAt ? ` · atualizado às ${data.updatedAt}` : ""}
-          </span>
-        }
-        actions={
-          <div className="flex items-center gap-2">
+      <AdminPageHeader>
+        <header className="flex flex-col lg:flex-row lg:items-center justify-center lg:justify-between gap-3 lg:gap-6 w-full h-full min-w-0">
+          <div className="min-w-0 shrink-0 flex flex-col justify-center">
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight">Visão geral</h1>
+            <p className="text-zinc-400 text-xs sm:text-sm mt-1 inline-flex items-center gap-2 min-w-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {data?.periodLabel || "Carregando"}
+                {data && data.fromKey !== data.toKey ? ` (${data.fromKey.split("-").reverse().join("/")} a ${data.toKey.split("-").reverse().join("/")})` : ""}
+                {data?.updatedAt ? ` · atualizado às ${data.updatedAt}` : ""}
+              </span>
+            </p>
+          </div>
+          <div className="flex items-center gap-2 min-w-0">
+            <DashboardDateFilter
+              value={filter}
+              onChange={setFilter}
+              fromKey={data?.fromKey}
+              toKey={data?.toKey}
+              disabled={loading && !data}
+            />
             <button
               type="button"
               onClick={() => load(filter, true)}
               disabled={refreshing || loading}
               aria-label="Atualizar dados"
               title="Atualizar dados"
-              className="w-9 h-9 rounded-[10px] bg-[#131316] border border-[#232328] text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer disabled:opacity-50"
+              className="shrink-0 w-[38px] h-[38px] rounded-[10px] bg-[#131316] border border-[#232328] text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin text-[#60a5fa]" : ""}`} />
             </button>
           </div>
-        }
-      />
-
-      <DashboardDateFilter
-        value={filter}
-        onChange={setFilter}
-        fromKey={data?.fromKey}
-        toKey={data?.toKey}
-        disabled={loading && !data}
-      />
+        </header>
+      </AdminPageHeader>
 
       {errorMsg && (
         <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-sm flex items-center justify-between gap-3">

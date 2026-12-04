@@ -659,3 +659,12 @@ html[data-wg-accent] .xds-accent-text { color: var(--wg-accent) !important; }
   -webkit-user-drag: none;
   user-select: none;
 }
+
+/* Rolagem lateral sem barra visível (filtros e fileiras de cards) */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

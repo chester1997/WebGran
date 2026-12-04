@@ -92,11 +92,11 @@ export function DashboardDateFilter({
     }`;
 
   return (
-    <div className="flex flex-col lg:flex-row lg:items-center gap-2">
+    <div className="flex items-center gap-2 min-w-0">
       <div
         role="group"
         aria-label="Período"
-        className="flex gap-0.5 bg-[#131316] border border-[#232328] rounded-[10px] p-[3px] overflow-x-auto custom-scrollbar"
+        className="min-w-0 flex gap-0.5 bg-[#131316] border border-[#232328] rounded-[10px] p-[3px] overflow-x-auto no-scrollbar"
       >
         {QUICK.map((q) => (
           <button
@@ -112,7 +112,7 @@ export function DashboardDateFilter({
         ))}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="shrink-0 flex items-center gap-2">
         <div ref={boxRef} className="relative">
           <button
             type="button"
@@ -126,7 +126,7 @@ export function DashboardDateFilter({
             }`}
           >
             <CalendarDays className="w-4 h-4 text-[#60a5fa]" />
-            {customLabel}
+            <span className={value.period === "custom" ? "" : "hidden sm:inline"}>{customLabel}</span>
           </button>
           {open && (
             <CalendarPopover
@@ -236,7 +236,7 @@ function CalendarPopover({
     <div
       role="dialog"
       aria-label="Escolher data"
-      className="absolute z-50 mt-2 left-0 lg:left-auto lg:right-0 w-[min(560px,calc(100vw-32px))] bg-[#141416] border border-[#2a2a2f] rounded-[12px] shadow-[0_16px_40px_rgba(0,0,0,0.6)] flex flex-col sm:flex-row overflow-hidden"
+      className="absolute z-50 mt-2 right-0 w-[min(560px,calc(100vw-32px))] bg-[#141416] border border-[#2a2a2f] rounded-[12px] shadow-[0_16px_40px_rgba(0,0,0,0.6)] flex flex-col sm:flex-row overflow-hidden"
     >
       <div className="sm:w-[150px] shrink-0 p-2 border-b sm:border-b-0 sm:border-r border-[#232328] flex sm:flex-col gap-1 overflow-x-auto">
         {presets.map((p) => (
