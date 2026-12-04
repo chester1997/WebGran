@@ -67,7 +67,7 @@ export function XdsCartButton({ product, size = "md" }: { product: XdsProduct; s
 }
 
 /** Comprar direto do card: gera o PIX na hora; pago, abre a página do produto já liberada */
-export function XdsBuyButton({ storeSlug, product, className = "" }: { storeSlug: string; product: XdsProduct; className?: string }) {
+export function XdsBuyButton({ storeSlug, product, className = "", icon = true }: { storeSlug: string; product: XdsProduct; className?: string; /** Sem ícone nas janelas que sobem (botão estreito) */ icon?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [pix, setPix] = useState<{ orderId: string; qrCode: string; qrCodeBase64: string; amount: number } | null>(null);
@@ -123,7 +123,7 @@ export function XdsBuyButton({ storeSlug, product, className = "" }: { storeSlug
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
         ) : (
           <>
-            <ShoppingBag className="w-3.5 h-3.5" strokeWidth={2.3} />
+            {icon && <ShoppingBag className="w-3.5 h-3.5" strokeWidth={2.3} />}
             {pix ? "Ver PIX" : error ? "Tentar de novo" : "Comprar"}
           </>
         )}
@@ -390,7 +390,7 @@ export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }
                         <span className="absolute left-1.5 bottom-1.5 px-1.5 py-0.5 rounded-[5px] bg-black/70 text-[11px] font-semibold text-white">{money(p.price)}</span>
                       </Link>
                       <div className="mt-1.5 flex items-center gap-1.5">
-                        <XdsBuyButton storeSlug={storeSlug} product={p} className="flex-1 min-w-0" />
+                        <XdsBuyButton storeSlug={storeSlug} product={p} className="flex-1 min-w-0" icon={false} />
                         <XdsCartButton product={p} />
                       </div>
                     </div>
