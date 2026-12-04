@@ -1,0 +1,5 @@
+﻿<svg width="34" height="34" viewBox="0 0 34 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M26.52 0H7.48C3.34891 0 0 3.34891 0 7.48V26.52C0 30.6511 3.34891 34 7.48 34H26.52C30.6511 34 34 30.6511 34 26.52V7.48C34 3.34891 30.6511 0 26.52 0Z" fill="url(#wg-logo-grad)"/>
+<path d="M24.8199 11.22H13.9399C11.5599 11.22 9.85986 12.75 9.85986 15.3C9.85986 17.85 11.5599 19.04 13.9399 19.04H15.2999C17.3399 19.04 17.6799 15.98 20.0599 15.98C22.4399 15.98 24.1399 17.34 24.1399 20.06V22.78" stroke="white" stroke-width="3.06" stroke-linecap="round" stroke-linejoin="round"/>
+<defs><linearGradient id="wg-logo-grad" x1="0" y1="0" x2="0" y2="34" gradientUnits="userSpaceOnUse"><stop stop-color="#1A4BFF"/><stop offset="1" stop-color="#031A80"/></linearGradient></defs>
+</svg>

@@ -1,0 +1,13 @@
+﻿<svg width="280" height="280" viewBox="0 0 280 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="c&#195;&#173;rculo">
+<circle cx="140" cy="140" r="140" fill="url(#paint0_radial_0_36)"/>
+<circle cx="140" cy="140" r="139.5" stroke="white" stroke-opacity="0.09"/>
+</g>
+<defs>
+<radialGradient id="paint0_radial_0_36" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(140 140) scale(140)">
+<stop stop-color="white" stop-opacity="0"/>
+<stop offset="0.8" stop-color="white" stop-opacity="0.02"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</radialGradient>
+</defs>
+</svg>

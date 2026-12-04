@@ -23,6 +23,14 @@ const nextConfig: NextConfig = {
     },
     optimizePackageImports: ["lucide-react", "drizzle-orm", "next-auth"],
   },
+  // A raiz do site é a landing page (HTML estático em /public/lp)
+  async rewrites() {
+    return {
+      beforeFiles: [{ source: "/", destination: "/lp/index.html" }],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   async headers() {
     return [
       {

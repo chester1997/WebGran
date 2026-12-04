@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WebGran — Venda conteúdos digitais. Automatize suas entregas.</title>
+  <meta name="description" content="Seu bot vende, recebe via PIX e entrega os vídeos sozinho, logo após a confirmação do pagamento. Você só acompanha as vendas.">
+  <meta name="theme-color" content="#07080b">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="WebGran">
+  <meta property="og:title" content="WebGran — Venda conteúdos digitais. Automatize suas entregas.">
+  <meta property="og:description" content="Seu bot vende, recebe via PIX e entrega os vídeos sozinho, logo após a confirmação do pagamento. Você só acompanha as vendas.">
+  <meta property="og:image" content="/lp/assets/img/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="WebGran: venda conteúdos digitais, automatize suas entregas e cresça sem mensalidade.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="/lp/assets/img/og.jpg">
+  <link rel="icon" href="/lp/favicon.svg" type="image/svg+xml">
+
+  <link rel="preload" href="/lp/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/lp/assets/fonts/Inter-Variable-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/lp/assets/img/painel-hero.webp" as="image" fetchpriority="high">
+
+  <!-- escala da composição antes do primeiro paint (evita layout shift) -->
+  <script>
+    (function () {
+      var r = document.documentElement, w = r.clientWidth || window.innerWidth;
+      r.style.setProperty('--s', Math.min(1, w / 1440));
+      r.style.setProperty('--m', Math.min(1.2, w / 390));
+      r.classList.add('js');
+    })();
+  </script>
+
+  <link rel="stylesheet" href="/lp/assets/vendor/lenis.css">
+  <link rel="stylesheet" href="/lp/assets/css/style.css">
+</head>
+<body>
+
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <!-- ============ NAV ============ -->
+  <header class="nav" data-nav>
+    <div class="nav__bar">
+      <a class="nav__brand" href="#topo" aria-label="WebGran — início">
+        <img class="nav__logo" src="/lp/assets/img/logo.svg" width="34" height="34" alt="">
+        <span class="nav__word nav__word--d"><b>Web</b><i>Gran</i></span>
+        <span class="nav__word nav__word--m">WebGran</span>
+      </a>
+
+      <nav class="nav__links" aria-label="Principal">
+        <a href="#como-funciona">Como funciona</a>
+        <a href="#recursos">Recursos</a>
+        <a href="#taxa">Taxa</a>
+        <a href="#duvidas">Dúvidas</a>
+      </nav>
+
+      <a class="btn btn--dark nav__entrar" href="/login" data-link="login"><span class="btn__label">Entrar</span></a>
+      <a class="btn btn--blue nav__criar" href="/register" data-link="cadastro"><span class="btn__shine-top" aria-hidden="true"></span><span class="btn__label">Criar conta</span></a>
+
+      <button class="nav__menu" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-mobile" data-menu-toggle>
+        <span></span><span></span><span></span>
+      </button>
+
+      <span class="nav__hl" aria-hidden="true"></span>
+    </div>
+
+    <div class="nav__panel glass" id="menu-mobile" data-menu-panel data-glow hidden>
+      <nav aria-label="Menu">
+        <a href="#como-funciona">Como funciona</a>
+        <a href="#recursos">Recursos</a>
+        <a href="#taxa">Taxa</a>
+        <a href="#duvidas">Dúvidas</a>
+        <a href="/login" data-link="login">Entrar</a>
+      </nav>
+      <a class="btn btn--blue btn--block" href="/register" data-link="cadastro"><span class="btn__shine-top" aria-hidden="true"></span><span class="btn__label">Criar conta</span><span class="btn__div" aria-hidden="true"></span><svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11L11 5M11 10V5H6"/></svg></a>
+    </div>
+  </header>
+
+  <main id="conteudo">
+
+    <!-- ============ 01 HERO ============ -->
+    <section class="hero" id="topo" aria-labelledby="hero-title">
+      <div class="hero__stage">
+
+        <!-- fundo + luzes desktop (15:2) -->
+        <div class="hero-fx hero-fx--d" aria-hidden="true">
+          <div class="hgrid"></div>
+          <div class="lx lx-luzcanto"></div>
+          <div class="fx-beam" data-beam>
+            <div class="lx lx-largo"></div>
+            <div class="lx lx-medio"></div>
+            <div class="lx lx-brilho"></div>
+            <div class="lx lx-nucleo"></div>
+          </div>
+          <div class="fx-impact" data-impact>
+            <div class="lx lx-flare"><i></i></div>
+            <div class="lx lx-imp-largo"></div>
+            <div class="lx lx-imp-medio"></div>
+            <div class="lx lx-imp-nucleo"></div>
+          </div>
+        </div>
+
+        <!-- fundo + luzes mobile (29:4) -->
+        <div class="hero-fx hero-fx--m" aria-hidden="true">
+          <div class="mguide mguide--l"></div><div class="mguide mguide--r"></div>
+          <div class="mgrid"></div>
+          <div class="lx m-luz"></div>
+          <div class="fx-beam" data-beam>
+            <div class="lx m-largo"></div>
+            <div class="lx m-medio"></div>
+            <div class="lx m-brilho"></div>
+            <div class="lx m-nucleo"></div>
+            <div class="lx m-fil" style="--x:278px;--a:.3"></div>
+            <div class="lx m-fil" style="--x:303px;--a:.25"></div>
+            <div class="lx m-fil" style="--x:266px;--a:.12"></div>
+            <div class="lx m-fil" style="--x:316px;--a:.1"></div>
+          </div>
+          <div class="fx-impact" data-impact>
+            <div class="lx m-flare"><i></i></div>
+            <div class="lx m-imp-largo"></div>
+            <div class="lx m-imp-medio"></div>
+            <div class="lx m-imp-nucleo"></div>
+          </div>
+          <canvas class="particles particles--m" data-particles="m"></canvas>
+        </div>
+
+        <!-- elementos flutuantes (só desktop) -->
+        <div class="hero-deco" aria-hidden="true">
+          <div class="frags">
+            <div class="frag"><span class="frag__box is-on"></span>PIX recebido</div>
+            <div class="frag"><span class="frag__box"></span>Conteúdo liberado</div>
+            <div class="frag"><span class="frag__box"></span>Split aplicado</div>
+          </div>
+          <div class="toolbar">
+            <span class="chip chip--icon"><svg viewBox="0 0 16 16"><path d="M8 2.6L13.33 5.6V11.6L8 14.6L2.67 11.6V5.6L8 2.6Z"/></svg></span>
+            <span class="chip chip--icon"><svg viewBox="0 0 16 16"><path d="M2.67 3.33H13.33V10.67H6L2.67 13.33V3.33Z"/></svg></span>
+            <span class="chip chip--icon"><svg viewBox="0 0 16 16"><path d="M3.27 14V7.33M7.27 14V3.33M11.27 14V9.33"/></svg></span>
+            <span class="chip chip--icon"><svg viewBox="0 0 16 16"><path d="M6.6 5.6L11.6 8.6L6.6 11.6V5.6Z"/></svg></span>
+            <span class="chip chip--icon"><svg viewBox="0 0 16 16"><path d="M3.93 8.6L7.27 11.6L13.27 4.93"/></svg></span>
+          </div>
+          <div class="fbar">
+            <span class="pill pill--on">+ Produto</span><span class="pill">Combo</span><span class="pill">PIX</span><span class="pill">Vídeo</span>
+          </div>
+        </div>
+
+        <!-- texto -->
+        <div class="hero-copy">
+          <h1 class="hero-title" id="hero-title" data-split>
+            <span class="hero-title__l">Venda conteúdos digitais.</span>
+            <span class="hero-title__l">Automatize suas entregas.</span>
+            <span class="hero-title__l hero-title__hl">Cresça sem mensalidade.</span>
+          </h1>
+          <p class="hero-sub" data-hero-in>Seu bot vende, recebe via PIX e entrega os vídeos sozinho, logo após a confirmação do pagamento. Você só acompanha as vendas.</p>
+          <div class="hero-ctas" data-hero-in>
+            <a class="btn btn--blue btn--hero" href="/register" data-link="cadastro"><span class="btn__shine-top btn__shine-top--m" aria-hidden="true"></span><span class="btn__label">Começar agora</span><span class="btn__div" aria-hidden="true"></span><svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11L11 5M11 10V5H6"/></svg></a>
+            <a class="btn btn--dark btn--hero" href="#" data-link="whatsapp"><span class="btn__label">Falar com especialista</span><span class="btn__div" aria-hidden="true"></span><svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11L11 5M11 10V5H6"/></svg></a>
+          </div>
+          <p class="hero-note" data-hero-in><span class="hero-note__dot">•</span>&nbsp; <strong>Cadastro em minutos.</strong> Sem mensalidade obrigatória.</p>
+        </div>
+
+        <!-- camadas v2 do feixe (desktop, acima do texto como no Figma) -->
+        <div class="hero-fx hero-fx--d hero-fx--top" aria-hidden="true">
+          <div class="fx-beam" data-beam>
+            <div class="lx lx-nevoa"></div>
+            <div class="lx lx-cam2"></div>
+            <div class="lx lx-cam3"></div>
+            <div class="lx lx-fil" style="--x:966px;--a:.25;--b:.35"></div>
+            <div class="lx lx-fil" style="--x:982px;--a:.4;--b:.56"></div>
+            <div class="lx lx-fil" style="--x:1016px;--a:.35;--b:.49"></div>
+            <div class="lx lx-fil" style="--x:1038px;--a:.18;--b:.25"></div>
+            <div class="lx lx-fil" style="--x:940px;--a:.12;--b:.17"></div>
+            <div class="lx lx-fil" style="--x:1064px;--a:.1;--b:.14"></div>
+            <div class="lx lx-origem"></div>
+          </div>
+          <div class="fx-impact" data-impact>
+            <div class="lx lx-baselarga"></div>
+            <div class="lx lx-faixa"></div>
+            <div class="lx lx-nucleobase"></div>
+          </div>
+          <div class="lx lx-cantoesq"></div>
+          <canvas class="particles particles--d" data-particles="d"></canvas>
+        </div>
+
+        <!-- painel (WebP) + contorno de luz -->
+        <div class="hero-panel" data-panel>
+          <div class="hero-panel__tilt" data-panel-tilt>
+            <img class="hero-panel__img" src="/lp/assets/img/painel-hero.webp" width="1200" height="742" alt="Painel do Vendedor WebGran com vendas aprovadas, valor médio por venda, pagamentos confirmados, gráfico dos últimos 30 dias e pedidos recentes" fetchpriority="high" decoding="async">
+            <span class="hero-panel__glow" aria-hidden="true"></span>
+            <span class="hero-panel__runner" aria-hidden="true"></span>
+            <span class="hero-panel__runner hero-panel__runner--blur" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <div class="hero-fx hero-fx--d hero-fx--over" aria-hidden="true">
+          <div class="lx lx-linha"></div>
+          <div class="lx lx-brilhocanto"></div>
+          <div class="hero-fade"></div>
+        </div>
+        <div class="hero-fx hero-fx--m hero-fx--over" aria-hidden="true">
+          <div class="lx m-faixa"></div>
+          <div class="m-fade"></div>
+          <div class="m-cobertura"></div>
+          <div class="lx m-luztexto"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ============ 02 PROBLEMA (7:2 · 32:3) ============ -->
+    <section class="sec" id="problema" aria-labelledby="t-problema" style="--sh:860px;--msh:1700px">
+      <div class="st">
+        <div class="tex d-only" aria-hidden="true" style="--cx:720px;--cy:129px;--rx:423.5px;--ry:252.9px"></div>
+        <div class="gd" aria-hidden="true"></div>
+        <div class="lx lz a m-only" aria-hidden="true" style="--L:-120px;--T:200px;--W:630px;--H:700px;--c:rgba(30,75,255,.12);--b:50px"></div>
+        <div class="lab"><span>O PROBLEMA</span></div>
+
+        <h2 class="h2 a" id="t-problema" data-split style="--L:240px;--T:104px;--mL:20px;--mT:76px;--mW:350px">Sua loja cresceu,<br> <span class="mu">mas a operação<br class="mbr"> continua manual?</span></h2>
+        <p class="sub a" data-reveal style="--L:240px;--T:222px;--W:600px;--mL:20px;--mT:186px;--mW:350px">Grupo de Telegram, PIX conferido no olho e vídeo enviado um a um. Com 20 pedidos por dia funciona. Com 150, vira gargalo.</p>
+
+        <!-- card 1 · entregas manuais -->
+        <article class="pc a hov" data-reveal data-glow data-anim="entregas" style="--L:240px;--T:300px;--W:304px;--H:460px;--mL:20px;--mT:287px;--mW:350px;--mH:425px">
+          <div class="mk" aria-hidden="true">
+            <div class="pn a" style="--L:15px;--T:17px;--W:272px;--H:270px"></div>
+            <p class="big a" style="--L:27px;--T:39px" data-hm="160">2h40</p>
+            <p class="cap a" style="--L:27px;--T:131px">por dia só conferindo PIX<br>e enviando vídeo</p>
+            <div class="sq a" style="--L:27px;--T:195px" data-squares></div>
+          </div>
+          <h3 class="pc__t a">Entregas manuais</h3>
+          <p class="pc__d a" style="--mW:300px">80 pedidos × 2 minutos cada. Tempo que deveria ir para divulgar e vender mais.</p>
+        </article>
+
+        <!-- card 2 · mensagens sem fim -->
+        <article class="pc a hov" data-reveal data-glow data-anim="mensagens" style="--L:568px;--T:300px;--W:304px;--H:460px;--mL:20px;--mT:726px;--mW:350px;--mH:448px">
+          <div class="mk" aria-hidden="true">
+            <div class="pn a" style="--L:51px;--T:17px;--W:200px;--H:270px"></div>
+            <div class="row a" style="--L:25px;--T:39px">
+              <span class="tile"><img src="/lp/assets/img/icons/glyph-dim.svg" alt=""></span>
+              <b>Já paguei, cadê o vídeo?</b><small>Cliente • 14:02</small><img class="drag" src="/lp/assets/img/icons/drag.svg" alt="">
+            </div>
+            <div class="row row--on a" style="--L:25px;--T:113px">
+              <b>Fiz o PIX faz 10 min…</b><small>Cliente • 14:05</small><img class="drag" src="/lp/assets/img/icons/drag.svg" alt="">
+            </div>
+            <div class="tile-on a" style="--L:15px;--T:117px"><i><img src="/lp/assets/img/icons/glyph.svg" alt=""></i></div>
+            <div class="row row--dim a" style="--L:25px;--T:187px">
+              <span class="tile"><img src="/lp/assets/img/icons/glyph-dim.svg" alt=""></span>
+              <b>Me manda o ep. 12?</b><small>Cliente • 14:09</small><img class="drag" src="/lp/assets/img/icons/drag.svg" alt="">
+            </div>
+            <img class="cur a" src="/lp/assets/img/icons/cursor-w.svg" alt="" style="--L:237px;--T:159px;--W:26px;--H:28px">
+            <span class="badge a" style="--L:231px;--T:27px" data-badge>+37</span>
+          </div>
+          <h3 class="pc__t a">Mensagens sem fim</h3>
+          <p class="pc__d a" style="--mW:322px">Cada comprador depende de uma resposta sua para receber o que já pagou.</p>
+        </article>
+
+        <!-- card 3 · custo fixo -->
+        <article class="pc a hov" data-reveal data-glow data-anim="custo" style="--L:896px;--T:300px;--W:304px;--H:460px;--mL:20px;--mT:1188px;--mW:350px;--mH:448px">
+          <div class="mk" aria-hidden="true">
+            <div class="pn a" style="--L:15px;--T:17px;--W:272px;--H:270px"></div>
+            <p class="mono a" style="--L:27px;--T:45px">MENSALIDADE FIXA</p>
+            <div class="fld a" style="--L:27px;--T:69px"><span style="left:13px">todo mês, vendendo ou não</span></div>
+            <p class="mono a" style="--L:27px;--T:135px;color:#7fb0ff">WEBGRAN</p>
+            <div class="fld a" style="--L:27px;--T:159px"><i class="fld__fill" data-fill></i><span style="left:11px;color:#fff;font-weight:600">R$ 0,50</span><span style="left:103px;color:#8b90a0">só quando vende</span></div>
+            <p class="zero a" style="--L:27px;--T:225px" data-zero>R$ 0</p>
+            <p class="cap a" style="--L:115px;--T:245px">de mensalidade</p>
+          </div>
+          <h3 class="pc__t a">Custo fixo todo mês</h3>
+          <p class="pc__d a" style="--mW:294px">Planos mensais cobram até nos meses fracos. No WebGran o custo acompanha suas vendas.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ 03 COMO FUNCIONA (7:207 · 32:208) ============ -->
+    <section class="sec" id="como-funciona" aria-labelledby="t-como" style="--sh:1676px;--msh:2067px">
+      <div class="st">
+        <div class="gd" aria-hidden="true"></div>
+        <div class="lab"><span>COMO FUNCIONA</span></div>
+
+        <h2 class="h2 h2--c a" id="t-como" data-split style="--L:0px;--T:100px;--W:1440px;--mL:20px;--mT:76px;--mW:350px">Da compra à entrega,<br> <span class="mu">sem você no meio.</span></h2>
+        <p class="sub sub--c a" data-reveal style="--L:440px;--T:222px;--W:560px;--mL:20px;--mT:154px;--mW:350px">Você organiza a loja uma vez. A cada venda, o WebGran confirma o pagamento e libera o conteúdo para o comprador.</p>
+
+        <ol class="steps">
+          <!-- passo 01 · 02 -->
+          <li class="sc a hov" data-reveal data-glow data-anim="passo1" style="--L:240px;--T:320px;--W:960px;--H:400px;--mL:20px;--mT:259px;--mW:350px;--mH:607px">
+            <div class="sc__vw" style="--vx:-297.15px"><div class="sc__v" aria-hidden="true">
+              <div class="lx lz a" style="--L:559px;--T:119px;--W:420px;--H:320px;--c:rgba(47,107,255,.75);--b:30px"></div>
+              <div class="dev a" style="--L:479px;--T:-21px"></div>
+              <div class="cat a" style="--L:529px;--T:41px">
+                <b class="cat__h a" style="--L:25px;--T:25px">Seus produtos</b>
+                <span class="cat__s a" style="--L:25px;--T:49px">Sincronizando com a <em>sua loja</em></span>
+                <span class="ring a" style="--L:327px;--T:21px"><img src="/lp/assets/img/icons/ring.svg" alt=""><i>1/6</i></span>
+                <span class="it a" style="--L:19px;--T:95px"><span class="it__i"><img src="/lp/assets/img/icons/sync.svg" alt=""></span><span class="it__t">Combo doramas</span><img class="it__s" src="/lp/assets/img/icons/spin.svg" alt=""></span>
+                <span class="it a" style="--L:19px;--T:157px"><span class="it__i"><img src="/lp/assets/img/icons/sync.svg" alt=""></span><span class="it__t">Mini drama 1–20</span><img class="it__s" src="/lp/assets/img/icons/spin.svg" alt=""></span>
+                <span class="it it--dim a" style="--L:19px;--T:219px"><span class="it__i"><img src="/lp/assets/img/icons/sync.svg" alt=""></span><span class="it__t">Pack novelas</span><img class="it__s" src="/lp/assets/img/icons/spin.svg" alt=""></span>
+                <span class="it a" style="--L:201px;--T:95px"><span class="it__i"><img src="/lp/assets/img/icons/sync.svg" alt=""></span><span class="it__t">Dorama T1</span><img class="it__s" src="/lp/assets/img/icons/spin.svg" alt=""></span>
+                <span class="it it--on a" style="--L:201px;--T:157px"><span class="it__i"><img src="/lp/assets/img/icons/sync.svg" alt=""></span><span class="it__t">Série curta</span><img class="it__ok" src="/lp/assets/img/icons/check-dark.svg" alt=""></span>
+                <span class="it it--dim a" style="--L:201px;--T:219px"><span class="it__i"><img src="/lp/assets/img/icons/sync.svg" alt=""></span><span class="it__t">Novelinha final</span><img class="it__s" src="/lp/assets/img/icons/spin.svg" alt=""></span>
+              </div>
+            </div></div>
+            <span class="sc__fd m-only" aria-hidden="true"></span>
+            <span class="sc__dv m-only" aria-hidden="true"></span>
+            <span class="hl a" aria-hidden="true" style="--L:239px;--T:-1px;--W:480px;--mL:69px;--mW:210px"></span>
+            <span class="spill a" style="--L:47px;--T:57px;--W:115px;--mL:116.5px;--mT:294px">PASSO 01 · 02</span>
+            <h3 class="sc__t a" style="--L:47px;--T:103px;--W:360px;--mL:23px;--mT:336px;--mW:302px">Cadastre seus produtos e conecte a PushinPay</h3>
+            <p class="sc__d a" style="--L:47px;--T:189px;--W:350px;--mL:46px;--mT:396px;--mW:256px">Suba vídeos, capas e preços, monte combos e ative o PIX com split automático. Sua loja fica pronta para vender.</p>
+            <span class="chip2 a" style="--L:47px;--T:284px;--W:95.2px;--mL:81.7px;--mT:508px">Produtos</span>
+            <span class="chip2 a" style="--L:150.2px;--T:284px;--W:81.4px;--mL:184.9px;--mT:508px">Combos</span>
+            <span class="chip2 a" style="--L:239.6px;--T:284px;--W:150.4px;--mL:98.8px;--mT:546px">Split automático</span>
+          </li>
+
+          <!-- passo 03 -->
+          <li class="sc sc--r a hov" data-reveal data-glow data-anim="passo2" style="--L:240px;--T:748px;--W:960px;--H:400px;--mL:20px;--mT:882px;--mW:350px;--mH:544px">
+            <div class="sc__vw" style="--vx:-1px"><div class="sc__v" aria-hidden="true">
+              <img class="a" src="/lp/assets/img/icons/circ-520.svg" alt="" style="--L:-11px;--T:-51px;--W:520px;--H:520px">
+              <img class="a" src="/lp/assets/img/icons/circ-400.svg" alt="" style="--L:49px;--T:9px;--W:400px;--H:400px">
+              <img class="a" src="/lp/assets/img/icons/circ-280.svg" alt="" style="--L:109px;--T:69px;--W:280px;--H:280px">
+              <div class="lx lz a" style="--L:98px;--T:-51px;--W:320px;--H:300px;--c:rgba(30,75,255,.65);--b:25px"></div>
+              <img class="shield a" src="/lp/assets/img/icons/escudo.svg" alt="" style="--L:139px;--T:92px;--W:220px;--H:250px">
+              <span class="bub a" style="--L:329px;--T:19px;--z:62px"><img src="/lp/assets/img/icons/cart.svg" alt="" style="width:26px"></span>
+              <span class="bub a" style="--L:119px;--T:71px;--z:52px"><img src="/lp/assets/img/icons/diamond.svg" alt="" style="width:22px"></span>
+              <span class="bub a" style="--L:39px;--T:139px;--z:34px;--o:.8"><img src="/lp/assets/img/icons/cart.svg" alt="" style="width:14px"></span>
+              <span class="bub a" style="--L:429px;--T:119px;--z:44px"><img src="/lp/assets/img/icons/diamond.svg" alt="" style="width:18px"></span>
+              <span class="bub a" style="--L:399px;--T:299px;--z:30px;--o:.6"><img src="/lp/assets/img/icons/cart.svg" alt="" style="width:13px"></span>
+              <div class="vpill a" style="--L:84px;--T:175px">
+                <span class="vpill__av"><img src="/lp/assets/img/icons/glyph-35.svg" alt=""></span>
+                <span class="vpill__lp"><img src="/lp/assets/img/icons/lupa.svg" alt=""></span>
+                <span class="vpill__t">Verificando<br>pagamento PIX</span>
+              </div>
+              <div class="apill a" style="--L:145px;--T:267px;--W:208px"><img src="/lp/assets/img/icons/ok-circle.svg" alt=""><span>Pagamento aprovado</span></div>
+            </div></div>
+            <span class="sc__fd m-only" aria-hidden="true"></span>
+            <span class="sc__dv m-only" aria-hidden="true"></span>
+            <span class="hl a" aria-hidden="true" style="--L:239px;--T:-1px;--W:480px;--mL:69px;--mW:210px"></span>
+            <span class="spill a" style="--L:559px;--T:57px;--W:80px;--mL:134px;--mT:294px">PASSO 03</span>
+            <h3 class="sc__t a" style="--L:559px;--T:103px;--W:360px;--mL:23px;--mT:336px;--mW:302px">O cliente paga via PIX</h3>
+            <p class="sc__d a" style="--L:559px;--T:154px;--W:350px;--mL:23px;--mT:371px;--mW:302px">O gateway confirma o pagamento e o WebGran identifica a venda automaticamente. Sem conferir comprovante.</p>
+            <span class="chip2 a" style="--L:559px;--T:249px;--W:60.7px;--mL:43.75px;--mT:483px">PIX</span>
+            <span class="chip2 a" style="--L:627.7px;--T:249px;--W:191.8px;--mL:112.45px;--mT:483px">Confirmação automática</span>
+          </li>
+
+          <!-- passo 04 -->
+          <li class="sc a hov" data-reveal data-glow data-anim="passo3" style="--L:240px;--T:1176px;--W:960px;--H:400px;--mL:20px;--mT:1442px;--mW:350px;--mH:559px">
+            <div class="sc__vw" style="--vx:-297.15px"><div class="sc__v" aria-hidden="true">
+              <div class="grid3 a" style="--L:439px;--T:-1px;--W:520px;--H:400px"></div>
+              <div class="lx lz a" style="--L:559px;--T:-121px;--W:320px;--H:240px;--c:rgba(127,176,255,.9);--c2:rgba(47,107,255,0);--b:25px"></div>
+              <span class="lx beam a" style="--L:689px;--T:-1px"></span>
+              <div class="bk a" style="--L:509px;--T:235px"><b>R$ 49,90</b></div>
+              <div class="wc a" style="--L:479px;--T:69px">
+                <i class="wc__bar"></i><i class="wc__ref"></i>
+                <span class="wc__l">Conteúdo liberado</span>
+                <b class="wc__ep">Ep. 1–20</b>
+                <span class="wc__pl"><img src="/lp/assets/img/icons/play.svg" alt=""></span>
+              </div>
+              <div class="apill apill--t a" style="--L:739px;--T:311px;--W:176px"><span>Ver meus pedidos</span></div>
+              <img class="cur a" src="/lp/assets/img/icons/cursor.svg" alt="" style="--L:717px;--T:289px;--W:24px;--H:26px">
+            </div></div>
+            <span class="sc__fd m-only" aria-hidden="true"></span>
+            <span class="sc__dv m-only" aria-hidden="true"></span>
+            <span class="hl a" aria-hidden="true" style="--L:239px;--T:-1px;--W:480px;--mL:69px;--mW:210px"></span>
+            <span class="spill a" style="--L:47px;--T:57px;--W:80px;--mL:134px;--mT:294px">PASSO 04</span>
+            <h3 class="sc__t a" style="--L:47px;--T:103px;--W:242px;--mL:23px;--mT:336px;--mW:302px">Conteúdo liberado na hora</h3>
+            <p class="sc__d a" style="--L:47px;--T:189px;--W:280px;--mL:23px;--mT:371px;--mW:302px">Assim que o pagamento é aprovado, o comprador recebe o acesso. Você não precisa enviar nada manualmente.</p>
+            <span class="chip2 a" style="--L:47px;--T:284px;--W:164.2px;--mL:91.9px;--mT:460px">Entrega automática</span>
+            <span class="chip2 a" style="--L:219.2px;--T:284px;--W:150.4px;--mL:98.8px;--mT:498px">Sem envio manual</span>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============ 04 RECURSOS (8:2 · 33:3) ============ -->
+    <section class="sec" id="recursos" aria-labelledby="t-recursos" style="--sh:1120px;--msh:2186px">
+      <div class="st">
+        <div class="tex d-only" aria-hidden="true" style="--cx:432px;--cy:224px;--rx:423.5px;--ry:329.4px"></div>
+        <div class="gd" aria-hidden="true"></div>
+        <div class="lx lz a d-only" aria-hidden="true" style="--L:420px;--T:200px;--W:600px;--H:300px;--c:rgba(91,149,250,.25);--b:40px"></div>
+        <div class="lx lz a d-only" aria-hidden="true" style="--L:170px;--T:340px;--W:1100px;--H:700px;--c:rgba(30,75,255,.32);--b:60px"></div>
+        <div class="lx lz a m-only" aria-hidden="true" style="--L:-150px;--T:500px;--W:690px;--H:900px;--c:rgba(30,75,255,.12);--b:50px"></div>
+        <div class="lab"><span>RECURSOS</span></div>
+
+        <h2 class="h2 a" id="t-recursos" data-split style="--L:240px;--T:104px;--mL:20px;--mT:76px;--mW:350px">Tudo o que sua loja precisa,<br class="dbr"> <span class="mu">em um só painel.</span></h2>
+        <p class="sub a" data-reveal style="--L:240px;--T:222px;--W:600px;--mL:20px;--mT:154px;--mW:350px">Bot de vendas, catálogo, pagamentos e entrega automática trabalhando juntos. Você continua divulgando onde já vende.</p>
+
+        <!-- entrega automática -->
+        <article class="ec a hov" data-reveal data-glow data-anim="chat" style="--L:240px;--T:310px;--W:584px;--H:420px;--mL:20px;--mT:255px;--mW:350px;--mH:649px">
+          <div class="grp" aria-hidden="true">
+            <div class="grid4 a" style="--L:283px;--T:-1px;--W:300px;--H:420px;--mL:296px;--mT:0px"></div>
+            <img class="a" src="/lp/assets/img/icons/anel-380.svg" alt="" style="--L:247px;--T:5px;--W:380px;--H:380px;--mL:256px">
+            <img class="a" src="/lp/assets/img/icons/anel-300.svg" alt="" style="--L:287px;--T:45px;--W:300px;--H:300px;--mL:296px">
+            <img class="a" src="/lp/assets/img/icons/anel-224.svg" alt="" style="--L:325px;--T:83px;--W:224px;--H:224px;--mL:334px">
+            <div class="lx lz a" style="--L:267px;--T:45px;--W:340px;--H:300px;--c:rgba(91,149,250,.75);--b:22.5px;--mL:276px" data-halo></div>
+            <div class="lx lz a" style="--L:299px;--T:-121px;--W:300px;--H:240px;--c:rgba(201,218,255,.8);--c2:rgba(127,176,255,.4);--b:22.5px;--mL:441px;--mT:-55px"></div>
+            <div class="lx lz a" style="--L:419px;--T:119px;--W:260px;--H:300px;--c:rgba(91,149,250,.5);--b:30px"></div>
+            <i class="sbtn a" style="--L:321px;--T:127px;--H:26px"></i>
+            <i class="sbtn a" style="--L:321px;--T:165px;--H:44px"></i>
+            <i class="sbtn a" style="--L:568px;--T:151px;--H:62px"></i>
+            <div class="ph a" style="--L:323px;--T:23px;--mL:323.9px">
+              <div class="ph__sc">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-diamond.svg" alt="" style="left:4px;top:80px;rotate:30deg">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-play.svg" alt="" style="left:79px;top:131px;rotate:-7deg">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-star.svg" alt="" style="left:141.6px;top:186px;rotate:16deg">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-chat.svg" alt="" style="left:13px;top:233px;rotate:-21deg">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-circle.svg" alt="" style="left:79.4px;top:292px;rotate:2deg">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-diamond.svg" alt="" style="left:140px;top:345px;rotate:25deg">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-play.svg" alt="" style="left:149px;top:358px;rotate:-17deg">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-star.svg" alt="" style="left:78px;top:151px;rotate:11deg">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-chat.svg" alt="" style="left:148px;top:197px;rotate:-26deg">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-circle.svg" alt="" style="left:15px;top:256px;rotate:-3deg">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-diamond.svg" alt="" style="left:76.5px;top:310px;rotate:20deg">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-star.svg" alt="" style="left:14.3px;top:116px;rotate:6deg">
+                <img class="ph__bg" src="/lp/assets/img/icons/bg-chat.svg" alt="" style="left:75px;top:169px;rotate:29deg">
+                <span class="ph__time">9:41</span>
+                <img class="ph__st" src="/lp/assets/img/icons/status.svg" alt="">
+                <i class="ph__isl"></i>
+                <div class="ph__hd">
+                  <img class="ph__back" src="/lp/assets/img/icons/back.svg" alt="">
+                  <span class="ph__av"><img src="/lp/assets/img/icons/glyph-16.svg" alt=""></span>
+                  <b>Bot da Loja</b><small>bot</small>
+                  <img class="ph__dots" src="/lp/assets/img/icons/dots.svg" alt="">
+                </div>
+                <span class="ph__day" data-c>Hoje</span>
+                <div class="ph__out" data-c><span>Fiz o PIX agora</span><small>14:02</small><img src="/lp/assets/img/icons/checks.svg" alt=""></div>
+                <div class="ph__bot" data-c>
+                  <span class="cv cv--1"><i><img src="/lp/assets/img/icons/play-w.svg" alt=""></i><b>Ep. 1</b></span>
+                  <span class="cv cv--2"><i><img src="/lp/assets/img/icons/play-w.svg" alt=""></i><b>Ep. 2</b></span>
+                  <span class="cv cv--3"><i><img src="/lp/assets/img/icons/play-w.svg" alt=""></i><b>Ep. 3</b></span>
+                  <b class="ph__ok">Pagamento aprovado!</b>
+                  <span class="ph__msg">Seu Combo 3 doramas foi liberado. Bom proveito!</span>
+                  <small>14:02</small>
+                </div>
+                <span class="ph__cta" data-c><img src="/lp/assets/img/icons/play-w.svg" alt="">Assistir agora</span>
+                <span class="ph__btn" style="left:10px" data-c>Meus pedidos</span>
+                <span class="ph__btn" style="left:108px;padding-left:24.5px" data-c>Suporte</span>
+                <i class="ph__sheen"></i>
+              </div>
+            </div>
+            <i class="lx ph__refl a" style="--L:353px;--T:17px;--mL:353.9px"></i>
+            <span class="pixb a" style="--L:299px;--T:245px;--mL:544px;--mT:241px" data-float><img src="/lp/assets/img/icons/diamond.svg" alt=""></span>
+            <span class="epill a" style="--L:261px;--T:112px;--mL:294px" data-float><img src="/lp/assets/img/icons/bolt.svg" alt="">Entrega automática</span>
+            <img class="cur a" src="/lp/assets/img/icons/cursor-l.svg" alt="" style="--L:502px;--T:374px;--W:22px;--H:24px" data-cur>
+          </div>
+          <span class="ec__fd m-only" aria-hidden="true"></span>
+          <span class="hl a" aria-hidden="true" style="--L:116px;--T:-1px;--W:350px;--mL:69px;--mW:210px"></span>
+          <h3 class="ec__t a" style="--L:47px;--T:46px;--W:262px;--mL:23px;--mT:27px;--mW:302px">Entrega automática<br class="dbr"> de vídeos</h3>
+          <p class="ec__d a" style="--L:47px;--T:147px;--W:210px;--mL:23px;--mT:62px;--mW:302px">Pagamento confirmado, conteúdo liberado.<br class="dbr"> Sem conferir comprovante e sem enviar arquivo.</p>
+          <ul class="ck">
+            <li class="a" style="--L:47px;--T:249px;--mL:59.5px;--mT:149px"><i></i>Compra</li>
+            <li class="a" style="--L:47px;--T:283px;--mL:157.5px;--mT:149px;--o:.85"><i></i>PIX confirmado</li>
+            <li class="a" style="--L:47px;--T:317px;--mL:97.5px;--mT:179px;--o:.7"><i></i>Conteúdo liberado</li>
+          </ul>
+        </article>
+
+        <!-- gestão centralizada -->
+        <article class="bc bc--sc a hov" data-reveal data-glow data-anim="gestao" style="--L:848px;--T:310px;--W:352px;--H:420px;--mL:20px;--mT:918px">
+          <div aria-hidden="true">
+            <div class="grid4 grid4--g a" style="--L:-1px;--T:-1px;--W:352px;--H:280px"></div>
+            <div class="lx lz a" style="--L:39px;--T:-91px;--W:280px;--H:240px;--c:rgba(47,107,255,.6);--b:28px"></div>
+            <span class="lx beam a" style="--L:175px;--T:-1px;--H:90px"></span>
+            <span class="lx beamw a" style="--L:145px;--T:-1px"></span>
+            <div class="bp a" style="--L:45px;--T:43px"></div>
+            <div class="sp a" style="--L:23px;--T:27px">
+              <span class="sp__lg"><img src="/lp/assets/img/icons/glyph-16.svg" alt=""></span>
+              <b class="sp__h">Painel do Vendedor</b>
+              <span class="sp__30">30D</span>
+              <i class="sp__ln"></i>
+              <img class="sp__ok" src="/lp/assets/img/icons/ok-blue.svg" alt="">
+              <span class="sp__l">Vendas aprovadas</span>
+              <b class="sp__v" data-count="1248.90" data-decimals="2" data-prefix="R$ ">R$ 1.248,90</b>
+              <span class="sp__n">18 vendas</span>
+              <span class="sp__dl">+12%</span>
+              <svg class="sp__ch" viewBox="0 0 272 78" width="272" height="78" aria-hidden="true">
+                <defs>
+                  <linearGradient id="gA" x1="0" y1="8" x2="0" y2="78" gradientUnits="userSpaceOnUse"><stop stop-color="#3B82F6" stop-opacity=".45"/><stop offset="1" stop-color="#3B82F6" stop-opacity="0"/></linearGradient>
+                  <linearGradient id="gL" x1="0" y1="0" x2="272" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#3B6BFF" stop-opacity=".4"/><stop offset=".55" stop-color="#7FB0FF" stop-opacity=".7"/><stop offset="1" stop-color="#C9DAFF"/></linearGradient>
+                </defs>
+                <path d="M0 26H272M0 52H272" stroke="#fff" stroke-opacity=".06" stroke-dasharray="3 4"/>
+                <path class="sp__area" d="M0 66C20 64 30 58 48 60C66 62 74 48 94 50C114 52 122 40 142 42C162 44 170 30 190 24C206 19 214 28 232 20C246 14 258 10 272 8V78H0V66Z" fill="url(#gA)"/>
+                <path class="sp__line" pathLength="1" d="M0 66C20 64 30 58 48 60C66 62 74 48 94 50C114 52 122 40 142 42C162 44 170 30 190 24C206 19 214 28 232 20C246 14 258 10 272 8" fill="none" stroke="url(#gL)" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <i class="sp__vl"></i>
+              <img class="sp__dot" src="/lp/assets/img/icons/chart-dot.svg" alt="">
+              <span class="sp__tt"><span>Hoje</span><b>R$ 189,70</b></span>
+            </div>
+            <span class="hl a" style="--L:69.4px;--T:-1px;--W:211.2px"></span>
+            <img class="cur a" src="/lp/assets/img/icons/cursor-l.svg" alt="" style="--L:275px;--T:193px;--W:22px;--H:24px">
+          </div>
+          <h3 class="bc__t a" style="--L:27px;--T:299px;--mL:24px;--mT:297px;--mW:302px">Gestão centralizada</h3>
+          <p class="bc__d a" style="--L:27px;--T:331px;--W:290px;--mL:24px;--mT:331px;--mW:302px">Produtos, vendas e clientes no mesmo painel. Sem pasta, planilha e grupo espalhados.</p>
+        </article>
+
+        <!-- produtos e combos -->
+        <article class="bc bc--sc a hov" data-reveal data-glow data-anim="produtos" style="--L:240px;--T:754px;--W:352px;--H:320px;--mL:20px;--mT:1349.6px">
+          <div aria-hidden="true">
+            <div class="grid4 grid4--g a" style="--L:-1px;--T:-1px;--W:352px;--H:210px"></div>
+            <div class="lx lz a" style="--L:59px;--T:-121px;--W:240px;--H:240px;--c:rgba(47,107,255,.5);--b:24px"></div>
+            <div class="row row--on row--p a" style="--L:33px;--T:17px;--W:294px">
+              <b>Combo 3 doramas</b><small>3 produtos • 1 taxa</small><em style="left:214px;color:#b9ccff">R$ 49,90</em>
+            </div>
+            <div class="tile-on a" style="--L:16.6px;--T:21px"><i><img src="/lp/assets/img/icons/glyph.svg" alt=""></i></div>
+            <div class="row row--p a" style="--L:23px;--T:83px;--W:304px">
+              <span class="tile"><img src="/lp/assets/img/icons/glyph-dim.svg" alt=""></span>
+              <b>Mini drama • Ep. 1 ao 20</b><small>Produto individual</small><em style="left:227px">R$ 19,90</em>
+            </div>
+            <div class="row row--p a" style="--L:23px;--T:145px;--W:304px;--o:.35">
+              <span class="tile"><img src="/lp/assets/img/icons/glyph-dim.svg" alt=""></span>
+              <b>Pack novelinhas</b><small>Combo</small><em style="left:225px">R$ 29,90</em>
+            </div>
+            <img class="cur a" src="/lp/assets/img/icons/cursor-w.svg" alt="" style="--L:287px;--T:55px;--W:26px;--H:28px">
+            <span class="hl a" style="--L:69.4px;--T:-1px;--W:211.2px"></span>
+          </div>
+          <h3 class="bc__t a" style="--L:27px;--T:217px;--mL:24px;--mT:215.8px;--mW:302px">Produtos e combos</h3>
+          <p class="bc__d a" style="--L:27px;--T:249px;--W:296px;--mL:24px;--mT:249.8px;--mW:302px">Venda individual ou em combo. Um pedido com vários itens gera uma única taxa.</p>
+        </article>
+
+        <!-- split -->
+        <article class="bc a hov" data-reveal data-glow data-anim="split" style="--L:616px;--T:754px;--W:584px;--H:320px;--mL:20px;--mT:1681.8px;--mW:350px;--mH:440px">
+          <div aria-hidden="true">
+            <div class="grid4 grid4--g a" style="--L:259px;--T:-1px;--W:324px;--H:200px;--mL:85px"></div>
+            <div class="lx lz a" style="--L:271px;--T:-111px;--W:300px;--H:220px;--c:rgba(47,107,255,.6);--b:30px;--mL:29px"></div>
+            <span class="lx beamw a d-only" style="--L:393px;--T:-1px;--H:17.6px"></span>
+            <div class="vd a" style="--L:27px;--T:66px;--mL:23px;--mT:31px"><span>VENDA VIA PIX</span><b>R$ 49,90</b></div>
+            <svg class="flx a d-only" style="--L:191px;--T:66px;--W:102px;--H:110px" viewBox="0 0 102 110" aria-hidden="true">
+              <path class="flx__a" pathLength="1" d="M6 40C51 40 51 15 96 15" stroke="#5B95FA" stroke-width="1.5" fill="none"/>
+              <path class="flx__b" d="M6 44C51 44 51 95 96 95" stroke="#5B95FA" stroke-opacity=".5" stroke-width="1.5" stroke-dasharray="3 3" fill="none"/>
+              <circle class="flx__d" cx="96" cy="15" r="3" fill="#9EC0FF"/>
+              <circle class="flx__d" cx="96" cy="95" r="3" fill="#9EC0FF"/>
+            </svg>
+            <div class="fm m-only">
+              <i class="fm__v"></i><i class="fm__h" style="top:178px"></i><i class="fm__h" style="top:246px"></i>
+              <i class="fm__s"></i><i class="fm__n" style="top:173.75px"></i><i class="fm__n" style="top:241.75px"></i>
+            </div>
+            <div class="acc acc--on a" style="--L:291px;--T:58px;--mL:61px;--mT:153px"><span>Sua conta</span><b style="left:180px">R$ 49,40</b><i class="acc__hl"></i></div>
+            <div class="acc a" style="--L:291px;--T:138px;--mL:61px;--mT:221px"><span>Taxa WebGran</span><b style="left:190px">R$ 0,50</b></div>
+            <span class="pixb pixb--s a" style="--L:179px;--T:52px;--mL:177px;--mT:17px"><img src="/lp/assets/img/icons/diamond.svg" alt=""></span>
+            <span class="hl a" style="--L:115.8px;--T:-1px;--W:350.4px;--mL:69px;--mW:210px"></span>
+          </div>
+          <h3 class="bc__t a" style="--L:27px;--T:217px;--mL:24px;--mT:305px;--mW:302px">Split automático via PushinPay</h3>
+          <p class="bc__d bc__d--15 a" style="--L:27px;--T:249px;--W:440px;--mL:47px;--mT:342.2px;--mW:256px">A taxa do WebGran é separada na hora e o restante segue direto para a sua conta no gateway.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ 05 TAXA (8:147 · 33:379) ============ -->
+    <section class="sec" id="taxa" aria-labelledby="t-taxa" style="--sh:1218px;--msh:1511px">
+      <div class="st">
+        <div class="gd" aria-hidden="true"></div>
+        <div class="lab"><span>TAXA</span></div>
+        <i class="xh d-only" aria-hidden="true" style="top:654.5px"></i>
+        <i class="xh d-only" aria-hidden="true" style="top:1082.5px"></i>
+
+        <!-- palco das placas -->
+        <div class="stg a" aria-hidden="false" style="--L:760px;--T:50px;--mL:32.76px;--mT:46px" data-stage>
+          <div class="lx lz a" aria-hidden="true" style="--L:20px;--T:20px;--W:560px;--H:460px;--c:rgba(30,75,255,.55);--b:45px"></div>
+          <i class="lx blade" aria-hidden="true"></i>
+          <img class="a" src="/lp/assets/img/icons/anel-500.svg" alt="" style="--L:50px;--T:-20px;--W:500px;--H:500px">
+          <img class="a" src="/lp/assets/img/icons/anel5-380.svg" alt="" style="--L:110px;--T:40px;--W:380px;--H:380px">
+          <img class="a" src="/lp/assets/img/icons/anel-260.svg" alt="" style="--L:170px;--T:100px;--W:260px;--H:260px">
+          <i class="lx stg__beam" aria-hidden="true"></i>
+          <div class="lx lz a" aria-hidden="true" style="--L:60px;--T:440px;--W:480px;--H:60px;--c:rgba(127,176,255,.7);--b:12px"></div>
+          <i class="lx stg__pt" aria-hidden="true" data-pts></i>
+          <div class="stg__tilt" data-tilt>
+            <img class="plq a" src="/lp/assets/img/placa-100k-prata.webp" width="332" height="418" alt="Placa de premiação WebGran 100K, prata" loading="lazy" decoding="async" style="--L:-21.5px;--T:-28.5px;--W:332px;--H:418px" data-plq>
+            <span class="tag a" style="--L:-5px;--T:360px;--W:121.6px;--mL:6px;--mT:337px;--dot:#E2A574">Próxima: 50K</span>
+            <img class="plq a" src="/lp/assets/img/placa-500k-ouro.webp" width="395" height="500" alt="Placa de premiação WebGran 500K, ouro" loading="lazy" decoding="async" style="--L:182.5px;--T:-11.1px;--W:395px;--H:500px" data-plq>
+            <img class="plq a" src="/lp/assets/img/placa-50k-bronze.webp" width="257" height="331" alt="Placa de premiação WebGran 50K, bronze" loading="lazy" decoding="async" style="--L:63.7px;--T:223.5px;--W:257px;--H:331px" data-plq>
+            <span class="tag a" style="--L:333px;--T:18px;--W:162.4px;--dot:#F3CB60">Premiações WebGran</span>
+          </div>
+        </div>
+
+        <h2 class="h2 a" id="t-taxa" data-split style="--fs:40.907px;--L:240px;--T:151px;--mL:20px;--mT:352px;--mW:350px">Sem mensalidade.<br> <span class="mu">Você paga conforme vende.</span></h2>
+        <p class="sub sub--16 a" data-reveal style="--L:240px;--T:260px;--W:460px;--mL:20px;--mT:426px;--mW:350px"><b>R$ 0,50</b> por transação realizada, independente de quantos produtos o cliente levar no mesmo pedido. Sem plano mensal obrigatório.</p>
+        <a class="btn btn--blue btn--sec a" href="/register" data-link="cadastro" data-reveal style="--L:240px;--T:360px;--W:200px;--div:149px;--arr:165px;--mL:20px;--mT:521px;--mW:350px"><span class="btn__shine-top" aria-hidden="true"></span><span class="btn__label">Começar agora</span><span class="btn__div" aria-hidden="true"></span><svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11L11 5M11 10V5H6"/></svg></a>
+        <a class="btn btn--dark btn--sec a" href="#" data-link="whatsapp" data-reveal style="--L:452px;--T:360px;--W:230px;--div:179px;--arr:195px;--mL:20px;--mT:583px;--mW:350px"><span class="btn__label">Negociar por volume</span><span class="btn__div" aria-hidden="true"></span><svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11L11 5M11 10V5H6"/></svg></a>
+
+        <!-- tabela desktop -->
+        <div class="tb a d-only" data-row="2" data-reveal style="--L:240px;--T:660px">
+          <i class="tb__hd"></i>
+          <span class="tb__th" style="left:27px">ITEM</span><span class="tb__th" style="left:429px">VALOR</span><span class="tb__th" style="left:651px">COMO FUNCIONA</span>
+          <i class="tb__cv" style="left:407px"></i><i class="tb__cv" style="left:629px"></i>
+          <i class="tb__rv" style="top:126px"></i><i class="tb__rv" style="top:278px"></i>
+          <i class="tb__hr"><i></i></i>
+          <i class="lx tb__gl" data-pulse></i>
+
+          <span class="ti ti--1" style="left:27px;top:69px"><img src="/lp/assets/img/icons/tabela-calendario.svg" alt=""></span>
+          <b class="tn" style="top:79px">Mensalidade</b>
+          <b class="tv" style="top:75.5px">R$ 0</b><span class="tc tc--g" style="left:489px;top:78px;width:62px">sempre</span>
+          <span class="td td--1" style="top:79px">Nenhum plano mensal obrigatório.</span>
+
+          <span class="ti ti--2" style="left:27px;top:145px"><img src="/lp/assets/img/icons/tabela-cifrao.svg" alt=""></span>
+          <b class="tn" style="top:155px">Taxa por transação</b>
+          <b class="tv tv--hl" style="top:147px">R$ 0,50</b><span class="tc tc--b" style="left:549px;top:154px;width:80px">por venda</span>
+          <span class="td td--2" style="top:155px">Cobrada só quando a venda acontece.</span>
+
+          <span class="ti ti--3" style="left:27px;top:221px"><img src="/lp/assets/img/icons/tabela-carrinho.svg" alt=""></span>
+          <b class="tn" style="top:231px">Pedido com vários produtos</b>
+          <b class="tv" style="top:227.5px">1 taxa</b>
+          <span class="td td--3" style="top:231px">Combo ou carrinho: uma única cobrança.</span>
+
+          <span class="ti ti--4" style="left:27px;top:297px"><img src="/lp/assets/img/icons/tabela-barras.svg" alt=""></span>
+          <b class="tn" style="top:307px">Alto volume</b>
+          <b class="tv" style="top:303.5px;color:#c9d6f5">Sob consulta</b>
+          <span class="td td--4" style="top:307px">Condições diferenciadas conforme o volume.</span>
+
+          <i class="tb__ft"></i>
+          <span class="tb__th" style="left:27px;top:384px">PAGAMENTOS</span>
+          <span class="gw" style="left:159px;top:372px;width:134px"><img src="/lp/assets/img/icons/dot-pix.svg" alt=""><b>PIX</b><span style="left:58px">Disponível</span></span>
+          <span class="gw" style="left:303px;top:372px;width:279px"><img src="/lp/assets/img/icons/dot-pix.svg" alt=""><b>PushinPay</b><span style="left:103px">Disponível · split automático</span></span>
+          <span class="gw" style="left:592px;top:372px;width:253px"><img src="/lp/assets/img/icons/dot-mp.svg" alt=""><b>Mercado Pago</b><span style="left:128px">Em implementação</span></span>
+          <i class="hl" style="left:191px;top:-1px;width:576px"></i>
+        </div>
+
+        <!-- resumo mobile -->
+        <div class="rs a m-only" data-reveal style="--L:20px;--T:675px">
+          <i class="rs__hd"></i>
+          <span class="rs__h">RESUMO DE TAXAS</span>
+          <span class="rs__tag"><img src="/lp/assets/img/icons/dot-verde.svg" alt="">Sem plano mensal</span>
+
+          <span class="ti" style="left:19px;top:64px"><img src="/lp/assets/img/icons/tabela-calendario.svg" alt=""></span>
+          <span class="rl" style="top:66px">MENSALIDADE</span>
+          <b class="rv" style="top:84px">R$ 0</b><span class="tc tc--g" style="left:136px;top:91px;width:62px">sempre</span>
+          <span class="rd" style="top:121px">Nenhum plano mensal obrigatório.</span>
+
+          <i class="rs__hr"><i></i></i>
+          <i class="lx rs__gl" data-pulse></i>
+          <span class="ti ti--b" style="left:27px;top:187px"><img src="/lp/assets/img/icons/tabela-cifrao.svg" alt=""></span>
+          <span class="rl" style="left:79px;top:189px;color:#a9c4ff">TAXA POR TRANSAÇÃO</span>
+          <b class="rv tv--hl" style="left:78px;top:207px;font-size:36px;letter-spacing:-1.08px">R$ 0,50</b><span class="tc tc--b" style="left:217px;top:220.5px;width:80px">por venda</span>
+          <span class="rd" style="left:79px;top:257px;width:242px;color:#afc0e0">Cobrada só quando a venda acontece.</span>
+
+          <span class="ti" style="left:19px;top:323px"><img src="/lp/assets/img/icons/tabela-carrinho.svg" alt=""></span>
+          <span class="rl" style="top:325px">PEDIDO COM VÁRIOS PRODUTOS</span>
+          <b class="rv" style="top:343px">1 taxa</b>
+          <span class="rd" style="top:380px">Combo ou carrinho: uma única cobrança.</span>
+          <i class="rs__dv"></i>
+
+          <span class="ti" style="left:19px;top:434px"><img src="/lp/assets/img/icons/tabela-barras.svg" alt=""></span>
+          <span class="rl" style="top:436px">ALTO VOLUME</span>
+          <b class="rv" style="top:454px;color:#c9d6f5">Sob consulta</b>
+          <span class="rd" style="top:491px">Condições diferenciadas por volume.</span>
+
+          <i class="rs__ft"></i>
+          <span class="rl" style="left:19px;top:549px">PAGAMENTOS</span>
+          <span class="gw" style="left:19px;top:571px;width:134px"><img src="/lp/assets/img/icons/dot-pix.svg" alt=""><b>PIX</b><span style="left:58px">Disponível</span></span>
+          <span class="gw" style="left:19px;top:617px;width:279px"><img src="/lp/assets/img/icons/dot-pix.svg" alt=""><b>PushinPay</b><span style="left:103px">Disponível · split automático</span></span>
+          <span class="gw" style="left:19px;top:663px;width:253px"><img src="/lp/assets/img/icons/dot-mp.svg" alt=""><b>Mercado Pago</b><span style="left:128px">Em implementação</span></span>
+          <i class="hl" style="left:69px;top:-1px;width:210px"></i>
+        </div>
+
+        <p class="note a" style="--L:240px;--T:1106px;--mL:20px;--mT:1411px;--mW:350px">Taxa operacional do WebGran. Tarifas do gateway seguem o contrato com o próprio gateway.</p>
+      </div>
+    </section>
+
+    <!-- ============ 06 FAQ + CTA + RODAPÉ (9:2 · 34:3) ============ -->
+    <div class="sec sec--end" style="--sh:1666px;--msh:2146.4px">
+      <div class="st">
+        <div class="tex d-only" aria-hidden="true" style="--cx:720px;--cy:1032.9px;--rx:423.5px;--ry:490px"></div>
+        <div class="gd" aria-hidden="true"></div>
+
+        <section class="blk" id="duvidas" aria-labelledby="t-faq">
+          <div class="lab"><span>DÚVIDAS</span></div>
+          <h2 class="h2 a" id="t-faq" data-split style="--fs:42px;--L:240px;--T:104px;--mL:20px;--mT:76px;--mW:350px">O que perguntam<br> <span class="mu">antes de começar.</span></h2>
+          <p class="sub sub--14 a" data-reveal style="--L:240px;--T:216px;--W:300px;--mL:20px;--mT:152px;--mW:350px">Não achou sua dúvida? Fale com a gente pelo <a href="#" data-link="whatsapp">WhatsApp</a>.</p>
+
+          <div class="fq a" data-faq data-reveal style="--L:600px;--T:96px;--W:600px;--mL:20px;--mT:226px;--mW:350px">
+            <div class="fq__i is-open">
+              <h3><button class="fq__q" type="button" id="fq1" aria-expanded="true" aria-controls="fa1">O WebGran tem mensalidade?<i class="fq__ic" aria-hidden="true"></i></button></h3>
+              <div class="fq__a" id="fa1" role="region" aria-labelledby="fq1"><div><p>Não. Você paga apenas R$ 0,50 por transação realizada, sem plano mensal obrigatório. Um pedido com vários produtos gera uma única taxa.</p></div></div>
+            </div>
+            <div class="fq__i">
+              <h3><button class="fq__q" type="button" id="fq2" aria-expanded="false" aria-controls="fa2">Como funciona a entrega automática?<i class="fq__ic" aria-hidden="true"></i></button></h3>
+              <div class="fq__a" id="fa2" role="region" aria-labelledby="fq2"><div><p>[Resposta a definir]</p></div></div>
+            </div>
+            <div class="fq__i">
+              <h3><button class="fq__q" type="button" id="fq3" aria-expanded="false" aria-controls="fa3">Quais gateways estão disponíveis?<i class="fq__ic" aria-hidden="true"></i></button></h3>
+              <div class="fq__a" id="fa3" role="region" aria-labelledby="fq3"><div><p>[Resposta a definir]</p></div></div>
+            </div>
+            <div class="fq__i">
+              <h3><button class="fq__q" type="button" id="fq4" aria-expanded="false" aria-controls="fa4">Preciso de conhecimento técnico?<i class="fq__ic" aria-hidden="true"></i></button></h3>
+              <div class="fq__a" id="fa4" role="region" aria-labelledby="fq4"><div><p>[Resposta a definir]</p></div></div>
+            </div>
+            <div class="fq__i">
+              <h3><button class="fq__q" type="button" id="fq5" aria-expanded="false" aria-controls="fa5">Posso continuar divulgando no Telegram e WhatsApp?<i class="fq__ic" aria-hidden="true"></i></button></h3>
+              <div class="fq__a" id="fa5" role="region" aria-labelledby="fq5"><div><p>[Resposta a definir]</p></div></div>
+            </div>
+            <div class="fq__i">
+              <h3><button class="fq__q" type="button" id="fq6" aria-expanded="false" aria-controls="fa6">Posso vender produtos individuais e combos?<i class="fq__ic" aria-hidden="true"></i></button></h3>
+              <div class="fq__a" id="fa6" role="region" aria-labelledby="fq6"><div><p>[Resposta a definir]</p></div></div>
+            </div>
+            <div class="fq__i">
+              <h3><button class="fq__q" type="button" id="fq7" aria-expanded="false" aria-controls="fa7">Como faço para começar?<i class="fq__ic" aria-hidden="true"></i></button></h3>
+              <div class="fq__a" id="fa7" role="region" aria-labelledby="fq7"><div><p>[Resposta a definir]</p></div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="blk blk--cta" id="comecar" aria-labelledby="t-cta">
+          <div class="lab"><span>COMECE AGORA</span></div>
+          <div class="cta a" data-reveal style="--L:240px;--T:90px;--mL:20px;--mT:72px">
+            <i class="cta__ov" aria-hidden="true"></i>
+            <i class="lx cta__bm" aria-hidden="true"></i><i class="lx cta__bm cta__bm--2" aria-hidden="true"></i>
+            <picture class="cta__img" data-float-cta>
+              <source media="(max-width: 767.98px)" srcset="/lp/assets/img/cta-robo-mobile.webp" width="350" height="251">
+              <img src="/lp/assets/img/cta-robo-desktop.webp" width="674" height="400" alt="Emblema 3D do WebGran em azul" loading="lazy" decoding="async">
+            </picture>
+            <h2 class="cta__t" id="t-cta">Sua loja digital pode<br> funcionar de um jeito<br> muito mais simples.</h2>
+            <p class="cta__p">Organize seus produtos, automatize suas entregas e tenha uma estrutura pronta para crescer junto com o seu negócio.</p>
+            <a class="btn btn--white" href="/register" data-link="cadastro"><span class="btn__label"><span class="d-only">Começar agora com o WebGran</span><span class="m-only">Começar agora</span></span><span class="btn__div" aria-hidden="true"></span><img class="btn__arrow-img" src="/lp/assets/img/icons/seta-escura.svg" alt="" aria-hidden="true"></a>
+            <i class="hl cta__hl" aria-hidden="true"></i>
+          </div>
+        </section>
+
+        <footer class="ft a" style="--L:240px;--T:1246px;--W:960px;--H:420px;--mL:0px;--mT:1500px;--mW:390px;--mH:646.4px">
+          <a class="ft__brand" href="#topo" aria-label="WebGran — voltar ao topo"><img src="/lp/assets/img/logo.svg" width="34" height="34" alt=""><span>WebGran</span></a>
+          <p class="ft__desc">Venda conteúdos digitais com entrega automática<br class="dbr"> e sem mensalidade obrigatória.</p>
+          <nav class="ft__col a" aria-label="Navegue" style="--L:400px;--T:40px;--mL:20px;--mT:167.4px">
+            <b>Navegue</b>
+            <ul><li><a href="#como-funciona">Como funciona</a></li><li><a href="#recursos">Recursos</a></li><li><a href="#taxa">Taxa</a></li><li><a href="#duvidas">Dúvidas</a></li></ul>
+          </nav>
+          <nav class="ft__col a" aria-label="Transparência" style="--L:560px;--T:40px;--mL:205px;--mT:167.4px">
+            <b>Transparência</b>
+            <ul><li><a href="#">Termos de uso</a></li><li><a href="#">Política de privacidade</a></li><li><a href="#">Política de cookies</a></li></ul>
+          </nav>
+          <div class="ft__col a" style="--L:760px;--T:40px;--mL:20px;--mT:341.4px">
+            <b>Contato</b>
+            <ul><li><a class="ph-hold" href="#" data-link="email">[E-mail oficial]</a></li><li><a class="ph-hold" href="#" data-link="whatsapp">[WhatsApp oficial]</a></li><li><a href="#" data-link="instagram">Instagram</a></li></ul>
+          </div>
+          <i class="ft__ln"></i>
+          <span class="ft__wg">WEBGRAN</span>
+          <span class="ft__rz">[Razão social • CNPJ a informar]</span>
+          <span class="ft__cp">© 2026 WebGran. Todos os direitos reservados.</span>
+          <span class="ft__wm" aria-hidden="true">WebGran</span>
+        </footer>
+      </div>
+    </div>
+
+
+  </main>
+
+  <script src="/lp/assets/vendor/gsap.min.js" defer></script>
+  <script src="/lp/assets/vendor/ScrollTrigger.min.js" defer></script>
+  <script src="/lp/assets/vendor/SplitText.min.js" defer></script>
+  <script src="/lp/assets/vendor/lenis.min.js" defer></script>
+  <script src="/lp/assets/js/main.js" defer></script>
+</body>
+</html>

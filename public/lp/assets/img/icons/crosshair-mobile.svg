@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="9" height="9" viewBox="0 0 9 9" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="crosshair" clip-path="url(#clip0_0_6)">
+<g id="Vector">
+<path d="M4.5 0V9ZM0 4.5H9Z" fill="black"/>
+<path d="M4.5 0V9M0 4.5H9" stroke="#7FA6FF" stroke-opacity="0.55"/>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_0_6">
+<rect width="9" height="9" fill="white"/>
+</clipPath>
+</defs>
+</svg>

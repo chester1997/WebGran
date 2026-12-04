@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import Image from "next/image";
 import { Mail, Lock, User, ShoppingBag, ArrowRight, Loader2, ShieldCheck, Phone, AtSign, Eye, EyeOff, LogIn, Store, KeyRound, ArrowLeft, type LucideIcon } from "lucide-react";
 import { AuthShowcase } from "./AuthShowcase";
@@ -246,13 +245,23 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
 
       <div className="relative z-10 flex min-h-[100dvh] flex-col">
         <header className="lg:absolute lg:inset-x-0 lg:top-0 lg:z-10 flex items-center justify-between gap-3 px-4 sm:px-8 h-16 lg:h-[68px] [@media(max-height:860px)]:lg:h-[52px]">
-          <Link href="/" className="flex items-center gap-2.5">
+          {/* A raiz é a landing page estática: navegação comum, não a do Next */}
+          <a href="/" className="flex items-center gap-2.5">
             <Image src="/logo-webgran-icon.png" alt="WebGran" width={34} height={34} priority className="w-[34px] h-[34px] object-contain" />
             <span className="text-[18px] font-extrabold tracking-tight">WebGran</span>
-          </Link>
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-[12px] text-zinc-500">
-            <ShieldCheck className="w-4 h-4 text-[#3b82f6]" /> Ambiente seguro
-          </span>
+          </a>
+          <div className="flex items-center gap-4">
+            <span className="hidden md:inline-flex items-center gap-1.5 text-[12px] text-zinc-500">
+              <ShieldCheck className="w-4 h-4 text-[#3b82f6]" /> Ambiente seguro
+            </span>
+            <a
+              href="/"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[8px] border border-white/10 bg-white/[0.04] text-[13px] font-medium text-zinc-200 hover:text-white hover:bg-white/[0.08] hover:border-white/20 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Voltar ao site
+            </a>
+          </div>
         </header>
 
         <main className="flex-1 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] items-center gap-10 xl:gap-16 w-full max-w-[1180px] mx-auto px-4 sm:px-8 py-4 sm:py-8 lg:py-[60px] [@media(max-height:860px)]:lg:py-[50px]">

@@ -1,0 +1,11 @@
+﻿<svg width="24" height="26" viewBox="0 0 24 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="cursor">
+<path id="Vector" d="M2 2L21 9.5L12.5 12.5L9.5 22L2 2Z" fill="url(#paint0_linear_0_51)" stroke-linejoin="round" stroke="#E3ECFF"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_51" x1="2" y1="2" x2="21.9737" y2="20.975" gradientUnits="userSpaceOnUse">
+<stop stop-color="#9EC0FF"/>
+<stop offset="1" stop-color="#2F6BF0"/>
+</linearGradient>
+</defs>
+</svg>
