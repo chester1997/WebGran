@@ -3,7 +3,7 @@
 import { createPortal } from "react-dom";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { X, ShoppingBag, Check, Loader2 } from "lucide-react";
+import { X, ShoppingBag, ShoppingCart, Check, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createCheckoutSession } from "@/app/miniapp/[slug]/cart/actions";
 import { PixPaymentModal } from "@/components/payments/PixPaymentModal";
@@ -60,14 +60,14 @@ export function XdsCartButton({ product, size = "md" }: { product: XdsProduct; s
       {inCart ? (
         <Check className={size === "sm" ? "w-3.5 h-3.5" : "w-4 h-4"} strokeWidth={2.4} />
       ) : (
-        <ShoppingBag className={size === "sm" ? "w-3.5 h-3.5" : "w-4 h-4"} strokeWidth={2.2} />
+        <ShoppingCart className={size === "sm" ? "w-3.5 h-3.5" : "w-4 h-4"} strokeWidth={2.2} />
       )}
     </button>
   );
 }
 
 /** Comprar direto do card: gera o PIX na hora; pago, abre a página do produto já liberada */
-export function XdsBuyButton({ storeSlug, product, className = "", icon = true }: { storeSlug: string; product: XdsProduct; className?: string; /** Sem ícone nas janelas que sobem (botão estreito) */ icon?: boolean }) {
+export function XdsBuyButton({ storeSlug, product, className = "", icon = true, withPrice = false }: { storeSlug: string; product: XdsProduct; className?: string; /** Sem ícone nas janelas que sobem (botão estreito) */ icon?: boolean; /** Preço dentro do botão: "Comprar · R$ 10,00" */ withPrice?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [pix, setPix] = useState<{ orderId: string; qrCode: string; qrCodeBase64: string; amount: number } | null>(null);
@@ -117,14 +117,22 @@ export function XdsBuyButton({ storeSlug, product, className = "", icon = true }
         onClick={buy}
         disabled={busy}
         title={error || undefined}
-        className={`xds-accent h-8 rounded-[7px] bg-white text-[#0d0e10] text-[12.5px] font-bold flex items-center justify-center gap-1.5 active:scale-[0.97] transition disabled:opacity-70 ${className}`}
+        className={`xds-accent h-8 rounded-[7px] bg-white text-[#0d0e10] font-bold flex items-center justify-center active:scale-[0.97] transition disabled:opacity-70 ${
+          withPrice ? "px-1.5 gap-1 text-[11.5px] tracking-[-0.01em] whitespace-nowrap overflow-hidden" : "gap-1.5 text-[12.5px]"
+        } ${className}`}
       >
         {busy ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
         ) : (
           <>
-            {icon && <ShoppingBag className="w-3.5 h-3.5" strokeWidth={2.3} />}
+            {icon && !withPrice && <ShoppingBag className="w-3.5 h-3.5 shrink-0" strokeWidth={2.3} />}
             {pix ? "Ver PIX" : error ? "Tentar de novo" : "Comprar"}
+            {withPrice && !pix && !error && (
+              <>
+                <span aria-hidden="true" className="w-px h-3 bg-current opacity-25 shrink-0" />
+                <span className="tabular-nums">{money(product.price)}</span>
+              </>
+            )}
           </>
         )}
       </button>
@@ -170,7 +178,16 @@ function XdsProductCard({
           <ProductCoverImage src={product.coverUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
         </Link>
         {cover}
-        {(variant === "overlay" || variant === "below") && (
+        {variant === "below" && (
+          <>
+            {/* Carrinho no canto superior; o preço vai para o botão Comprar */}
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[28%] bg-gradient-to-b from-black/45 to-transparent" />
+            <span className="absolute top-2 right-2">
+              <XdsCartButton product={product} size="sm" />
+            </span>
+          </>
+        )}
+        {variant === "overlay" && (
           <>
             {/* Degradê preto leve de baixo para cima, para o preço e o carrinho lerem bem sobre a capa */}
             <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
@@ -185,7 +202,7 @@ function XdsProductCard({
       </div>
       {variant === "below" && (
         <>
-          <XdsBuyButton storeSlug={storeSlug} product={product} className="mt-2 w-full" />
+          <XdsBuyButton storeSlug={storeSlug} product={product} className="mt-2 w-full" withPrice />
         </>
       )}
     </div>
