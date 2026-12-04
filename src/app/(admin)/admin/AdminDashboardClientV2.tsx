@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, RefreshCw, Loader2 } from "lucide-react";
 import AdminPageHeader from "../AdminPageHeader";
+import { DashboardDateFilter, type DashboardFilterValue } from "./DashboardDateFilter";
 import type { AdminDashboardData, AdminDashboardPeriod } from "@/lib/analytics/admin-dashboard-service";
 
 /**
@@ -11,11 +12,15 @@ import type { AdminDashboardData, AdminDashboardPeriod } from "@/lib/analytics/a
  * A sidebar do admin não é alterada.
  */
 
-const PERIODS: { id: AdminDashboardPeriod; label: string; days: number }[] = [
-  { id: "7d", label: "7 dias", days: 7 },
-  { id: "30d", label: "30 dias", days: 30 },
-  { id: "90d", label: "90 dias", days: 90 },
-];
+/** Como chamar o período anterior na comparação */
+function previousLabel(p: AdminDashboardPeriod | undefined): string {
+  if (p === "today") return "ontem até esta hora";
+  if (p === "yesterday") return "anteontem";
+  if (p === "week") return "semana passada até agora";
+  if (p === "month") return "mês passado até hoje";
+  if (p === "lastMonth") return "mês anterior";
+  return "período anterior";
+}
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const int = (v: number) => Math.round(v).toLocaleString("pt-BR");
@@ -32,14 +37,17 @@ export function formatAxisValue(value: number, money: boolean): string {
 }
 
 /** Texto da comparação com o período anterior; sem "+999%" quando o anterior foi zero. */
-export function describeChange(changePercent: number | null | undefined): { text: string; tone: "up" | "down" | "neutral" } {
+export function describeChange(
+  changePercent: number | null | undefined,
+  prev: string = "período anterior"
+): { text: string; tone: "up" | "down" | "neutral" } {
   if (changePercent === null || changePercent === undefined) {
-    return { text: "Sem período anterior para comparar", tone: "neutral" };
+    return { text: prev === "período anterior" ? "Sem período anterior para comparar" : `Sem vendas ${prev} para comparar`, tone: "neutral" };
   }
-  if (changePercent > 500) return { text: "Muito acima do período anterior", tone: "up" };
-  if (changePercent > 0) return { text: `+${pct(changePercent)} vs período anterior`, tone: "up" };
-  if (changePercent < 0) return { text: `${pct(changePercent)} vs período anterior`, tone: "down" };
-  return { text: "Igual ao período anterior", tone: "neutral" };
+  if (changePercent > 500) return { text: prev === "período anterior" ? "Muito acima do período anterior" : `Muito acima de ${prev}`, tone: "up" };
+  if (changePercent > 0) return { text: `+${pct(changePercent)} vs ${prev}`, tone: "up" };
+  if (changePercent < 0) return { text: `${pct(changePercent)} vs ${prev}`, tone: "down" };
+  return { text: prev === "período anterior" ? "Igual ao período anterior" : `Igual a ${prev}`, tone: "neutral" };
 }
 
 /** Situação do repasse da taxa de um pedido, com os mesmos grupos do serviço do dashboard. */
@@ -59,7 +67,7 @@ type RankingSort = "gmv" | "orders" | "fees";
 const card = "bg-[#131316] border border-[#232328] rounded-2xl";
 
 export default function AdminDashboardClientV2() {
-  const [period, setPeriod] = useState<AdminDashboardPeriod>("30d");
+  const [filter, setFilter] = useState<DashboardFilterValue>({ period: "today" });
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -71,12 +79,17 @@ export default function AdminDashboardClientV2() {
   const [hover, setHover] = useState<number | null>(null);
   const [sort, setSort] = useState<RankingSort>("gmv");
 
-  const load = useCallback(async (p: AdminDashboardPeriod, manual = false) => {
+  const load = useCallback(async (f: DashboardFilterValue, manual = false) => {
     if (manual) setRefreshing(true);
     else setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/admin/dashboard-stats?period=${p}`);
+      const qs = new URLSearchParams({ period: f.period });
+      if (f.period === "custom" && f.from) {
+        qs.set("from", f.from);
+        qs.set("to", f.to || f.from);
+      }
+      const res = await fetch(`/api/admin/dashboard-stats?${qs.toString()}`);
       if (!res.ok) {
         const err = await res.json().catch(() => null);
         throw new Error(err?.error || "Falha ao carregar métricas administrativas.");
@@ -91,9 +104,9 @@ export default function AdminDashboardClientV2() {
   }, []);
 
   useEffect(() => {
-    load(period);
+    load(filter);
     setHover(null);
-  }, [period, load]);
+  }, [filter, load]);
 
   const handleSync = useCallback(async () => {
     setSyncing(true);
@@ -107,15 +120,15 @@ export default function AdminDashboardClientV2() {
       }
       const json = await res.json();
       setSyncResult(json.summary);
-      await load(period, true);
+      await load(filter, true);
     } catch (err) {
       setSyncError((err as Error)?.message || "Erro desconhecido ao sincronizar.");
     } finally {
       setSyncing(false);
     }
-  }, [period, load]);
+  }, [filter, load]);
 
-  const periodDays = PERIODS.find((p) => p.id === period)?.days || 30;
+  const prevTxt = previousLabel(data?.period);
   const sp = data?.salesAndPayments;
   const fees = data?.platformFees;
   const gmv = sp?.gmvApproved ?? data?.kpis.gmv.current ?? 0;
@@ -166,21 +179,21 @@ export default function AdminDashboardClientV2() {
         {
           label: "Vendas aprovadas",
           value: brl(gmv),
-          change: describeChange(data.kpis.gmv.changePercent),
+          change: describeChange(data.kpis.gmv.changePercent, prevTxt),
           sub: `${brl(data.kpis.gmv.total)} no histórico`,
           valueClass: "text-white",
         },
         {
           label: "Receita da plataforma",
           value: brl(fees?.processedFeeTotal ?? data.kpis.processedFees.current),
-          change: describeChange(data.kpis.processedFees.changePercent),
-          sub: `${takeRate !== null ? `${pct(takeRate)} das vendas · ` : ""}${brl(data.kpis.processedFees.total)} no histórico`,
+          change: describeChange(data.kpis.processedFees.changePercent, prevTxt),
+          sub: `${fees && fees.expectedFeeTotal > fees.processedFeeTotal ? `${brl(fees.expectedFeeTotal)} previsto no período · ` : takeRate !== null ? `${pct(takeRate)} das vendas · ` : ""}${brl(data.kpis.processedFees.total)} no histórico`,
           valueClass: "text-emerald-400",
         },
         {
           label: "Pedidos pagos",
           value: int(paidOrders),
-          change: describeChange(data.kpis.paidOrders.changePercent),
+          change: describeChange(data.kpis.paidOrders.changePercent, prevTxt),
           sub: `Ticket médio ${brl(ticket)}`,
           valueClass: "text-white",
         },
@@ -215,21 +228,16 @@ export default function AdminDashboardClientV2() {
         subtitle={
           <span className="inline-flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-            Últimos {periodDays} dias{data?.updatedAt ? ` · atualizado às ${data.updatedAt}` : ""}
+            {data?.periodLabel || "Carregando"}
+            {data && data.fromKey !== data.toKey ? ` (${data.fromKey.split("-").reverse().join("/")} a ${data.toKey.split("-").reverse().join("/")})` : ""}
+            {data?.updatedAt ? ` · atualizado às ${data.updatedAt}` : ""}
           </span>
         }
         actions={
           <div className="flex items-center gap-2">
-            <div role="group" aria-label="Período" className="flex gap-0.5 bg-[#131316] border border-[#232328] rounded-[10px] p-[3px]">
-              {PERIODS.map((p) => (
-                <button key={p.id} type="button" aria-pressed={period === p.id} onClick={() => setPeriod(p.id)} className={segClass(period === p.id)}>
-                  {p.label}
-                </button>
-              ))}
-            </div>
             <button
               type="button"
-              onClick={() => load(period, true)}
+              onClick={() => load(filter, true)}
               disabled={refreshing || loading}
               aria-label="Atualizar dados"
               title="Atualizar dados"
@@ -241,13 +249,21 @@ export default function AdminDashboardClientV2() {
         }
       />
 
+      <DashboardDateFilter
+        value={filter}
+        onChange={setFilter}
+        fromKey={data?.fromKey}
+        toKey={data?.toKey}
+        disabled={loading && !data}
+      />
+
       {errorMsg && (
         <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-sm flex items-center justify-between gap-3">
           <span className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             {errorMsg}
           </span>
-          <button type="button" onClick={() => load(period)} className="text-sm font-semibold underline hover:text-white cursor-pointer">
+          <button type="button" onClick={() => load(filter)} className="text-sm font-semibold underline hover:text-white cursor-pointer">
             Tentar novamente
           </button>
         </div>

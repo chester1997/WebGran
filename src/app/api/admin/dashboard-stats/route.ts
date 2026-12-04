@@ -11,11 +11,13 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const periodParam = searchParams.get("period") || "30d";
 
-    // Validate period parameter
-    const validPeriods = ["7d", "30d", "90d"];
+    // Períodos aceitos; "custom" usa from/to (AAAA-MM-DD). Qualquer outro valor vira 30 dias.
+    const validPeriods = ["today", "yesterday", "7d", "week", "30d", "month", "lastMonth", "90d", "custom"];
     const period = validPeriods.includes(periodParam) ? periodParam : "30d";
+    const from = searchParams.get("from");
+    const to = searchParams.get("to");
 
-    const data = await AdminDashboardService.getDashboardStats(period, new Date());
+    const data = await AdminDashboardService.getDashboardStats(period, new Date(), { from, to });
 
     return NextResponse.json(data);
   } catch (error: any) {

@@ -74,7 +74,7 @@ describe("Phase 5: Admin Dashboard Stats API and Service", () => {
       const json = await res.json();
 
       expect(res.status).toBe(200);
-      expect(spy).toHaveBeenCalledWith("7d", expect.any(Date));
+      expect(spy).toHaveBeenCalledWith("7d", expect.any(Date), { from: null, to: null });
       expect(json.period).toBe("7d");
       spy.mockRestore();
     });
@@ -89,7 +89,7 @@ describe("Phase 5: Admin Dashboard Stats API and Service", () => {
       const json = await res.json();
 
       expect(res.status).toBe(200);
-      expect(spy).toHaveBeenCalledWith("30d", expect.any(Date));
+      expect(spy).toHaveBeenCalledWith("30d", expect.any(Date), { from: null, to: null });
       expect(json.period).toBe("30d");
       spy.mockRestore();
     });
