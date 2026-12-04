@@ -40,8 +40,8 @@ export function XdsHeader({
   return (
     <header
       ref={ref}
-      className={`sticky top-0 z-40 w-full transition-[background-color,box-shadow,backdrop-filter] duration-200 ${
-        scrolled ? "bg-[#0d0e10]/80 backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.55)] border-b border-white/[0.06]" : "bg-transparent border-b border-transparent"
+      className={`sticky top-0 z-40 w-full transition-[background-color,box-shadow] duration-200 ${
+        scrolled ? "bg-[#0d0e10]/95 shadow-[0_8px_24px_rgba(0,0,0,0.55)] border-b border-white/[0.06]" : "bg-transparent border-b border-transparent"
       }`}
     >
       <div className="w-full max-w-[560px] mx-auto px-4 pt-4 pb-3 flex items-center gap-2">

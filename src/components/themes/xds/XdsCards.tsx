@@ -54,7 +54,7 @@ export function XdsCartButton({ product, size = "md" }: { product: XdsProduct; s
         setAdded(true);
       }}
       className={`shrink-0 ${size === "sm" ? "w-7 h-7 rounded-[6px]" : "w-8 h-8 rounded-[7px]"} flex items-center justify-center active:scale-95 transition ${
-        inCart ? "bg-white/20 text-white backdrop-blur-md" : "xds-accent bg-white text-[#0d0e10] hover:bg-zinc-200"
+        inCart ? "bg-black/60 text-white ring-1 ring-white/25" : "xds-accent bg-white text-[#0d0e10] hover:bg-zinc-200"
       }`}
     >
       {inCart ? (
@@ -172,9 +172,9 @@ function XdsProductCard({
   variant?: "below" | "overlay" | "plain";
 }) {
   return (
-    <div className={`snap-start shrink-0 ${widthClass}`}>
+    <div className={`shrink-0 ${widthClass}`}>
       <div className={`relative w-full ${aspectClass} rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06]`}>
-        <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block active:scale-[0.98] transition-transform">
+        <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block">
           <ProductCoverImage src={product.coverUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
         </Link>
         {cover}
@@ -218,7 +218,7 @@ export function XdsPosterRow({ storeSlug, title, products, size = "small" }: { s
   return (
     <section className="w-full max-w-[560px] mx-auto">
       <XdsSectionTitle>{title}</XdsSectionTitle>
-      <div className="flex gap-2.5 overflow-x-auto no-scrollbar px-4 snap-x snap-mandatory scroll-px-4">
+      <div className="flex gap-2.5 overflow-x-auto no-scrollbar px-4 overscroll-x-contain xds-row">
         {products.map((p) => (
           <XdsProductCard
             key={p.id}
@@ -254,7 +254,10 @@ export function XdsFeatured({ storeSlug, products, seconds = 5 }: { storeSlug: s
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const onScroll = () => {
+    // Mede no máximo uma vez por quadro (sem travar o dedo)
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
       const center = el.scrollLeft + el.clientWidth / 2;
       let best = 0;
       let bestDist = Infinity;
@@ -268,8 +271,14 @@ export function XdsFeatured({ storeSlug, products, seconds = 5 }: { storeSlug: s
       });
       setIndex(best);
     };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
     el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, []);
 
   // Troca automática
@@ -302,7 +311,7 @@ export function XdsFeatured({ storeSlug, products, seconds = 5 }: { storeSlug: s
         onTouchEnd={resume}
         onMouseEnter={pause}
         onMouseLeave={resume}
-        className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory px-[16px] scroll-px-[16px]"
+        className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory px-[16px] scroll-px-[16px] overscroll-x-contain xds-row"
       >
         {products.map((p, i) => (
           <Link
@@ -367,13 +376,13 @@ export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="mt-5 h-10 px-6 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md text-[13px] font-semibold uppercase tracking-[0.15em] text-white"
+              className="mt-5 h-10 px-6 rounded-[8px] bg-black/35 hover:bg-black/50 border border-white/25 text-[13px] font-semibold uppercase tracking-[0.15em] text-white"
             >
               Detalhes
             </button>
           </div>
         </div>
-        <div className="relative -mt-16 flex gap-2.5 overflow-x-auto no-scrollbar px-4 snap-x snap-mandatory scroll-px-4">
+        <div className="relative -mt-16 flex gap-2.5 overflow-x-auto no-scrollbar px-4 overscroll-x-contain xds-row">
           {products.map((p) => (
             <XdsProductCard key={p.id} storeSlug={storeSlug} product={p} widthClass="w-[36%] max-w-[180px]" aspectClass="aspect-[2/3]" variant="plain" />
           ))}
@@ -431,7 +440,7 @@ export function XdsTop15({ storeSlug, title, products, badgeColor }: { storeSlug
   return (
     <section className="w-full max-w-[560px] mx-auto">
       <XdsSectionTitle>{title}</XdsSectionTitle>
-      <div className="flex gap-2.5 overflow-x-auto no-scrollbar px-4 snap-x snap-mandatory scroll-px-4">
+      <div className="flex gap-2.5 overflow-x-auto no-scrollbar px-4 overscroll-x-contain xds-row">
         {products.map((p, i) => (
           <XdsProductCard
             key={p.id}

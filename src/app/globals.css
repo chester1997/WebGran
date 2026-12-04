@@ -647,3 +647,15 @@ html[data-wg-accent] .xds-accent-text { color: var(--wg-accent) !important; }
 .wg-tight-corners .rounded-2xl { border-radius: 10px; }
 .wg-tight-corners .rounded-xl { border-radius: 8px; }
 .wg-tight-corners .rounded-lg { border-radius: 6px; }
+
+/* Tema XDs: fileiras de capas leves no toque (camada própria, sem repintar a página ao rolar) */
+.xds-row {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: auto;
+  contain: layout paint;
+  transform: translateZ(0);
+}
+.xds-row img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
