@@ -31,6 +31,7 @@ import {
 } from "./types";
 import { BotPicker } from "./BotPicker";
 import { FieldSelect } from "./FieldSelect";
+import { TmdbSearchButton } from "@/components/products/TmdbSearchButton";
 import { BADGE_FIELD_OPTIONS, normalizeBadgeValue } from "./badge-options";
 import { AiDescriptionButton } from "@/components/ai/AiDescriptionButton";
 import { SeasonsEpisodesEditor, useSeasonsAvailable } from "./SeasonsEpisodesEditor";
@@ -563,9 +564,22 @@ export function ProductDetailsStep({
 
           {/* Nome do produto */}
           <div data-error={Boolean(errors.title)}>
-            <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
-              Nome do produto
-            </label>
+            <div className="flex items-end justify-between gap-2 mb-1.5">
+              <label className="block text-[12px] font-medium text-[#a1a1aa]">Nome do produto</label>
+              <TmdbSearchButton
+                initialQuery={state.title}
+                onPick={(p) => {
+                  setState((prev) => ({
+                    ...prev,
+                    title: p.title,
+                    description: p.description || prev.description,
+                    imageUrl: p.imageUrl || prev.imageUrl,
+                  }));
+                  clearError("title");
+                  clearError("imageUrl");
+                }}
+              />
+            </div>
             <input
               type="text"
               value={state.title}

@@ -32,6 +32,7 @@ import { BotPicker } from "./BotPicker";
 import { CarouselOption, carouselsForBots, expandCarouselSelection, isCarouselSelected, toggleCarouselSelection, carouselsByBot } from "../ProductCarouselsPicker";
 import { updateProductAction, getProductVisibilitiesAction } from "../actions";
 import { FieldSelect } from "./FieldSelect";
+import { TmdbSearchButton } from "@/components/products/TmdbSearchButton";
 import { BADGE_FIELD_OPTIONS, normalizeBadgeValue } from "./badge-options";
 
 export interface EditProductModalV2Props {
@@ -709,9 +710,18 @@ export function EditProductModalV2({
             <div className="space-y-3.5">
               {/* Título */}
               <div data-error={Boolean(errors.title)}>
-                <label className="block text-[12px] font-medium text-[#a1a1aa] mb-1.5">
-                  Título
-                </label>
+                <div className="flex items-end justify-between gap-2 mb-1.5">
+                  <label className="block text-[12px] font-medium text-[#a1a1aa]">Título</label>
+                  <TmdbSearchButton
+                    initialQuery={title}
+                    onPick={(p) => {
+                      setTitle(p.title);
+                      if (p.description) setDescription(p.description);
+                      if (p.imageUrl) setImageUrl(p.imageUrl);
+                      setErrors((prev) => ({ ...prev, title: "", imageUrl: "" }));
+                    }}
+                  />
+                </div>
                 <input
                   type="text"
                   value={title}
