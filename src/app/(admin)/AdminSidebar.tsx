@@ -39,6 +39,7 @@ import {
   SolarSettingsIcon,
   SolarShop2Icon,
   SolarCupStarIcon,
+  SolarRankingIcon,
 } from "@/components/icons/solar";
 import { SolarMagicStickBoldDuotone } from "@/components/icons/solar/seller-icons";
 import { isOwnerUser } from "@/lib/bots/owner-guard";
@@ -101,6 +102,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
     { label: "Vendedores e Taxas", href: "/admin/sellers", icon: SolarUsersGroupRoundedIcon },
     { label: "Comissão da Plataforma", href: "/admin/commission", icon: SolarHandMoneyIcon },
     { label: "Relatórios", href: "/admin/reports", icon: SolarChart2Icon },
+    ...(isOwnerUser(user) ? [{ label: "Mais vendidos", href: "/admin/top-products", icon: SolarRankingIcon }] : []),
     { label: "Premiações", href: "/admin/premiacoes", icon: SolarCupStarIcon },
   ];
 

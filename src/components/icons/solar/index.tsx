@@ -601,3 +601,28 @@ export function SolarCupStarIcon({
     </svg>
   );
 }
+
+/** Pódio (ranking) — mesmo traço duotone dos demais ícones Solar */
+export function SolarRankingIcon({
+  size = 16,
+  className,
+  ...props
+}: SolarIconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+      {...props}
+    >
+      <path d="M10 9.75C10 8.7835 10.7835 8 11.75 8H12.25C13.2165 8 14 8.7835 14 9.75V21.25H10V9.75Z" />
+      <path opacity=".5" d="M3 14.75C3 13.7835 3.7835 13 4.75 13H8.5V21.25H4.75C3.7835 21.25 3 20.4665 3 19.5V14.75Z" />
+      <path opacity=".5" d="M15.5 11.75H19.25C20.2165 11.75 21 12.5335 21 13.5V19.5C21 20.4665 20.2165 21.25 19.25 21.25H15.5V11.75Z" />
+      <path d="M11.5 2.6C11.68 2.2 12.32 2.2 12.5 2.6L13 3.65L14.15 3.8C14.6 3.86 14.78 4.4 14.45 4.71L13.62 5.5L13.83 6.64C13.91 7.08 13.44 7.42 13.04 7.2L12 6.65L10.96 7.2C10.56 7.42 10.09 7.08 10.17 6.64L10.38 5.5L9.55 4.71C9.22 4.4 9.4 3.86 9.85 3.8L11 3.65L11.5 2.6Z" />
+    </svg>
+  );
+}
