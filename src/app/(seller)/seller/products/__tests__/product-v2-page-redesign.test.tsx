@@ -323,7 +323,7 @@ describe("ETAPA 4.1 — REDESIGN V2 DA PÁGINA DE PRODUTOS (/seller/products)", 
       );
 
       // Prod 1: Multi-bot (2 bots associados e Compartilhado)
-      expect(html).toContain("2 bots associados");
+      expect(html).toContain("2 bots");
       expect(html).toContain("Compartilhado");
 
       // Prod 2: Loja Geral

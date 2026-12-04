@@ -20,6 +20,7 @@ import {
   Search,
   RotateCcw,
   Copy,
+  GalleryHorizontal,
 } from "lucide-react";
 
 import {
@@ -254,46 +255,26 @@ export default function ProductsListClientV2({
     }
   };
 
+  // Mapa de carrosséis para mostrar em qual(is) o produto aparece
+  const carouselMap = useMemo(() => {
+    const map = new Map<string, { id: string; name: string }>();
+    (carousels || []).forEach((c: { id?: string; name?: string }) => c?.id && map.set(c.id, { id: c.id, name: c.name || "Carrossel" }));
+    return map;
+  }, [carousels]);
+
   // Renderiza o badge de entrega
   const renderDeliveryChip = (prod: EnrichedProductItem) => {
     const type = prod.deliveryType || "telegram";
     if (type === "telegram" || type === "TELEGRAM_CHAT") {
-      return (
-        <Chip
-          size="sm"
-          variant="info"
-          icon={<Send className="w-3 h-3 shrink-0" />}
-          label="Telegram"
-        />
-      );
+      return <Tag color="#60a5fa" icon={<Send />} label="Telegram" />;
     }
     if (type === "external_link" || type === "LINK") {
-      return (
-        <Chip
-          size="sm"
-          variant="warning"
-          icon={<LinkIcon className="w-3 h-3 shrink-0" />}
-          label="Link externo"
-        />
-      );
+      return <Tag color="#fbbf24" icon={<LinkIcon />} label="Link externo" />;
     }
     if (type === "video" || type === "VIDEO" || type === "product_video") {
-      return (
-        <Chip
-          size="sm"
-          variant="purple"
-          icon={<Film className="w-3 h-3 shrink-0" />}
-          label="Vídeo"
-        />
-      );
+      return <Tag color="#c084fc" icon={<Film />} label="Vídeo" />;
     }
-    return (
-      <Chip
-        size="sm"
-        variant="default"
-        label={type}
-      />
-    );
+    return <Tag color="#a1a1aa" label={type} />;
   };
 
   // Renderiza o indicador de visibilidade Multi-Bot
@@ -301,27 +282,11 @@ export default function ProductsListClientV2({
     const scope = prod.catalogScope || (prod.botId ? "BOT_SPECIFIC" : "STORE_GENERAL");
 
     if (scope === "STORE_GENERAL") {
-      return (
-        <Chip
-          size="sm"
-          variant="inactive"
-          icon={<Globe className="w-3 h-3 shrink-0 text-[#71717a]" />}
-          label="Loja Geral"
-          className="text-[11px]"
-        />
-      );
+      return <Tag color="#a1a1aa" icon={<Globe />} label="Loja Geral" />;
     }
 
     if (scope === "BOT_GENERAL") {
-      return (
-        <Chip
-          size="sm"
-          variant="purple"
-          icon={<Bot className="w-3 h-3 shrink-0 text-[#c084fc]" />}
-          label="Todos os Bots"
-          className="text-[11px]"
-        />
-      );
+      return <Tag color="#c084fc" icon={<Bot />} label="Todos os Bots" />;
     }
 
     // BOT_SPECIFIC
@@ -329,35 +294,47 @@ export default function ProductsListClientV2({
     const hasMultipleBots = visibilities.length > 1;
     const targetBot = prod.botId ? botMap.get(prod.botId) : null;
     const singleBotLabel = targetBot?.displayName || (targetBot?.username ? `@${targetBot.username}` : "Bot");
+    const allBots = visibilities
+      .map((v) => botMap.get(v.botId))
+      .filter(Boolean)
+      .map((b) => b!.displayName || `@${b!.username}`)
+      .join(", ");
 
     return (
-      <div className="flex items-center gap-1.5 flex-wrap">
+      <>
         {hasMultipleBots ? (
-          <div className="flex items-center gap-1 bg-[#3b82f6]/10 border border-[#3b82f6]/20 px-2 py-0.5 rounded-full text-[11px] font-medium text-[#60a5fa]">
-            <Bot className="w-3 h-3 shrink-0" />
-            <span>{visibilities.length} bots associados</span>
-          </div>
+          <Tag color="#60a5fa" icon={<Bot />} label={`${visibilities.length} bots`} title={allBots || undefined} />
         ) : (
-          <div className="flex items-center gap-1 bg-[#3b82f6]/10 border border-[#3b82f6]/20 px-2 py-0.5 rounded-full text-[11px] font-medium text-[#60a5fa] max-w-[130px] truncate" title={`Bot: ${singleBotLabel}`}>
-            <Bot className="w-3 h-3 shrink-0" />
-            <span className="truncate">{singleBotLabel}</span>
-          </div>
+          <Tag color="#60a5fa" icon={<Bot />} label={singleBotLabel} title={`Bot: ${singleBotLabel}`} />
         )}
-
-        {prod.sharingMode === "ALL_EXISTING" && (
-          <span className="text-[10px] text-[#4ade80] bg-[#22c55e]/10 border border-[#22c55e]/20 px-1.5 py-0.5 rounded-md font-medium">
-            Compartilhado
-          </span>
-        )}
-
+        {prod.sharingMode === "ALL_EXISTING" && <Tag color="#4ade80" label="Compartilhado" />}
         {prod.canDeliverInCurrentBot === false && (
-          <span className="text-[10px] text-[#fbbf24] bg-[#f59e0b]/10 border border-[#f59e0b]/20 px-1.5 py-0.5 rounded-md font-medium" title="Bot atual não possui permissão no canal">
-            Entrega Bloqueada
-          </span>
+          <Tag color="#fbbf24" label="Entrega Bloqueada" title="Bot atual não possui permissão no canal" />
         )}
-      </div>
+      </>
     );
   };
+
+  // Em qual carrossel o produto está
+  const renderCarouselTag = (prod: EnrichedProductItem) => {
+    const names = Array.from(
+      new Set((prod.carouselIds || []).map((id) => carouselMap.get(id)?.name).filter(Boolean) as string[])
+    );
+    if (names.length === 0) {
+      return <Tag color="#71717a" icon={<GalleryHorizontal />} label="Sem carrossel" muted />;
+    }
+    const label = names.length === 1 ? names[0] : `${names[0]} +${names.length - 1}`;
+    return <Tag color="#f59e0b" icon={<GalleryHorizontal />} label={label} title={`Carrossel: ${names.join(", ")}`} />;
+  };
+
+  const renderTags = (prod: EnrichedProductItem) => (
+    <div className="flex items-center gap-1 flex-wrap">
+      {prod.category && <Tag color="#60a5fa" label={prod.category.name} title={`Categoria: ${prod.category.name}`} />}
+      {renderDeliveryChip(prod)}
+      {renderBotVisibilityBadge(prod)}
+      {renderCarouselTag(prod)}
+    </div>
+  );
 
   return (
     <div className="space-y-6 w-full min-w-0 pb-16">
@@ -609,18 +586,8 @@ export default function ProductsListClientV2({
                       {prod.title}
                     </h3>
 
-                    {/* Linha de Categoria + Tipo de Entrega */}
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {prod.category && (
-                        <span className="text-[11px] text-[#60a5fa] bg-[#3b82f6]/10 border border-[#3b82f6]/20 px-2 py-0.5 rounded-md font-medium truncate max-w-[120px]">
-                          {prod.category.name}
-                        </span>
-                      )}
-                      {renderDeliveryChip(prod)}
-                    </div>
-
-                    {/* Escopo de Bot */}
-                    <div className="pt-0.5">{renderBotVisibilityBadge(prod)}</div>
+                    {/* Etiquetas: categoria, entrega, bot e carrossel */}
+                    {renderTags(prod)}
                   </div>
 
                   <p className="text-[#9a9aa2] text-xs leading-relaxed line-clamp-2 h-8">
@@ -701,22 +668,15 @@ export default function ProductsListClientV2({
                       ) : (
                         <Chip size="sm" variant="inactive" label="Rascunho" />
                       )}
-                      {prod.category && (
-                        <span className="text-[11px] text-[#60a5fa] bg-[#3b82f6]/10 border border-[#3b82f6]/20 px-2 py-0.5 rounded-md font-medium">
-                          {prod.category.name}
-                        </span>
-                      )}
-                      {renderDeliveryChip(prod)}
                     </div>
 
                     <p className="text-xs text-[#9a9aa2] truncate max-w-xl">
                       {prod.shortDescription || prod.description || "Nenhuma descrição informada."}
                     </p>
 
-                    <div className="flex items-center gap-3 text-[11px] text-[#71717a] flex-wrap pt-0.5">
+                    <div className="flex items-center gap-2 text-[11px] text-[#71717a] flex-wrap pt-0.5">
                       <span>Duração: {DURATION_LABELS[prod.duration || "lifetime"] || "Vitalício"}</span>
-                      <span>•</span>
-                      {renderBotVisibilityBadge(prod)}
+                      {renderTags(prod)}
                     </div>
                   </div>
                 </div>
@@ -790,3 +750,29 @@ export default function ProductsListClientV2({
   );
 }
 
+
+/** Etiqueta quadrada: caixa cinza discreta, ícone e texto na cor de destaque. */
+function Tag({
+  color,
+  label,
+  icon,
+  title,
+  muted,
+}: {
+  color: string;
+  label: string;
+  icon?: React.ReactElement<{ className?: string; style?: React.CSSProperties }>;
+  title?: string;
+  muted?: boolean;
+}) {
+  return (
+    <span
+      title={title || label}
+      className="inline-flex items-center gap-1 h-[22px] px-1.5 rounded-[4px] bg-white/[0.04] border border-white/[0.08] text-[11px] font-medium leading-none max-w-[140px]"
+      style={{ color: muted ? "#71717a" : color }}
+    >
+      {icon && React.cloneElement(icon, { className: "w-3 h-3 shrink-0", style: { color } })}
+      <span className="truncate">{label}</span>
+    </span>
+  );
+}
