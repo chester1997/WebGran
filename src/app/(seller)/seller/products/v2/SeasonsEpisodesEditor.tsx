@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Film, Folder, FolderDown, Loader2, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Film, FolderDown, Loader2, Plus, Trash2, X } from "lucide-react";
 import type { VideoItemV2 } from "./types";
-import { buildSeasonImport, cleanSeason, seasonList, sortFolders, type FolderNode } from "@/lib/videos/seasons";
+import { buildSeasonImport, cleanSeason, folderAndDescendants, seasonList, type FolderNode } from "@/lib/videos/seasons";
+import { FolderTree } from "@/components/videos/FolderTree";
+import { FieldSelect } from "./FieldSelect";
 import { listFoldersAction, videoFoldersAvailableAction } from "../../videos/folder-actions";
 
 // Uma consulta por carregamento: o editor aparece no novo produto e na edição.
@@ -189,17 +191,13 @@ function ImportFolderModal({
       .finally(() => setLoading(false));
   }, []);
 
-  const rows = useMemo(() => {
-    const out: Array<{ f: FolderNode; depth: number }> = [];
-    const walk = (parent: string | null, depth: number) => {
-      for (const f of sortFolders(folders.filter((x) => (x.parentId ?? null) === parent))) {
-        out.push({ f, depth });
-        walk(f.id, depth + 1);
-      }
-    };
-    walk(null, 0);
-    return out;
-  }, [folders]);
+  // Vídeos prontos na pasta (contando as subpastas)
+  const countReady = (id: string) => {
+    const ids = folderAndDescendants(folders, id);
+    let n = 0;
+    for (const v of library) if (v.status === "READY" && items[v.id] && ids.has(items[v.id])) n++;
+    return n;
+  };
 
   const plan = useMemo(() => {
     if (!target) return [];
@@ -222,7 +220,7 @@ function ImportFolderModal({
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="w-full max-w-lg rounded-2xl border border-white/[0.08] bg-[#171717] shadow-2xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-lg rounded-[12px] border border-white/[0.08] bg-[#171717] shadow-2xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h3 className="text-[15px] font-semibold text-white">Importar pasta da série</h3>
           <button type="button" onClick={onClose} aria-label="Fechar" className="p-1 text-[#71717a] hover:text-white"><X className="w-4 h-4" /></button>
@@ -233,34 +231,30 @@ function ImportFolderModal({
           <div className="py-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-[#71717a]" /></div>
         ) : error ? (
           <p className="text-[12.5px] text-amber-300">{error}</p>
-        ) : rows.length === 0 ? (
+        ) : folders.length === 0 ? (
           <p className="text-[12.5px] text-[#71717a]">Você ainda não tem pastas. Crie em Biblioteca de Vídeos → Nova pasta.</p>
         ) : (
-          <div className="max-h-[40vh] overflow-y-auto rounded-xl border border-[#26262a] bg-[#111113] p-1.5 space-y-0.5">
-            {rows.map(({ f, depth }) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setTarget(f.id)}
-                style={{ paddingLeft: 12 + depth * 18 }}
-                className={`w-full flex items-center gap-2 py-2 pr-3 rounded-lg text-left text-[13px] ${target === f.id ? "bg-[#3b82f6]/15 text-[#93c5fd]" : "text-[#d4d4d8] hover:bg-white/5"}`}
-              >
-                <Folder className="w-4 h-4 shrink-0" />
-                <span className="truncate">{f.name}</span>
-              </button>
-            ))}
-          </div>
+          <FolderTree
+            folders={folders}
+            selected={target}
+            onSelect={(id) => id && setTarget(id)}
+            count={(id) => countReady(id)}
+            maxHeight="40vh"
+          />
         )}
 
         {target && (
-          <div className="rounded-xl border border-[#26262a] bg-[#111113] p-3 space-y-2 text-[12.5px]">
+          <div className="rounded-[8px] border border-[#26262a] bg-[#111113] p-3 space-y-2 text-[12.5px]">
             <label className="flex items-center justify-between gap-3 text-[#a1a1aa]">
               Começar na
-              <select value={start} onChange={(e) => setStart(Number(e.target.value))} className="h-8 rounded-lg border border-[#2a2a2f] bg-[#0e0e10] px-2 text-[#f4f4f5]">
-                {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>{n}ª temporada</option>
-                ))}
-              </select>
+              <span className="w-[170px]">
+                <FieldSelect
+                  value={String(start)}
+                  onChange={(v) => setStart(Number(v))}
+                  ariaLabel="Começar na temporada"
+                  options={Array.from({ length: 20 }, (_, i) => ({ value: String(i + 1), label: `${i + 1}ª temporada` }))}
+                />
+              </span>
             </label>
             {summary.length ? (
               <p className="text-[#d4d4d8]">{summary.map(([s, c]) => `${s}ª temporada: ${c} ${c === 1 ? "episódio" : "episódios"}`).join(" · ")}</p>
@@ -271,8 +265,8 @@ function ImportFolderModal({
         )}
 
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="h-9 px-4 rounded-xl border border-[#26262a] text-[12.5px] font-semibold text-[#a1a1aa] hover:text-white">Cancelar</button>
-          <button type="button" disabled={!plan.length} onClick={() => onImport(plan)} className="h-9 px-4 rounded-xl bg-[#3b82f6] text-[12.5px] font-semibold text-white hover:bg-[#2563eb] disabled:opacity-50">
+          <button type="button" onClick={onClose} className="h-9 px-4 rounded-[8px] border border-[#26262a] text-[12.5px] font-semibold text-[#a1a1aa] hover:text-white">Cancelar</button>
+          <button type="button" disabled={!plan.length} onClick={() => onImport(plan)} className="h-9 px-4 rounded-[8px] bg-[#3b82f6] text-[12.5px] font-semibold text-white hover:bg-[#2563eb] disabled:opacity-50">
             Importar {plan.length ? `${plan.length} episódios` : ""}
           </button>
         </div>

@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { Check, ChevronRight, Folder, FolderInput, FolderPlus, Home, Loader2, Pencil, Trash2, X } from "lucide-react";
-import { childFolders, folderAndDescendants, folderPath, sortFolders, type FolderNode } from "@/lib/videos/seasons";
+import { childFolders, folderAndDescendants, folderPath, type FolderNode } from "@/lib/videos/seasons";
+import { FolderTree } from "@/components/videos/FolderTree";
 
 const MODAL_BG = "fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4";
-const MODAL = "w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#171717] shadow-2xl p-5 space-y-4";
-const INPUT = "w-full h-10 rounded-xl border border-[#26262a] bg-[#111113] px-3 text-[13px] text-[#f4f4f5] outline-none focus:border-[#3b82f6]";
-const BTN = "h-9 px-4 rounded-xl text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50";
+const MODAL = "w-full max-w-md rounded-[12px] border border-white/[0.08] bg-[#171717] shadow-2xl p-5 space-y-4";
+const INPUT = "w-full h-10 rounded-[8px] border border-[#26262a] bg-[#111113] px-3 text-[13px] text-[#f4f4f5] outline-none focus:border-[#3b82f6]";
+const BTN = "h-9 px-4 rounded-[8px] text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50";
 
 /** Quantos vídeos há na pasta, contando as subpastas. */
 export function countInFolder(folders: FolderNode[], items: Record<string, string>, folderId: string) {
@@ -183,7 +184,9 @@ export function FolderBrowser({
                 className={`group relative rounded-2xl border p-3 transition-colors cursor-pointer ${over === f.id ? "border-[#3b82f6] bg-[#3b82f6]/10" : on ? "border-[#3b82f6]/70 bg-[#3b82f6]/[0.07]" : "border-white/[0.08] bg-[#171717] hover:border-white/20"}`}
                 onClick={() => (selecting ? toggle(f.id) : onOpen(f.id))}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") (selecting ? toggle(f.id) : onOpen(f.id));
+                  if (e.key !== "Enter") return;
+                  if (selecting) toggle(f.id);
+                  else onOpen(f.id);
                 }}
                 role="button"
                 tabIndex={0}
@@ -340,33 +343,6 @@ export function MoveToFolderModal({
   blocked?: Set<string>;
 }) {
   const [target, setTarget] = useState<string | null>(current);
-  const rows = useMemo(() => {
-    const out: Array<{ f: FolderNode; depth: number }> = [];
-    const walk = (parent: string | null, depth: number) => {
-      for (const f of sortFolders(folders.filter((x) => (x.parentId ?? null) === parent))) {
-        out.push({ f, depth });
-        walk(f.id, depth + 1);
-      }
-    };
-    walk(null, 0);
-    return out;
-  }, [folders]);
-
-  const Row = ({ id, label, depth }: { id: string | null; label: string; depth: number }) => {
-    const off = !!id && !!blocked?.has(id);
-    return (
-    <button
-      type="button"
-      disabled={off}
-      onClick={() => setTarget(id)}
-      style={{ paddingLeft: 12 + depth * 18 }}
-      className={`w-full flex items-center gap-2 py-2 pr-3 rounded-lg text-left text-[13px] transition-colors ${off ? "text-[#52525b] cursor-not-allowed" : target === id ? "bg-[#3b82f6]/15 text-[#93c5fd]" : "text-[#d4d4d8] hover:bg-white/5"}`}
-    >
-      {id ? <Folder className="w-4 h-4 shrink-0" /> : <Home className="w-4 h-4 shrink-0" />}
-      <span className="truncate">{label}</span>
-    </button>
-    );
-  };
 
   return (
     <div className={MODAL_BG} onClick={onClose}>
@@ -375,13 +351,14 @@ export function MoveToFolderModal({
           <h3 className="text-[15px] font-semibold text-white">Mover {count} {kind === "folder" ? (count === 1 ? "pasta" : "pastas") : count === 1 ? "vídeo" : "vídeos"} para…</h3>
           <button type="button" onClick={onClose} aria-label="Fechar" className="p-1 text-[#71717a] hover:text-white"><X className="w-4 h-4" /></button>
         </div>
-        <div className="max-h-[50vh] overflow-y-auto rounded-xl border border-[#26262a] bg-[#111113] p-1.5 space-y-0.5">
-          <Row id={null} label="Biblioteca (sem pasta)" depth={0} />
-          {rows.map(({ f, depth }) => (
-            <Row key={f.id} id={f.id} label={f.name} depth={depth + 1} />
-          ))}
-          {rows.length === 0 && <p className="px-3 py-2 text-[12px] text-[#71717a]">Nenhuma pasta ainda. Crie uma em “Nova pasta”.</p>}
-        </div>
+        <FolderTree
+          folders={folders}
+          selected={target}
+          onSelect={setTarget}
+          rootLabel="Biblioteca (sem pasta)"
+          blocked={blocked}
+          emptyText="Nenhuma pasta ainda. Crie uma em “Nova pasta”."
+        />
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className={`${BTN} border border-[#26262a] text-[#a1a1aa] hover:text-white`}>Cancelar</button>
           <button type="button" onClick={() => onMove(target)} disabled={busy || (kind === "folder" && (target === current || (!!target && !!blocked?.has(target))))} className={`${BTN} bg-[#3b82f6] text-white hover:bg-[#2563eb]`}>
