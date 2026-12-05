@@ -186,7 +186,10 @@ export class TelegramDeliveryService {
     supportContactUrl?: string | null
   ): Promise<boolean> {
     const botService = new TelegramBotService(botToken);
-    
+    // HTML com o nome escapado: "_", "*" ou "[" no nome do produto quebravam o Markdown e a mensagem não saía
+    const esc = (v: string) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const title = esc(productTitle);
+
     let rawAppUrl = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://www.webgran.online");
     if (!rawAppUrl.startsWith("http")) rawAppUrl = `https://${rawAppUrl}`;
     if (rawAppUrl.includes("webgran.online") && !rawAppUrl.includes("www.webgran.online")) {
@@ -200,7 +203,7 @@ export class TelegramDeliveryService {
     const isWebAppLink = inviteLink.includes("/miniapp") || inviteLink.includes("access=") || inviteLink.includes("startapp=");
 
     if (deliveryFailed) {
-      msgText = `🎉 *PAGAMENTO CONFIRMADO!*\n\nSeu pagamento foi recebido.\n\n⚠️ Estamos finalizando a liberação do seu acesso.\n\nVocê não precisa pagar novamente.`;
+      msgText = `🎉 <b>PAGAMENTO CONFIRMADO!</b>\n\nSeu pagamento foi recebido.\n\n⚠️ Estamos finalizando a liberação do seu acesso.\n\nVocê não precisa pagar novamente.`;
       inlineKeyboard.push([
         { 
           text: "🔄 TENTAR LIBERAR ACESSO", 
@@ -208,14 +211,14 @@ export class TelegramDeliveryService {
         }
       ]);
     } else if (isAlreadyMember) {
-      msgText = `🎉 *PAGAMENTO CONFIRMADO!*\n\n📦 *${productTitle}*\n\nVocê já possui acesso ao conteúdo.`;
+      msgText = `🎉 <b>PAGAMENTO CONFIRMADO!</b>\n\n📦 <b>${title}</b>\n\nVocê já possui acesso ao conteúdo.`;
       inlineKeyboard.push([
         isWebAppLink 
           ? { text: "🔴 ASSISTIR AGORA", web_app: { url: inviteLink } }
           : { text: "🔴 ASSISTIR AGORA", url: inviteLink }
       ]);
     } else {
-      msgText = `🎉 *PAGAMENTO CONFIRMADO!*\n\nSeu pagamento foi identificado com sucesso.\n\n📦 *Produto:*\n${productTitle}\n\n🔐 Seu acesso foi liberado.\n\nClique abaixo para acessar:`;
+      msgText = `🎉 <b>PAGAMENTO CONFIRMADO!</b>\n\nSeu pagamento foi identificado com sucesso.\n\n📦 <b>Produto:</b>\n${title}\n\n🔐 Seu acesso foi liberado.\n\nClique abaixo para acessar:`;
       inlineKeyboard.push([
         isWebAppLink 
           ? { text: "🔴 ASSISTIR AGORA", web_app: { url: inviteLink } }
@@ -231,7 +234,14 @@ export class TelegramDeliveryService {
       ]);
     }
 
-    await botService.sendMessage(telegramUserId, msgText, { inline_keyboard: inlineKeyboard }, "Markdown");
+    try {
+      await botService.sendMessage(telegramUserId, msgText, { inline_keyboard: inlineKeyboard }, "HTML");
+    } catch (err) {
+      // Se a formatação ainda assim for recusada, manda sem formatação para o cliente não ficar sem o acesso
+      if (!/parse entities|can't parse|cant parse/i.test(String((err as Error)?.message || ""))) throw err;
+      const plain = msgText.replace(/<\/?b>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+      await botService.sendMessage(telegramUserId, plain, { inline_keyboard: inlineKeyboard });
+    }
     return true;
   }
 

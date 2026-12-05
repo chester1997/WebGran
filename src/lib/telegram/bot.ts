@@ -1,6 +1,28 @@
 import { telegramFetch } from './client';
 import { TelegramUser } from './types';
 
+/**
+ * Envia com formatação; se o Telegram recusar ("can't parse entities", ex.: "_" ou "*" no nome
+ * de um produto), reenvia o mesmo texto sem formatação para a mensagem não se perder.
+ */
+async function fetchWithParseFallback<T>(token: string, method: string, payload: any, textKey: 'text' | 'caption'): Promise<T> {
+  try {
+    return await telegramFetch<T>(token, method, payload);
+  } catch (err) {
+    const msg = String((err as Error)?.message || '');
+    if (!payload?.parse_mode || !/parse entities|can't parse|cant parse|can't find end/i.test(msg)) throw err;
+    const mode = String(payload.parse_mode).toUpperCase();
+    let text = String(payload[textKey] ?? '');
+    text = mode === 'HTML'
+      ? text.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+      : text.replace(/\\([_*`\[\]()~>#+\-=|{}.!])/g, '$1');
+    const plain = { ...payload, [textKey]: text };
+    delete plain.parse_mode;
+    console.warn(`[TelegramBot] ${method}: formatação recusada (${msg.slice(0, 80)}); reenviado sem formatação.`);
+    return telegramFetch<T>(token, method, plain);
+  }
+}
+
 export class TelegramBotService {
   private token: string;
 
@@ -46,7 +68,7 @@ export class TelegramBotService {
     };
     if (parseMode) payload.parse_mode = parseMode;
     if (linkPreviewOptions) payload.link_preview_options = linkPreviewOptions;
-    return telegramFetch(this.token, 'sendMessage', payload);
+    return fetchWithParseFallback(this.token, 'sendMessage', payload, 'text');
   }
 
   async sendPhoto(chatId: string | number, photo: string, caption?: string, replyMarkup?: any, parseMode?: string): Promise<unknown> {
@@ -57,7 +79,7 @@ export class TelegramBotService {
       reply_markup: replyMarkup
     };
     if (parseMode) payload.parse_mode = parseMode;
-    return telegramFetch(this.token, 'sendPhoto', payload);
+    return fetchWithParseFallback(this.token, 'sendPhoto', payload, 'caption');
   }
 
   async sendPhotoUpload(chatId: string | number, fileBuffer: Buffer | Uint8Array, fileName: string, caption?: string): Promise<unknown> {
@@ -250,7 +272,7 @@ export class TelegramBotService {
     };
     if (parseMode) payload.parse_mode = parseMode;
     if (linkPreviewOptions) payload.link_preview_options = linkPreviewOptions;
-    return telegramFetch(this.token, 'editMessageText', payload);
+    return fetchWithParseFallback(this.token, 'editMessageText', payload, 'text');
   }
 
   async editMessageCaption(
@@ -267,7 +289,7 @@ export class TelegramBotService {
       reply_markup: replyMarkup,
     };
     if (parseMode) payload.parse_mode = parseMode;
-    return telegramFetch(this.token, 'editMessageCaption', payload);
+    return fetchWithParseFallback(this.token, 'editMessageCaption', payload, 'caption');
   }
 
   async deleteMessage(chatId: string | number, messageId: number): Promise<boolean> {
