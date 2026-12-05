@@ -651,6 +651,8 @@ export function ProductVideosManager({
                 </div>
               ) : previewPlayback ? (
                 <ProductVideoPlayer
+                  fill
+                  syncProgress={false}
                   videoId={previewVideo.id || previewVideo.videoId}
                   playbackUrl={previewPlayback.playbackUrl}
                   directUrl={previewPlayback.directUrl}

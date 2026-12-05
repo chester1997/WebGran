@@ -51,6 +51,7 @@ import { HeaderMeta } from "@/components/layout/HeaderMeta";
 import { GenerateDeepLinkModal } from "@/components/seller/GenerateDeepLinkModal";
 import { BatchUploadQueue, BatchUploadItem } from "@/lib/upload/batch-upload-manager";
 import { FolderInput } from "lucide-react";
+import { BodyPortal } from "@/components/ui/BodyPortal";
 import type { LibraryFolders } from "@/lib/videos/folder-service";
 import { folderAndDescendants, type FolderNode } from "@/lib/videos/seasons";
 import { ConfirmDeleteFolderModal, FolderBrowser, FolderNameModal, MoveToFolderModal, countInFolder } from "./LibraryFolders";
@@ -1265,6 +1266,7 @@ export default function VideoLibraryClientV2({
         />
       )}
 
+      <BodyPortal>
       {folderNameModal && (
         <FolderNameModal
           title={folderNameModal.mode === "create" ? (currentFolder ? "Nova subpasta" : "Nova pasta") : "Renomear pasta"}
@@ -1306,6 +1308,7 @@ export default function VideoLibraryClientV2({
           onMove={(fid) => handleMoveFolders(moveFolderIds, fid)}
         />
       )}
+      </BodyPortal>
 
       {/* 5. Conteúdo: Grade, Lista ou Estado Vazio */}
       {filteredVideos.length === 0 && foldersEnabled && !searchQuery.trim() && videosList.length > 0 && activeFiltersCount === 0 ? (
@@ -1719,6 +1722,7 @@ export default function VideoLibraryClientV2({
         </Card>
       )}
 
+      <BodyPortal>
       {/* 6. Modal de Upload Multi-Arquivo (Batch) */}
       {isUploadModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
@@ -1936,43 +1940,50 @@ export default function VideoLibraryClientV2({
         </div>
       )}
 
-      {/* 8. Modal de Preview Player */}
+      {/* 8. Modal de Preview Player (por fora de tudo, com o vídeo inteiro na tela) */}
       {previewVideo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-[#121215] border border-[#26262a] w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-            <div className="px-4 py-3 border-b border-[#26262a] flex items-center justify-between bg-[#16161a]">
-              <div className="min-w-0 pr-4">
-                <h3 className="text-sm font-bold text-[#f4f4f5] truncate">{previewVideo.title}</h3>
-                <span className="text-[11px] text-[#71717a] font-mono">
-                  {formatDuration(previewVideo.durationSeconds)} • {formatFileSize(previewVideo.fileSizeBytes)}
-                </span>
-              </div>
-              <IconButton
-                size="sm"
-                variant="ghost"
-                icon={<X className="w-4 h-4 text-[#9a9aa2]" />}
-                aria-label="Fechar player"
-                onClick={() => setPreviewVideo(null)}
-              />
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 p-3 sm:p-6 bg-black/90 animate-in fade-in duration-200"
+          onClick={() => setPreviewVideo(null)}
+        >
+          <div className="w-full max-w-[1000px] flex items-center justify-between gap-3" onClick={(e) => e.stopPropagation()}>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-[#f4f4f5] truncate">{previewVideo.title}</h3>
+              <span className="text-[11px] text-[#9a9aa2] font-mono">
+                {formatDuration(previewVideo.durationSeconds)} • {formatFileSize(previewVideo.fileSizeBytes)}
+              </span>
             </div>
+            <button
+              type="button"
+              aria-label="Fechar player"
+              onClick={() => setPreviewVideo(null)}
+              className="shrink-0 w-9 h-9 rounded-[8px] border border-white/10 bg-white/[0.06] flex items-center justify-center text-[#d4d4d8] hover:text-white hover:bg-white/[0.12]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
 
-            <div className="aspect-video w-full bg-black flex items-center justify-center">
-              {isLoadingPreview ? (
-                <div className="flex flex-col items-center gap-2 text-xs text-[#9a9aa2]">
-                  <Loader2 className="w-6 h-6 animate-spin text-blue-400" />
-                  <span>Carregando reprodução segura...</span>
-                </div>
-              ) : previewPlayback?.playbackUrl ? (
-                <ProductVideoPlayer
-                  videoId={previewVideo.id}
-                  playbackUrl={previewPlayback.playbackUrl}
-                  title={previewVideo.title}
-                  directUrl={previewPlayback.directUrl}
-                />
-              ) : (
-                <p className="text-xs text-red-400">Falha ao carregar stream do vídeo.</p>
-              )}
-            </div>
+          <div
+            className="w-full max-w-[1000px] h-[min(calc(100dvh-110px),760px)] rounded-[12px] border border-white/10 bg-black overflow-hidden flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {isLoadingPreview ? (
+              <div className="flex flex-col items-center gap-2 text-xs text-[#9a9aa2]">
+                <Loader2 className="w-6 h-6 animate-spin text-blue-400" />
+                <span>Carregando reprodução segura...</span>
+              </div>
+            ) : previewPlayback?.playbackUrl ? (
+              <ProductVideoPlayer
+                fill
+                syncProgress={false}
+                videoId={previewVideo.id}
+                playbackUrl={previewPlayback.playbackUrl}
+                title={previewVideo.title}
+                directUrl={previewPlayback.directUrl}
+              />
+            ) : (
+              <p className="text-xs text-red-400">Falha ao carregar stream do vídeo.</p>
+            )}
           </div>
         </div>
       )}
@@ -2047,6 +2058,7 @@ export default function VideoLibraryClientV2({
           }}
         />
       )}
+      </BodyPortal>
 
       {/* 13. Toast de Notificações */}
       {toast && (

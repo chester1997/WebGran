@@ -14,6 +14,7 @@ import {
   Minimize,
   ArrowLeft,
   CheckCircle2,
+  Smartphone,
 } from "lucide-react";
 
 export interface WatermarkData {
@@ -36,6 +37,37 @@ export interface ProductVideoPlayerProps {
   onBack?: () => void;
   /** false = não grava o progresso na rota do Mini App (a Loja Web grava pelo onProgressUpdate). */
   syncProgress?: boolean;
+  /** Ocupa a caixa do pai (pré-visualização no painel) em vez da altura da tela */
+  fill?: boolean;
+}
+
+type ViewMode = "portrait" | "landscape";
+const VIEW_MODE_KEY = "wg_player_view_mode";
+
+function readSavedViewMode(): ViewMode | null {
+  try {
+    const v = window.localStorage.getItem(VIEW_MODE_KEY);
+    return v === "portrait" || v === "landscape" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveViewMode(v: ViewMode) {
+  try {
+    window.localStorage.setItem(VIEW_MODE_KEY, v);
+  } catch {}
+}
+
+/** Telegram fecha o Mini App com gesto vertical; com a tela deitada o gesto de arrastar vira vertical */
+function setTelegramVerticalSwipes(enabled: boolean) {
+  const wa = (window as unknown as { Telegram?: { WebApp?: Record<string, unknown> } }).Telegram?.WebApp;
+  const fn = wa?.[enabled ? "enableVerticalSwipes" : "disableVerticalSwipes"];
+  if (typeof fn === "function") {
+    try {
+      (fn as () => void).call(wa);
+    } catch {}
+  }
 }
 
 type WatermarkPosition =
@@ -69,6 +101,7 @@ export function ProductVideoPlayer({
   onProgressUpdate,
   onBack,
   syncProgress = true,
+  fill = false,
 }: ProductVideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -86,6 +119,30 @@ export function ProductVideoPlayer({
   const [isVideoVertical, setIsVideoVertical] = useState<boolean>(true); // Default to vertical 9:16
   const [showDescription, setShowDescription] = useState(false);
   const [watermarkIndex, setWatermarkIndex] = useState(0);
+  // Tela deitada (filmes, séries e doramas): escolha do cliente
+  const [landscape, setLandscape] = useState(false);
+  const [askViewMode, setAskViewMode] = useState(false);
+  const [viewport, setViewport] = useState<{ w: number; h: number } | null>(null);
+  const viewModeDecidedRef = useRef(false);
+
+  useEffect(() => {
+    if (!landscape) return;
+    const measure = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
+    setTelegramVerticalSwipes(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLandscape(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
+      window.removeEventListener("keydown", onKey);
+      setTelegramVerticalSwipes(true);
+    };
+  }, [landscape]);
 
   // Rotate watermark position every 10 seconds without interrupting video playback
   useEffect(() => {
@@ -230,8 +287,55 @@ export function ProductVideoPlayer({
     }
   };
 
+  const startPlayback = () => {
+    if (!videoRef.current) return;
+    videoRef.current
+      .play()
+      .then(() => {
+        setIsPlaying(true);
+        setIsLoading(false);
+      })
+      .catch((err) => {
+        console.warn("[VideoPlayer] Play prevented:", err);
+        setIsPlaying(false);
+      });
+  };
+
+  const chooseViewMode = (mode: ViewMode) => {
+    saveViewMode(mode);
+    setAskViewMode(false);
+    setLandscape(mode === "landscape");
+    startPlayback();
+  };
+
+  const toggleLandscape = () => {
+    const next = !landscape;
+    viewModeDecidedRef.current = true;
+    if (next && isFullscreen) {
+      const doc = document as Document & { webkitExitFullscreen?: () => void };
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else doc.webkitExitFullscreen?.();
+      setIsFullscreen(false);
+    }
+    saveViewMode(next ? "landscape" : "portrait");
+    setLandscape(next);
+  };
+
   const togglePlay = () => {
     if (!videoRef.current) return;
+    // Primeiro play de vídeo deitado num celular em pé: pergunta como assistir
+    if (!isPlaying && !viewModeDecidedRef.current) {
+      viewModeDecidedRef.current = true;
+      const phonePortrait = window.innerHeight > window.innerWidth;
+      if (!isVideoVertical && phonePortrait && !fill) {
+        const saved = readSavedViewMode();
+        if (saved === "landscape") setLandscape(true);
+        else if (!saved) {
+          setAskViewMode(true);
+          return;
+        }
+      }
+    }
     if (isPlaying) {
       videoRef.current.pause();
       setIsPlaying(false);
@@ -349,13 +453,30 @@ export function ProductVideoPlayer({
     }
   };
 
+  // Celular em pé com a tela deitada: gira o player 90° ocupando a tela toda
+  const rotated = landscape && viewport !== null && viewport.h > viewport.w;
+  const landscapeStyle: React.CSSProperties | undefined = rotated
+    ? {
+        width: viewport!.h,
+        height: viewport!.w,
+        top: "50%",
+        left: "50%",
+        transform: "translate(-50%, -50%) rotate(90deg)",
+      }
+    : undefined;
+
   return (
     <div
       ref={containerRef}
-      className={`relative w-full mx-auto bg-black text-white overflow-hidden shadow-2xl select-none flex flex-col justify-between transition-all ${
-        isFullscreen
+      style={landscapeStyle}
+      className={`w-full mx-auto bg-black text-white overflow-hidden shadow-2xl select-none flex flex-col justify-between ${
+        landscape
+          ? `fixed z-[300] rounded-none ${rotated ? "" : "inset-0 h-dvh w-screen"}`
+          : isFullscreen
           ? "fixed inset-0 z-50 rounded-none h-screen w-screen"
-          : "w-full h-dvh sm:max-w-[480px] sm:h-[min(100dvh,860px)] sm:rounded-3xl sm:border sm:border-white/10"
+          : fill
+          ? "relative h-full rounded-[12px]"
+          : "relative h-dvh sm:max-w-[480px] sm:h-[min(100dvh,860px)] sm:rounded-3xl sm:border sm:border-white/10"
       }`}
     >
       {/* Background Video Element */}
@@ -365,7 +486,7 @@ export function ProductVideoPlayer({
           poster={posterUrl}
           playsInline
           className={`w-full h-full cursor-pointer ${
-            isVideoVertical ? "object-cover" : "object-contain bg-black"
+            isVideoVertical && !landscape && !fill ? "object-cover" : "object-contain bg-black"
           }`}
           onLoadedMetadata={handleLoadedMetadata}
           onTimeUpdate={handleTimeUpdate}
@@ -449,8 +570,36 @@ export function ProductVideoPlayer({
           </div>
         )}
 
+        {/* Escolha de como assistir (primeiro play de vídeo deitado) */}
+        {askViewMode && !isLoading && !error && (
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 p-5 pointer-events-auto">
+            <div className="w-full max-w-[300px] rounded-[12px] border border-white/10 bg-[#111113] p-4 text-center shadow-2xl">
+              <p className="text-[15px] font-semibold text-white">Como quer assistir?</p>
+              <p className="mt-1 text-[12px] text-zinc-400">Dá para trocar depois no botão de girar.</p>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => chooseViewMode("portrait")}
+                  className="flex flex-col items-center gap-2 rounded-[8px] border border-white/10 bg-white/[0.04] px-2 py-3 text-[12.5px] font-semibold text-white active:bg-white/10"
+                >
+                  <Smartphone className="w-6 h-6 text-zinc-300" />
+                  Tela em pé
+                </button>
+                <button
+                  type="button"
+                  onClick={() => chooseViewMode("landscape")}
+                  className="flex flex-col items-center gap-2 rounded-[8px] border border-[#3b82f6]/50 bg-[#3b82f6]/15 px-2 py-3 text-[12.5px] font-semibold text-white active:bg-[#3b82f6]/25"
+                >
+                  <Smartphone className="w-6 h-6 rotate-90 text-[#60a5fa]" />
+                  Tela deitada
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Center Tap Play Button (When Paused & Ready) */}
-        {!isPlaying && !isLoading && !error && (
+        {!isPlaying && !isLoading && !error && !askViewMode && (
           <button
             type="button"
             onClick={togglePlay}
@@ -477,7 +626,7 @@ export function ProductVideoPlayer({
             </div>
           )}
 
-          {description && (
+          {description && !landscape && (
             <div>
               <p
                 onClick={() => setShowDescription(!showDescription)}
@@ -543,12 +692,26 @@ export function ProductVideoPlayer({
 
             <button
               type="button"
+              onClick={toggleLandscape}
+              className={`p-2.5 rounded-full text-white transition cursor-pointer border active:scale-95 ${
+                landscape ? "bg-[#3b82f6]/30 border-[#3b82f6]/60" : "bg-white/10 hover:bg-white/20 border-white/10"
+              }`}
+              title={landscape ? "Voltar a tela em pé" : "Girar tela (deitada)"}
+              aria-label={landscape ? "Voltar a tela em pé" : "Girar tela"}
+            >
+              <Smartphone className={`w-5 h-5 transition-transform ${landscape ? "" : "rotate-90"}`} />
+            </button>
+
+            {!landscape && (
+            <button
+              type="button"
               onClick={toggleFullscreen}
               className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition cursor-pointer border border-white/10 active:scale-95"
               title={isFullscreen ? "Sair da Tela Cheia" : "Tela Cheia"}
             >
               {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
             </button>
+            )}
           </div>
         </div>
       </div>
