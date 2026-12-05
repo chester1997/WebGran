@@ -39,6 +39,10 @@ export interface NewProductFormStateV2 {
 
   // Step 2 - Section 4: Mini App Showcase
   selectedCarouselIds: string[];
+  /** Carrosséis criados agora pelo formulário (todos os bots) */
+  createdCarousels?: { id: string; name: string; botId: null; status?: string }[];
+  /** Colocar no Top 15 ao salvar */
+  inTop15?: boolean;
   showViews: boolean;
   viewsCount: number;
   showFire: boolean;

@@ -29,6 +29,7 @@ import {
 import { AiDescriptionButton } from "@/components/ai/AiDescriptionButton";
 import { SeasonsEpisodesEditor, useSeasonsAvailable } from "./SeasonsEpisodesEditor";
 import { BotPicker } from "./BotPicker";
+import { NewCarouselInline, Top15Toggle } from "../CarouselQuickTools";
 import { CarouselOption, carouselsForBots, expandCarouselSelection, isCarouselSelected, toggleCarouselSelection, carouselsByBot } from "../ProductCarouselsPicker";
 import { updateProductAction, getProductVisibilitiesAction } from "../actions";
 import { FieldSelect } from "./FieldSelect";
@@ -116,8 +117,12 @@ export function EditProductModalV2({
   const [viewsCount, setViewsCount] = useState<number>(Number(product?.viewsCount || 0));
   const [showFire, setShowFire] = useState<boolean>(Boolean(product?.showFire));
   const [fireCount, setFireCount] = useState<number>(Number(product?.fireCount || 0));
+  // Carrosséis criados agora pelo formulário (todos os bots) e Top 15
+  const [createdCarousels, setCreatedCarousels] = useState<CarouselOption[]>([]);
+  const allCarousels = [...carousels, ...createdCarousels];
+  const [inTop15, setInTop15] = useState<boolean>(Boolean(product?.inTop15));
   // Cada bot tem os seus carrosséis: só os do(s) bot(s) deste produto
-  const botCarousels = carouselsForBots(carousels, catalogScope, [selectedBotId, ...selectedBotIds]);
+  const botCarousels = carouselsForBots(allCarousels, catalogScope, [selectedBotId, ...selectedBotIds]);
 
   // Delivery switcher (Part D)
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
@@ -223,6 +228,7 @@ export function EditProductModalV2({
     setStatus(product?.status === "draft" ? "draft" : "active");
     setBadge(normalizeBadgeValue(product?.badge));
     setSelectedCarouselIds(Array.isArray(product?.carouselIds) ? product.carouselIds : []);
+    setInTop15(Boolean(product?.inTop15));
     setShowViews(Boolean(product?.showViews));
     setViewsCount(Number(product?.viewsCount || 0));
     setShowFire(Boolean(product?.showFire));
@@ -278,6 +284,7 @@ export function EditProductModalV2({
       count++;
     }
 
+    if (inTop15 !== Boolean(product?.inTop15)) count++;
     if (showViews !== Boolean(product?.showViews)) count++;
     if (viewsCount !== Number(product?.viewsCount || 0)) count++;
     if (showFire !== Boolean(product?.showFire)) count++;
@@ -302,6 +309,7 @@ export function EditProductModalV2({
     status,
     badge,
     selectedCarouselIds,
+    inTop15,
     showViews,
     viewsCount,
     showFire,
@@ -540,7 +548,7 @@ export function EditProductModalV2({
       if (badge) formData.set("badge", badge);
 
       // Só carrosséis do(s) bot(s) deste produto
-      const carouselOptions = carouselsForBots(carousels, catalogScope, [selectedBotId, ...selectedBotIds]);
+      const carouselOptions = carouselsForBots(allCarousels, catalogScope, [selectedBotId, ...selectedBotIds]);
       // Só troca as marcações dos carrosséis mostrados aqui (os de outros bots ficam como estão)
       formData.set("carouselScopeIds", JSON.stringify(carouselOptions.map((c) => c.id)));
       if (selectedCarouselIds.length > 0) {
@@ -549,6 +557,7 @@ export function EditProductModalV2({
         formData.set("carouselIds_initialized", "true");
       }
 
+      if (inTop15 !== Boolean(product?.inTop15)) formData.set("top15", inTop15 ? "true" : "false");
       formData.set("showViews", showViews ? "true" : "false");
       formData.set("viewsCount", String(viewsCount || 0));
       formData.set("showFire", showFire ? "true" : "false");
@@ -1283,6 +1292,16 @@ export function EditProductModalV2({
                     Nenhum carrossel configurado na loja.
                   </p>
                 )}
+                <NewCarouselInline
+                  accent={config.cc}
+                  onCreated={(c) => {
+                    setCreatedCarousels((prev) => [...prev, c]);
+                    setSelectedCarouselIds((prev) => [...prev, c.id]);
+                  }}
+                />
+                <div className="mt-3">
+                  <Top15Toggle accent={config.cc} value={inTop15} onChange={setInTop15} />
+                </div>
               </div>
 
               {/* Indicadores da Vitrine (Mini App) */}

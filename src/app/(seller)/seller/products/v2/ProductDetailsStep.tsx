@@ -35,6 +35,7 @@ import { TmdbSearchButton } from "@/components/products/TmdbSearchButton";
 import { BADGE_FIELD_OPTIONS, normalizeBadgeValue } from "./badge-options";
 import { AiDescriptionButton } from "@/components/ai/AiDescriptionButton";
 import { SeasonsEpisodesEditor, useSeasonsAvailable } from "./SeasonsEpisodesEditor";
+import { NewCarouselInline, Top15Toggle } from "../CarouselQuickTools";
 import { CarouselOption, carouselsForBots, isCarouselSelected, toggleCarouselSelection, carouselsByBot } from "../ProductCarouselsPicker";
 
 interface ProductDetailsStepProps {
@@ -65,7 +66,7 @@ export function ProductDetailsStep({
   serverError,
 }: ProductDetailsStepProps) {
   // Cada bot tem os seus carrosséis: só os do(s) bot(s) deste produto
-  const botCarousels = carouselsForBots(carousels || [], state.catalogScope, [state.selectedBotId, ...(state.targetBotIds || [])]);
+  const botCarousels = carouselsForBots([...(carousels || []), ...(state.createdCarousels || [])], state.catalogScope, [state.selectedBotId, ...(state.targetBotIds || [])]);
   const config = DELIVERY_TYPE_CONFIG[state.deliveryType];
   // Temporadas (pastas da biblioteca): por enquanto só a conta proprietária
   const seasonsOn = useSeasonsAvailable();
@@ -971,7 +972,19 @@ export function ProductDetailsStep({
                 <p className="text-[12px] text-[#71717a] mt-2.5">
                   Você pode marcar vários carrosséis ou nenhum.
                 </p>
+                <NewCarouselInline
+                  accent={config.cc}
+                  onCreated={(c) =>
+                    setState((prev) => ({
+                      ...prev,
+                      createdCarousels: [...(prev.createdCarousels || []), { id: c.id, name: c.name, botId: null, status: "active" }],
+                      selectedCarouselIds: [...prev.selectedCarouselIds, c.id],
+                    }))
+                  }
+                />
               </div>
+
+              <Top15Toggle accent={config.cc} value={Boolean(state.inTop15)} onChange={(v) => setState((prev) => ({ ...prev, inTop15: v }))} />
 
               {/* Indicadores no card do produto */}
               <div className="pt-2 border-t border-[#26262a]/40 space-y-3">
