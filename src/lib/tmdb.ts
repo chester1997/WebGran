@@ -24,17 +24,42 @@ export function tmdbConfigured(): boolean {
   return Boolean(process.env.TMDB_READ_ACCESS_TOKEN?.trim() || process.env.TMDB_API_KEY?.trim());
 }
 
-async function tmdbGet(path: string, params: Record<string, string>): Promise<any> {
-  const token = process.env.TMDB_READ_ACCESS_TOKEN?.trim();
-  const key = process.env.TMDB_API_KEY?.trim();
-  if (!token && !key) throw new Error("TMDB_NOT_CONFIGURED");
+function clean(v: string | undefined): string {
+  return (v || "").trim().replace(/^["']|["']$/g, "").replace(/^Bearer\s+/i, "").trim();
+}
+
+/** Aceita o token (eyJ...) ou a chave v3 (32 caracteres) em qualquer uma das duas variáveis */
+function credentials(): { token: string | null; key: string | null } {
+  const values = [clean(process.env.TMDB_READ_ACCESS_TOKEN), clean(process.env.TMDB_API_KEY)].filter(Boolean);
+  const token = values.find((v) => v.startsWith("eyJ")) || null;
+  const key = values.find((v) => /^[a-f0-9]{32}$/i.test(v)) || null;
+  return { token, key };
+}
+
+async function tmdbFetch(path: string, params: Record<string, string>, auth: { token?: string; key?: string }) {
   const qs = new URLSearchParams(params);
-  if (!token && key) qs.set("api_key", key);
-  const res = await fetch(`${BASE}${path}?${qs.toString()}`, {
-    headers: { Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  if (auth.key) qs.set("api_key", auth.key);
+  return fetch(`${BASE}${path}?${qs.toString()}`, {
+    headers: { Accept: "application/json", ...(auth.token ? { Authorization: `Bearer ${auth.token}` } : {}) },
     cache: "no-store",
     signal: AbortSignal.timeout(8000),
   });
+}
+
+async function tmdbGet(path: string, params: Record<string, string>): Promise<any> {
+  const { token, key } = credentials();
+  if (!token && !key) {
+    const raw = clean(process.env.TMDB_READ_ACCESS_TOKEN) || clean(process.env.TMDB_API_KEY);
+    if (!raw) throw new Error("TMDB_NOT_CONFIGURED");
+    // Formato desconhecido: tenta como token e depois como chave
+    let res = await tmdbFetch(path, params, { token: raw });
+    if (res.status === 401) res = await tmdbFetch(path, params, { key: raw });
+    if (res.status === 401) throw new Error("TMDB_UNAUTHORIZED");
+    if (!res.ok) throw new Error(`TMDB_HTTP_${res.status}`);
+    return res.json();
+  }
+  let res = await tmdbFetch(path, params, token ? { token } : { key: key! });
+  if (res.status === 401 && token && key) res = await tmdbFetch(path, params, { key });
   if (res.status === 401) throw new Error("TMDB_UNAUTHORIZED");
   if (!res.ok) throw new Error(`TMDB_HTTP_${res.status}`);
   return res.json();

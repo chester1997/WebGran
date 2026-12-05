@@ -16,7 +16,7 @@ async function allowed(): Promise<boolean> {
 function friendly(err: unknown): string {
   const m = (err as Error)?.message || "";
   if (m === "TMDB_NOT_CONFIGURED") return "Falta a chave do TMDB (TMDB_READ_ACCESS_TOKEN) nas variáveis de ambiente.";
-  if (m === "TMDB_UNAUTHORIZED") return "A chave do TMDB foi recusada. Confira o token nas variáveis de ambiente.";
+  if (m === "TMDB_UNAUTHORIZED") return "O TMDB recusou a chave. Copie de novo o Token de Leitura (eyJ...) ou a Chave da API no TMDB, cole na Vercel sem espaços e faça o Redeploy.";
   return "Não foi possível falar com o TMDB agora. Tente de novo.";
 }
 
