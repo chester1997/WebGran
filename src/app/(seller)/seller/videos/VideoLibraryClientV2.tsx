@@ -391,22 +391,44 @@ export default function VideoLibraryClientV2({
   const handleDeleteFolder = async () => {
     if (!folderToDelete) return;
     setFolderBusy(true);
+    // A pasta, as subpastas e todos os vídeos dentro delas
+    const gone = new Set<string>([folderToDelete.id]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const f of folderData.folders) if (f.parentId && gone.has(f.parentId) && !gone.has(f.id)) { gone.add(f.id); grew = true; }
+    }
+    const videoIds = Object.entries(folderData.items).filter(([, fid]) => gone.has(fid)).map(([vid]) => vid);
+    let deleted = 0;
+    for (let i = 0; i < videoIds.length; i += 50) {
+      try {
+        const res = await fetch("/api/seller/videos/bulk-delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ videoIds: videoIds.slice(i, i + 50), force: true }),
+        });
+        const data = await res.json().catch(() => ({}));
+        deleted += Number(data?.successCount) || 0;
+      } catch {}
+    }
     const r = await deleteFolderAction(folderToDelete.id);
     setFolderBusy(false);
-    if (!r.ok) return folderFail(r.error);
-    // A pasta e as subpastas somem; os vídeos voltam para a raiz
+    if (!r.ok) {
+      if (videoIds.length) refreshData();
+      return folderFail(r.error);
+    }
     setFolderData((d) => {
-      const gone = new Set<string>([folderToDelete.id]);
-      let grew = true;
-      while (grew) {
-        grew = false;
-        for (const f of d.folders) if (f.parentId && gone.has(f.parentId) && !gone.has(f.id)) { gone.add(f.id); grew = true; }
-      }
       const items = Object.fromEntries(Object.entries(d.items).filter(([, fid]) => !gone.has(fid)));
       return { ...d, folders: d.folders.filter((f) => !gone.has(f.id)), items };
     });
+    if (videoIds.length) refreshData();
     if (currentFolder === folderToDelete.id) setCurrentFolder(folderToDelete.parentId ?? null);
-    setToast({ type: "success", message: "Pasta apagada. Os vídeos voltaram para a biblioteca." });
+    const failed = videoIds.length - deleted;
+    setToast(
+      failed > 0
+        ? { type: "error", message: `Pasta apagada com ${deleted} vídeo(s). ${failed} vídeo(s) não puderam ser apagados e ficaram na biblioteca.` }
+        : { type: "success", message: videoIds.length ? `Pasta apagada com ${deleted} vídeo(s).` : "Pasta apagada." }
+    );
     setFolderToDelete(null);
   };
 

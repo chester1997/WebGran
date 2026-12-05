@@ -307,12 +307,16 @@ export function ConfirmDeleteFolderModal({
       <div className={MODAL} onClick={(e) => e.stopPropagation()}>
         <h3 className="text-[15px] font-semibold text-white">Apagar a pasta “{folder.name}”?</h3>
         <p className="text-[13px] text-[#a1a1aa]">
-          A pasta e as subpastas somem. {count > 0 ? `Os ${count} ${count === 1 ? "vídeo volta" : "vídeos voltam"} para a raiz da biblioteca: nenhum vídeo é apagado.` : "Ela está vazia."}
+          {count > 0 ? (
+            <>A pasta, as subpastas e <b className="text-white">{count} {count === 1 ? "vídeo" : "vídeos"}</b> dentro delas serão apagados definitivamente do armazenamento. Não dá para desfazer.</>
+          ) : (
+            "A pasta e as subpastas somem. Ela está vazia."
+          )}
         </p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className={`${BTN} border border-[#26262a] text-[#a1a1aa] hover:text-white`}>Cancelar</button>
           <button type="button" onClick={onConfirm} disabled={busy} className={`${BTN} bg-red-600 text-white hover:bg-red-500`}>
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />}Apagar pasta
+            {busy && <Loader2 className="w-4 h-4 animate-spin" />}{count > 0 ? "Apagar pasta e vídeos" : "Apagar pasta"}
           </button>
         </div>
       </div>
