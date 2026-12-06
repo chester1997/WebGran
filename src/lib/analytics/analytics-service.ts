@@ -1,3 +1,4 @@
+import { orderBelongsToBot, orderBotId, orderBotSql } from "@/lib/analytics/order-bot";
 import { db } from "@/db";
 import { 
   orders, 
@@ -362,14 +363,7 @@ export class AnalyticsService {
 
         if (selectedBotId) {
           currentConditions.push(
-            or(
-              eq(orders.originBotId, selectedBotId),
-              sql`EXISTS (
-                SELECT 1 FROM ${orderItems} oi
-                JOIN ${products} p ON oi.product_id = p.id
-                WHERE oi.order_id = ${orders.id} AND p.bot_id = ${selectedBotId}
-              )`
-            )!
+            orderBotSql(selectedBotId)
           );
         }
 
@@ -395,14 +389,7 @@ export class AnalyticsService {
           ];
           if (selectedBotId) {
             prevConditions.push(
-              or(
-                eq(orders.originBotId, selectedBotId),
-                sql`EXISTS (
-                  SELECT 1 FROM ${orderItems} oi
-                  JOIN ${products} p ON oi.product_id = p.id
-                  WHERE oi.order_id = ${orders.id} AND p.bot_id = ${selectedBotId}
-                )`
-              )!
+              orderBotSql(selectedBotId)
             );
           }
           const [prevRow] = await db
@@ -503,8 +490,8 @@ export class AnalyticsService {
     // Apply bot-scoping if options.botId is provided (strictly based on explicit product.botId linkage)
     const orderMatchesBot = (o: typeof allOrders[0]) => {
       if (!selectedBotId) return true;
-      if (o.items && o.items.some(it => it.product?.botId === selectedBotId)) return true;
-      return false;
+      // A venda é do bot onde aconteceu (origin_bot_id), não do bot dono do produto
+      return orderBelongsToBot(o, selectedBotId);
     };
 
     const scopedOrders = selectedBotId ? allOrders.filter(orderMatchesBot) : allOrders;
@@ -705,15 +692,7 @@ export class AnalyticsService {
     currentPaidOrders.forEach(o => {
       const orderTotal = Number(o.total || 0);
 
-      let matchedBotId: string | null = null;
-      if (o.items && o.items.length > 0) {
-        for (const item of o.items) {
-          if (item.product?.botId) {
-            matchedBotId = item.product.botId;
-            break;
-          }
-        }
-      }
+      const matchedBotId: string | null = orderBotId(o);
 
       if (matchedBotId && botStatsMap.has(matchedBotId)) {
         const stats = botStatsMap.get(matchedBotId)!;
@@ -980,15 +959,7 @@ export class AnalyticsService {
         maximumFractionDigits: 2,
       });
 
-      let bId: string | null = null;
-      if (o.items && o.items.length > 0) {
-        for (const it of o.items) {
-          if (it.product?.botId) {
-            bId = it.product.botId;
-            break;
-          }
-        }
-      }
+      const bId: string | null = orderBotId(o);
       const botName = bId ? botNameLookup.get(bId) || null : null;
 
       return {
@@ -1014,15 +985,7 @@ export class AnalyticsService {
           : firstProduct
         : "Produto Digital";
 
-      let bId: string | null = null;
-      if (o.items && o.items.length > 0) {
-        for (const it of o.items) {
-          if (it.product?.botId) {
-            bId = it.product.botId;
-            break;
-          }
-        }
-      }
+      const bId: string | null = orderBotId(o);
       const botName = bId ? botNameLookup.get(bId) || null : null;
 
       return {

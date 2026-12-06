@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/db";
 import { telegramBots, stores, telegramCustomers, orders, telegramMessages, botStartEvents, products } from "@/db/schema";
-import { eq, and, desc, asc, or, isNull, notLike } from "drizzle-orm";
+import { eq, and, desc, asc, or, isNull, notLike, sql } from "drizzle-orm";
+import { orderBotSql } from "@/lib/analytics/order-bot";
 import { getCurrentStore } from "@/lib/auth";
 import { requirePlatformV2Account, isOwnerUser, hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { ProductManualDeepLinkService } from "@/lib/products/manual-deep-link-service";
@@ -80,12 +81,17 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
       orderBy: [desc(botStartEvents.createdAt)],
       limit: 100,
     }).catch(() => []),
-    // Pedidos recentes vinculados à loja com itens, produtos e entregas de notificações
+    // Pedidos deste bot: a venda é do bot onde aconteceu (origin_bot_id), mesmo com produto de outro bot.
+    // Com um bot só na loja, todos os pedidos são dele.
     db.query.orders.findMany({
       // Pedidos da Loja Web (session web:<id>) são de outro canal e não contam no bot
-      where: and(eq(orders.storeId, store.id), or(isNull(orders.sessionId), notLike(orders.sessionId, "web:%"))),
+      where: and(
+        eq(orders.storeId, store.id),
+        or(isNull(orders.sessionId), notLike(orders.sessionId, "web:%")),
+        or(orderBotSql(botRecord.id), sql`(SELECT COUNT(*) FROM ${telegramBots} tb WHERE tb.store_id = ${store.id}) <= 1`)
+      ),
       orderBy: [desc(orders.createdAt)],
-      limit: 150,
+      limit: 300,
       with: {
         customer: true,
         items: {
@@ -110,14 +116,8 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
     if (se.telegramUserId) botCustomerUserIds.add(se.telegramUserId);
   });
 
-  // Filtrar pedidos rigorosamente atribuídos a este bot
-  const botOrders = recentOrders.filter((order) => {
-    if (isOnlyBot) return true;
-    if (order.botNotificationDeliveries?.some((d) => d.botId === botRecord.id)) return true;
-    if (order.items?.some((item) => item.product?.botId === botRecord.id)) return true;
-    if (order.customer?.telegramUserId && botCustomerUserIds.has(order.customer.telegramUserId)) return true;
-    return false;
-  });
+  // Já vêm filtrados por bot no banco (orderBotSql). Conversar com este bot não torna dele as compras feitas em outro bot.
+  const botOrders = recentOrders;
 
   // Buscar produtos ativos vinculados ao catálogo deste bot
   const botActiveProducts = await db.query.products.findMany({

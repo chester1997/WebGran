@@ -1,3 +1,4 @@
+import { orderBelongsToBot } from "@/lib/analytics/order-bot";
 import { db } from "@/db";
 import { orders, stores, telegramBots } from "@/db/schema";
 import { eq, and, gte, lt, lte, desc, or } from "drizzle-orm";
@@ -501,9 +502,9 @@ export class CommercialMetricsService {
     // Apply bot-scoping if botId is specified
     const scopedOrders = botId
       ? ordersList.filter((o: any) => {
+          // A venda é do bot onde aconteceu (origin_bot_id); "botId" ainda vale para dados simulados
           if (o.botId === botId) return true;
-          if (o.items && Array.isArray(o.items) && o.items.some((it: any) => it?.product?.botId === botId)) return true;
-          return false;
+          return orderBelongsToBot(o, botId);
         })
       : ordersList;
 
