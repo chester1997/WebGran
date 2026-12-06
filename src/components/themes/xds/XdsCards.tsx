@@ -411,14 +411,17 @@ export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }
                 <div className="grid grid-cols-3 gap-2.5">
                   {products.map((p) => (
                     <div key={p.id}>
-                      <Link href={href(storeSlug, p)} aria-label={p.title} className="relative block aspect-[2/3] rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06]">
-                        <ProductCoverImage src={p.coverUrl} alt={p.title} aspectRatioClass="" className="w-full h-full object-cover" />
-                        <span className="absolute left-1.5 bottom-1.5 px-1.5 py-0.5 rounded-[5px] bg-black/70 text-[11px] font-semibold text-white">{money(p.price)}</span>
-                      </Link>
-                      <div className="mt-1.5 flex items-center gap-1.5">
-                        <XdsBuyButton storeSlug={storeSlug} product={p} className="flex-1 min-w-0" icon={false} />
-                        <XdsCartButton product={p} />
+                      {/* Igual à página inicial: carrinho no canto superior da capa e o preço dentro do Comprar */}
+                      <div className="relative aspect-[2/3] rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06]">
+                        <Link href={href(storeSlug, p)} aria-label={p.title} className="absolute inset-0 block">
+                          <ProductCoverImage src={p.coverUrl} alt={p.title} aspectRatioClass="" className="w-full h-full object-cover" />
+                        </Link>
+                        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[28%] bg-gradient-to-b from-black/45 to-transparent" />
+                        <span className="absolute top-1.5 right-1.5">
+                          <XdsCartButton product={p} size="sm" />
+                        </span>
                       </div>
+                      <XdsBuyButton storeSlug={storeSlug} product={p} className="mt-1.5 w-full" withPrice />
                     </div>
                   ))}
                 </div>
