@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { botMiniappAppearance, stores, telegramBots } from "@/db/schema";
-import { isOwnerUser } from "@/lib/bots/owner-guard";
+import { botMiniappAppearance, telegramBots } from "@/db/schema";
 
 /**
  * Bot → Personalização: nome e logo no topo do Mini App, cor principal e botões extras das boas-vindas.
@@ -48,10 +47,9 @@ export async function appearanceAllowedForStore(_storeId: string): Promise<boole
   return true;
 }
 
-/** A loja pode trocar o Tema do Mini App? (em teste: só a conta proprietária) */
-export async function themesAllowedForStore(storeId: string): Promise<boolean> {
-  const s = await db.query.stores.findFirst({ where: eq(stores.id, storeId), columns: { ownerId: true } });
-  return Boolean(s?.ownerId && isOwnerUser({ id: s.ownerId }));
+/** A loja pode trocar o Tema do Mini App? Liberado para todas as lojas. */
+export async function themesAllowedForStore(_storeId: string): Promise<boolean> {
+  return true;
 }
 
 /** Linha salva do bot (sem checar a conta). null se não existe ou a tabela ainda não foi criada. */

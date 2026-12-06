@@ -115,6 +115,8 @@ interface SingleBotClientProps {
   personalization?: BotPersonalizationData | null;
   /** Aba Temas (em teste: só a conta proprietária) */
   showThemes?: boolean;
+  /** Copiar produto para outros bots (em teste: só a conta proprietária) */
+  canCopyToBots?: boolean;
 }
 
 export interface BotPersonalizationData {
@@ -142,6 +144,7 @@ export default function SingleBotClient({
   useRedesignV2 = false,
   personalization = null,
   showThemes = false,
+  canCopyToBots = false,
 }: SingleBotClientProps) {
   // Redesign V2 (apenas conta proprietária): as versões V2 recebem os mesmos dados das clássicas.
   const ConversasCenterTab = useRedesignV2 ? ConversasCenterV2 : ConversasCenter;
@@ -532,7 +535,7 @@ export default function SingleBotClient({
             carousels={tabCache.productsData.carousels}
             hideHeader={true}
             currentBotId={bot.id}
-            canCopyToBots={showThemes}
+            canCopyToBots={canCopyToBots}
           />
         ) : (
           <div className="flex items-center justify-center p-12 text-zinc-400">

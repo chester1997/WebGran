@@ -12,7 +12,7 @@ import { XdsFeatured, XdsPosterRow, XdsCollection, XdsTop15, type XdsProduct } f
 import { carouselIdsBeforeRanking } from "@/lib/miniapp/ranking-slot";
 
 /**
- * Tela inicial do Tema XDs (Bot → Temas). Em teste: só bots da conta proprietária.
+ * Tela inicial do Tema XDs (Bot → Temas).
  * Usa os mesmos dados do tema Padrão: banners, categorias, Top 15 e carrosséis.
  * O estilo de cada carrossel (Destaque, cards pequenos/grandes, Coleção) vem de Carrosséis.
  */

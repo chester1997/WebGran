@@ -20,7 +20,7 @@ function InUse() {
 }
 
 /**
- * Bot → Temas do Mini App. Padrão (o visual atual) e Tema XDs (em teste, só nos bots da conta proprietária).
+ * Bot → Temas do Mini App. Padrão (o visual atual) e Tema XDs.
  * Tema V2 aparece como "Em breve".
  */
 export default function BotThemesTab({ botId, botUsername, currentTheme, ready }: { botId: string; botUsername: string; currentTheme: ThemeId; ready: boolean }) {

@@ -17,7 +17,7 @@ export function isOwnerUser(user?: { id?: string; email?: string | null } | null
 
 /**
  * Redesign V2 e recursos novos do painel: LIBERADOS para todos os vendedores.
- * Continuam só na conta proprietária: Loja Web (+ e-mails de teste), Meus Fluxos e o Tema XDs do Mini App.
+ * Continuam só na conta proprietária: Loja Web (+ e-mails de teste), e Meus Fluxos.
  * Para voltar a restringir tudo ao proprietário, troque para false.
  */
 export const PLATFORM_V2_RELEASED = true;
