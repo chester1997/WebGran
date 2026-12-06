@@ -19,41 +19,6 @@ function InUse() {
   );
 }
 
-/** Miniatura desenhada do Tema XDs (logo + nome, categorias, destaque grande, fileiras e menu) */
-function XdsMock() {
-  return (
-    <span aria-hidden="true" className="absolute inset-0 flex flex-col bg-[#111216] p-2.5 gap-2">
-      <span className="flex items-center gap-1.5">
-        <span className="w-4 h-4 rounded-[4px] bg-[#3b82f6]/70" />
-        <span className="h-2.5 w-16 rounded bg-white/70" />
-      </span>
-      <span className="flex gap-1">
-        {[18, 14, 16, 20].map((w, i) => (
-          <span key={i} className="h-3.5 rounded-[3px] border border-white/15 bg-white/[0.06]" style={{ width: `${w}%` }} />
-        ))}
-      </span>
-      <span className="relative flex gap-1.5 h-[44%]">
-        <span className="w-[6%] rounded-[5px] bg-white/[0.07]" />
-        <span className="flex-1 rounded-[6px] bg-[linear-gradient(160deg,#3b82f6_0%,#1e293b_55%,#0b0d12_100%)] flex items-end p-1.5">
-          <span className="h-1.5 w-1/2 rounded bg-white/70" />
-        </span>
-        <span className="w-[6%] rounded-[5px] bg-white/[0.07]" />
-      </span>
-      <span className="h-2 w-14 rounded bg-white/50" />
-      <span className="grid grid-cols-3 gap-1 flex-1">
-        {[0, 1, 2].map((i) => (
-          <span key={i} className="rounded-[4px] bg-white/[0.08]" />
-        ))}
-      </span>
-      <span className="h-5 -mx-2.5 -mb-2.5 border-t border-white/10 bg-[#15161a] flex items-center justify-around px-2">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <span key={i} className={`w-2 h-2 rounded-[2px] ${i === 0 ? "bg-white" : "bg-white/25"}`} />
-        ))}
-      </span>
-    </span>
-  );
-}
-
 /**
  * Bot → Temas do Mini App. Padrão (o visual atual) e Tema XDs (em teste, só nos bots da conta proprietária).
  * Tema V2 aparece como "Em breve".
@@ -145,7 +110,8 @@ export default function BotThemesTab({ botId, botUsername, currentTheme, ready }
         {/* Tema XDs */}
         <article className={`rounded-[12px] border overflow-hidden ${theme === "xds" ? "border-[#3b82f6]/60 bg-[#3b82f6]/[0.06]" : "border-white/[0.08] bg-[#171717]"}`}>
           <div className="relative aspect-[9/14] bg-[#0b0d12] border-b border-white/[0.06] overflow-hidden">
-            <XdsMock />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/miniapp-themes/xds.webp" alt="Prévia do Tema XDs do Mini App" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover object-top" />
             {theme === "xds" && <InUse />}
           </div>
           <div className="p-3.5 flex flex-wrap items-center gap-2">
