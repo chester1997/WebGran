@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { stores, telegramBots, products, orders, orderItems, telegramCustomers, telegramMessages, managedBotRequests } from "@/db/schema";
 import { eq, and, ne, sql, gte, desc, asc, or, isNull, notLike } from "drizzle-orm";
 import { getCurrentStore } from "@/lib/auth";
-import { verifyOwnerActionAccess, verifyPlatformV2ActionAccess, isOwnerUser } from "@/lib/bots/owner-guard";
+import { verifyPlatformV2ActionAccess, isOwnerUser } from "@/lib/bots/owner-guard";
 import { encrypt, decrypt } from "@/lib/encryption";
 import { TelegramBotService } from "@/lib/telegram/bot";
 import { prepareAudioForTelegram } from "@/lib/telegram/audio-remuxer";
@@ -1539,10 +1539,8 @@ export async function saveBotAppearanceAction(
   return { success: true, message: "Personalização salva." };
 }
 
-/** Bot → Temas: escolhe o tema do Mini App (null = Padrão). Em teste: só a conta proprietária. */
+/** Bot → Temas: escolhe o tema do Mini App (null = Padrão). Liberado para todos: a loja é a do usuário logado e o bot precisa ser dela (checado no save). */
 export async function saveBotThemeAction(botId: string, theme: string | null): Promise<ActionResponse> {
-  const auth = await verifyOwnerActionAccess();
-  if (!auth.authorized) return { success: false, error: auth.error };
   const store = await getCurrentStore();
   if (!store) return { success: false, error: "Loja não encontrada." };
   const { themesAllowedForStore, saveBotTheme } = await import("@/lib/miniapp/bot-appearance");
