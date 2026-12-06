@@ -3,8 +3,7 @@
 import { requireSeller, getCurrentStore } from "@/lib/auth";
 import { db } from "@/db";
 import { productCarousels, carouselProducts, telegramBots, productBotVisibility } from "@/db/schema";
-import { eq, and, asc, desc, count, isNull, or, inArray, ne, sql } from "drizzle-orm";
-import { isOwnerUser } from "@/lib/bots/owner-guard";
+import { eq, and, asc, desc, count, isNull, or, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { checkLimit } from "@/lib/entitlements/entitlement-service";
 
@@ -405,53 +404,3 @@ export async function moveCarouselPositionAction(carouselId: string, direction: 
   return { success: true };
 }
 
-
-/**
- * Criar carrossel direto da tela do produto: vale para TODOS os bots da loja.
- * Em cada bot ele só aparece quando tiver produto liberado naquele bot.
- * placement "top" = primeiro da lista; "bottom" = último. (Em teste: só a conta proprietária.)
- */
-export async function createCarouselForAllBotsAction(
-  name: string,
-  placement: "top" | "bottom"
-): Promise<{ ok: true; carousel: { id: string; name: string; botId: null } } | { ok: false; error: string }> {
-  const seller = await requireSeller();
-  if (!isOwnerUser(seller as any)) return { ok: false, error: "Recurso ainda não liberado." };
-  const store = await getCurrentStore();
-  if (!store) return { ok: false, error: "Loja não encontrada." };
-  const clean = String(name || "").trim().slice(0, 60);
-  if (!clean) return { ok: false, error: "Dê um nome ao carrossel." };
-
-  const dup = await db.query.productCarousels.findFirst({
-    where: and(eq(productCarousels.storeId, store.id), eq(productCarousels.isRanking, false), isNull(productCarousels.botId), eq(productCarousels.name, clean)),
-    columns: { id: true },
-  });
-  if (dup) return { ok: false, error: "Já existe um carrossel de todos os bots com esse nome." };
-
-  let created: { id: string };
-  try {
-    created = await createCarouselAction(clean, [], undefined, undefined, undefined, undefined, null);
-  } catch (err) {
-    return { ok: false, error: (err as Error)?.message || "Não foi possível criar o carrossel." };
-  }
-
-  // Posição em relação a todos os carrosséis da loja (de todos os bots)
-  const [edge] = await db
-    .select({ min: sql<number>`coalesce(min(${productCarousels.position}), 0)`, max: sql<number>`coalesce(max(${productCarousels.position}), 0)` })
-    .from(productCarousels)
-    .where(and(eq(productCarousels.storeId, store.id), eq(productCarousels.isRanking, false), ne(productCarousels.id, created.id)));
-  const position = placement === "top" ? Number(edge?.min ?? 0) - 1 : Number(edge?.max ?? 0) + 1;
-  await db.update(productCarousels).set({ position, updatedAt: new Date() }).where(eq(productCarousels.id, created.id));
-
-  revalidatePath(`/miniapp/${store.slug}`);
-  return { ok: true, carousel: { id: created.id, name: clean, botId: null } };
-}
-
-/** Ferramentas de carrossel na tela do produto (em teste: só a conta proprietária) */
-export async function carouselToolsAvailableAction(): Promise<boolean> {
-  try {
-    return isOwnerUser((await requireSeller()) as any);
-  } catch {
-    return false;
-  }
-}

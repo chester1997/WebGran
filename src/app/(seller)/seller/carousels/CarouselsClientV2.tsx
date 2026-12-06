@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useCarouselToolsAvailable } from "../products/CarouselQuickTools";
 import {
   Layers,
   Trophy,
@@ -912,9 +911,6 @@ function CarouselFormModal({
   const [iconName, setIconName] = useState<string>(carousel?.iconName || "Flame");
   const [iconColor, setIconColor] = useState<string>(carousel?.iconColor || "#8B5CF6");
   const [xds, setXds] = useState<XdsCarouselValues>(xdsDefaults(carousel));
-  // Criar para todos os bots de uma vez (em teste: só a conta proprietária)
-  const sharedOn = useCarouselToolsAvailable();
-  const [forAllBots, setForAllBots] = useState(false);
 
   const isEditing = !!carousel;
 
@@ -928,7 +924,6 @@ function CarouselFormModal({
       setIconColor(carousel?.iconColor || "#8B5CF6");
       setErrorMessage(null);
       setXds(xdsDefaults(carousel));
-      setForAllBots(false);
     }
   }, [isOpen, carousel]);
 
@@ -958,7 +953,7 @@ function CarouselFormModal({
           iconName,
           iconColor,
           xds,
-          sharedOn && forAllBots ? null : botId
+          botId
         );
         onSuccess(name.trim() ? `Carrossel "${name.trim()}" criado com sucesso!` : "Carrossel criado com sucesso!");
       }
@@ -985,30 +980,6 @@ function CarouselFormModal({
               <div className="p-3.5 rounded-xl bg-red-950/80 border border-red-500/30 text-red-200 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
                 <span>{errorMessage}</span>
-              </div>
-            )}
-
-            {!isEditing && botId && sharedOn && (
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider">Onde criar</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { v: false, t: "Só neste bot", d: "Aparece apenas aqui" },
-                    { v: true, t: "Todos os bots", d: "Em cada bot, com os produtos liberados nele" },
-                  ].map((o) => (
-                    <button
-                      key={String(o.v)}
-                      type="button"
-                      onClick={() => setForAllBots(o.v)}
-                      className={`text-left p-2.5 rounded-[8px] border transition-colors ${
-                        forAllBots === o.v ? "border-[#3b82f6] bg-[#3b82f6]/10" : "border-white/10 bg-[#181820] hover:border-white/20"
-                      }`}
-                    >
-                      <span className={`block text-xs font-semibold ${forAllBots === o.v ? "text-[#60a5fa]" : "text-white"}`}>{o.t}</span>
-                      <span className="block text-[11px] text-zinc-500 mt-0.5">{o.d}</span>
-                    </button>
-                  ))}
-                </div>
               </div>
             )}
 

@@ -1,7 +1,6 @@
 import { connection } from "next/server";
 import { requireSeller, getCurrentStore } from "@/lib/auth";
 import { hasPlatformV2, isOwnerUser } from "@/lib/bots/owner-guard";
-import { top15ProductIds } from "@/lib/products/top15";
 import { db } from "@/db";
 import { products, categories, telegramBots, productCarousels, carouselProducts } from "@/db/schema";
 import { eq, desc, and, asc, inArray } from "drizzle-orm";
@@ -84,13 +83,9 @@ export default async function SellerProductsPage() {
     }
   }
 
-  // Top 15 (só a conta proprietária usa por enquanto)
-  const inTop15 = isOwnerUser(user as any) ? await top15ProductIds(store.id).catch(() => new Set<string>()) : new Set<string>();
-
   const enrichedProducts = allProducts.map((p) => ({
     ...p,
     carouselIds: productCarouselMap[p.id] || [],
-    inTop15: inTop15.has(p.id),
   }));
 
   const isOwner = hasPlatformV2(user);

@@ -12,7 +12,6 @@ import { StorageUsageService } from "@/lib/storage/storage-usage-service";
 import { ProductVideoService } from "@/lib/videos/product-video-service";
 import { ProductManualDeepLinkService } from "@/lib/products/manual-deep-link-service";
 import { isOwnerUser } from "@/lib/bots/owner-guard";
-import { setProductInTop15 } from "@/lib/products/top15";
 
 async function processImageUrl(
   rawUrl: string | null,
@@ -427,16 +426,6 @@ export async function createProductAction(formData: FormData): Promise<CreatePro
     }
   }
 
-  // Top 15 marcado no formulário (em teste: só a conta proprietária)
-  const top15Flag = formData.get("top15");
-  if ((top15Flag === "true") && isOwnerUser(seller as any)) {
-    try {
-      await setProductInTop15(store.id, createdProduct.id, top15Flag === "true");
-    } catch (top15Err) {
-      console.warn("[createProductAction] Top 15:", top15Err);
-    }
-  }
-
   try {
     revalidatePath("/seller/products");
     revalidatePath("/seller/carousels");
@@ -816,16 +805,6 @@ export async function updateProductAction(productId: string, formData: FormData)
       }
     } catch (carouselErr: any) {
       console.error("[updateProductAction] Erro ao sincronizar carrosséis:", carouselErr);
-    }
-  }
-
-  // Top 15 marcado no formulário (em teste: só a conta proprietária)
-  const top15Flag = formData.get("top15");
-  if ((top15Flag === "true" || top15Flag === "false") && isOwnerUser(seller as any)) {
-    try {
-      await setProductInTop15(store.id, productId, top15Flag === "true");
-    } catch (top15Err) {
-      console.warn("[updateProductAction] Top 15:", top15Err);
     }
   }
 

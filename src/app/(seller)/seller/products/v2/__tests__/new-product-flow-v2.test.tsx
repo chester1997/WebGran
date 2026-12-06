@@ -9,8 +9,6 @@ import { INITIAL_FORM_STATE, NewProductFormStateV2 } from "../types";
 // Mock next/navigation
 vi.mock("../SeasonsEpisodesEditor", () => ({ SeasonsEpisodesEditor: () => null, useSeasonsAvailable: () => false }));
 vi.mock("@/components/ai/AiDescriptionButton", () => ({ AiDescriptionButton: () => null }));
-vi.mock("@/components/products/TmdbSearchButton", () => ({ TmdbSearchButton: () => null }));
-vi.mock("../../CarouselQuickTools", () => ({ NewCarouselInline: () => null, Top15Toggle: () => null, useCarouselToolsAvailable: () => false }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     refresh: vi.fn(),
