@@ -202,7 +202,11 @@ function XdsProductCard({
       </div>
       {variant === "below" && (
         <>
-          <XdsBuyButton storeSlug={storeSlug} product={product} className="mt-2 w-full" withPrice />
+          {/* Título entre a capa e o Comprar: até 2 linhas, altura fixa para os botões ficarem alinhados */}
+          <Link href={href(storeSlug, product)} className="mt-1.5 block h-[2.6em] text-[12.5px] font-semibold leading-[1.3] text-zinc-100 line-clamp-2 break-words">
+            {product.title}
+          </Link>
+          <XdsBuyButton storeSlug={storeSlug} product={product} className="mt-1.5 w-full" withPrice />
         </>
       )}
     </div>
@@ -435,7 +439,10 @@ export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }
                           <XdsCartButton product={p} size="sm" />
                         </span>
                       </div>
-                      <XdsBuyButton storeSlug={storeSlug} product={p} className="mt-1.5 w-full" withPrice compact />
+                      <Link href={href(storeSlug, p)} className="mt-1.5 block h-[2.6em] text-[11.5px] font-semibold leading-[1.3] text-zinc-100 line-clamp-2 break-words">
+                        {p.title}
+                      </Link>
+                      <XdsBuyButton storeSlug={storeSlug} product={p} className="mt-1 w-full" withPrice compact />
                     </div>
                   ))}
                 </div>
