@@ -407,3 +407,6 @@ export function graphChecklist(g: FlowGraph) {
     { label: loose ? `${loose} bloco(s) sem nenhuma entrada` : "Todos os blocos têm entrada", ok: !loose, required: false },
   ];
 }
+
+/** Mensagem do PIX do bloco Pagamento quando o campo fica vazio (é a mesma que aparece de exemplo no campo). */
+export const DEFAULT_PAYMENT_PIX_MSG = "⭐ Você selecionou o seguinte plano:\n\n🎁 Plano: <b>{plano}</b>\n💲 Valor: <b>{valor}</b>\n\n💎 Pague via Pix Copia e Cola:\n\n{pix}";

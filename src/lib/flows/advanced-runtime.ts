@@ -23,7 +23,7 @@ import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { flowJobs, flowPurchases, orders, products, salesFlowBots, salesFlows, telegramBotChats, telegramBots, telegramCustomers } from "@/db/schema";
 import { telegramFetch } from "@/lib/telegram/client";
-import { graphOrder, jsonList, nodeOutputs, normalizeGraph, type AbVariant, type CondRule, type FlowGraph, type FlowNode, type MsgButton, type MsgItem } from "./advanced-graph";
+import { DEFAULT_PAYMENT_PIX_MSG, graphOrder, jsonList, nodeOutputs, normalizeGraph, type AbVariant, type CondRule, type FlowGraph, type FlowNode, type MsgButton, type MsgItem } from "./advanced-graph";
 import { brl, greeting, pixCodeHtml, renderFlowText, type FlowCtx, type FlowMode } from "./flow-runtime";
 import type { PeriodUnit } from "./basic-config";
 
@@ -625,7 +625,7 @@ async function walk(r: Run, startId: string | undefined) {
         const add = r.state.addOn;
         r.state.addOn = null;
         const name = str(d.desc).trim() || "Pagamento";
-        await startPix(r, node, { name: add ? `${name} + ${add.name}` : name, price: value + (add?.price || 0), unit: "vitalicio", amount: 1 }, Math.max(1, num(d.timeout)), str(d.qr) || "botao", str(d.msg), { pay: str(d.payColor), check: str(d.checkColor) });
+        await startPix(r, node, { name: add ? `${name} + ${add.name}` : name, price: value + (add?.price || 0), unit: "vitalicio", amount: 1 }, Math.max(1, num(d.timeout)), str(d.qr) || "botao", str(d.msg).trim() || DEFAULT_PAYMENT_PIX_MSG, { pay: str(d.payColor), check: str(d.checkColor) });
         return; // espera o pagamento
       }
 

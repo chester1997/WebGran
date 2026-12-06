@@ -42,7 +42,7 @@ import {
   ChevronUp,
   Flag,
 } from "lucide-react";
-import { jsonList, type AbVariant, type CondRule, type MsgButton, type MsgItem, type NodeType, type RuleKind } from "@/lib/flows/advanced-graph";
+import { DEFAULT_PAYMENT_PIX_MSG, jsonList, type AbVariant, type CondRule, type MsgButton, type MsgItem, type NodeType, type RuleKind } from "@/lib/flows/advanced-graph";
 import { useToast } from "../_components/flow-ui";
 import { uploadFlowFile } from "./flow-fields";
 import type { FlowChat } from "./BasicFlowEditor";
@@ -654,8 +654,8 @@ export function BlockForm({ type, draft, set, chats, storeBots, currentBotIds }:
           <Field label="Timeout (minutos)" hint="Tempo para expirar o pagamento e seguir pela saída “Expirou”.">
             <input type="number" min={1} value={num(draft.timeout)} onChange={(e) => set("timeout", Math.max(1, Math.round(Number(e.target.value))))} className={`${FIELD} tabular-nums`} />
           </Field>
-          <Field label="Mensagem do PIX" hint={<>Variáveis: <code className="text-[color:var(--c)]">{"{plano}"}</code> <code className="text-[color:var(--c)]">{"{valor}"}</code> <code className="text-[color:var(--c)]">{"{pix}"}</code> — o código Pix entra onde estiver {"{pix}"}. Deixe vazio para usar a mensagem padrão.</>}>
-            <TextArea value={v("msg")} set={(t) => set("msg", t)} rows={6} vars={["{nome}", "{plano}", "{valor}", "{pix}"]} placeholder={"⭐ Você selecionou o seguinte plano:\n\n🎁 Plano: {plano}\n💲 Valor: {valor}\n\n💎 Pague via Pix Copia e Cola:\n\n{pix}"} />
+          <Field label="Mensagem do PIX" hint={<>Variáveis: <code className="text-[color:var(--c)]">{"{plano}"}</code> <code className="text-[color:var(--c)]">{"{valor}"}</code> <code className="text-[color:var(--c)]">{"{pix}"}</code> — o código Pix entra onde estiver {"{pix}"}. Vazio, o bot envia a mensagem de exemplo acima.</>}>
+            <TextArea value={v("msg")} set={(t) => set("msg", t)} rows={6} vars={["{nome}", "{plano}", "{valor}", "{pix}"]} placeholder={DEFAULT_PAYMENT_PIX_MSG.replace(/<\/?b>/g, "")} />
           </Field>
           <Field label="Cor dos botões">
             <div className="flex flex-col gap-2.5">
