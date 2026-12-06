@@ -341,8 +341,12 @@ export function XdsFeatured({ storeSlug, products, seconds = 5 }: { storeSlug: s
 }
 
 /* ------------------------------------------------------------------ */
-/* Coleção: imagem de fundo, nome, subtítulo, "Detalhes" e os produtos     */
+/* Coleção: imagem de fundo, nome, subtítulo, "Ver mais" e os produtos      */
+/* A fileira mostra só os 10 primeiros; "Ver mais" abre a lista completa.   */
 /* ------------------------------------------------------------------ */
+/** Quantos títulos a fileira da Coleção mostra; o resto aparece em "Ver mais" */
+const COLLECTION_ROW_LIMIT = 10;
+
 export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }: { storeSlug: string; title: string; subtitle: string | null; coverUrl: string | null; products: XdsProduct[] }) {
   const [open, setOpen] = useState(false);
   if (products.length === 0) return null;
@@ -378,14 +382,24 @@ export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }
               onClick={() => setOpen(true)}
               className="mt-5 h-10 px-6 rounded-[8px] bg-black/35 hover:bg-black/50 border border-white/25 text-[13px] font-semibold uppercase tracking-[0.15em] text-white"
             >
-              Detalhes
+              Ver mais
             </button>
           </div>
         </div>
         <div className="relative -mt-16 flex gap-2.5 overflow-x-auto no-scrollbar px-4 overscroll-x-contain xds-row">
-          {products.map((p) => (
+          {products.slice(0, COLLECTION_ROW_LIMIT).map((p) => (
             <XdsProductCard key={p.id} storeSlug={storeSlug} product={p} widthClass="w-[36%] max-w-[180px]" aspectClass="aspect-[2/3]" variant="plain" />
           ))}
+          {products.length > COLLECTION_ROW_LIMIT && (
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="shrink-0 w-[36%] max-w-[180px] aspect-[2/3] rounded-[8px] border border-white/15 bg-white/[0.04] flex flex-col items-center justify-center gap-1.5 text-white"
+            >
+              <span className="text-[13px] font-semibold uppercase tracking-[0.12em]">Ver mais</span>
+              <span className="text-[11.5px] text-zinc-400">+{products.length - COLLECTION_ROW_LIMIT} {products.length - COLLECTION_ROW_LIMIT === 1 ? "título" : "títulos"}</span>
+            </button>
+          )}
         </div>
       </div>
 
