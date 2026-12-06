@@ -67,7 +67,7 @@ export function XdsCartButton({ product, size = "md" }: { product: XdsProduct; s
 }
 
 /** Comprar direto do card: gera o PIX na hora; pago, abre a página do produto já liberada */
-export function XdsBuyButton({ storeSlug, product, className = "", icon = true, withPrice = false }: { storeSlug: string; product: XdsProduct; className?: string; /** Sem ícone nas janelas que sobem (botão estreito) */ icon?: boolean; /** Preço dentro do botão: "Comprar · R$ 10,00" */ withPrice?: boolean }) {
+export function XdsBuyButton({ storeSlug, product, className = "", icon = true, withPrice = false, compact = false }: { storeSlug: string; product: XdsProduct; className?: string; /** Sem ícone nas janelas que sobem (botão estreito) */ icon?: boolean; /** Preço dentro do botão: "Comprar · R$ 10,00" */ withPrice?: boolean; /** Letra menor para cards estreitos (grade de 3 na janela da Coleção) */ compact?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [pix, setPix] = useState<{ orderId: string; qrCode: string; qrCodeBase64: string; amount: number } | null>(null);
@@ -118,7 +118,7 @@ export function XdsBuyButton({ storeSlug, product, className = "", icon = true, 
         disabled={busy}
         title={error || undefined}
         className={`xds-accent h-8 rounded-[7px] bg-white text-[#0d0e10] font-bold flex items-center justify-center active:scale-[0.97] transition disabled:opacity-70 ${
-          withPrice ? "px-1.5 gap-1 text-[11.5px] tracking-[-0.01em] whitespace-nowrap overflow-hidden" : "gap-1.5 text-[12.5px]"
+          withPrice ? `whitespace-nowrap overflow-hidden ${compact ? "px-1 gap-[3px] text-[10.5px] tracking-[-0.02em]" : "px-1.5 gap-1 text-[11.5px] tracking-[-0.01em]"}` : "gap-1.5 text-[12.5px]"
         } ${className}`}
       >
         {busy ? (
@@ -421,7 +421,7 @@ export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }
                           <XdsCartButton product={p} size="sm" />
                         </span>
                       </div>
-                      <XdsBuyButton storeSlug={storeSlug} product={p} className="mt-1.5 w-full" withPrice />
+                      <XdsBuyButton storeSlug={storeSlug} product={p} className="mt-1.5 w-full" withPrice compact />
                     </div>
                   ))}
                 </div>
