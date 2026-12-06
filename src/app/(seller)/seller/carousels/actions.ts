@@ -6,6 +6,7 @@ import { productCarousels, carouselProducts, telegramBots, productBotVisibility 
 import { eq, and, asc, desc, count, isNull, or, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { checkLimit } from "@/lib/entitlements/entitlement-service";
+import { isOwnerUser } from "@/lib/bots/owner-guard";
 
 const HEX_COLOR_REGEX = /^#([A-Fa-f0-9]{3,8})$/;
 
@@ -218,8 +219,10 @@ export async function createCarouselAction(
   const store = await getCurrentStore();
   if (!store) throw new Error("Loja não encontrada");
 
-  // Limite do plano conta por bot (cada bot tem os seus carrosséis)
-  const scopedBotId = await carouselBotScope(store, botId);
+  // Limite do plano conta por bot (cada bot tem os seus carrosséis).
+  // Em teste (conta proprietária): carrossel novo vale para TODOS os bots; em cada bot
+  // ele mostra só os produtos liberados naquele bot.
+  const scopedBotId = isOwnerUser(seller as any) ? null : await carouselBotScope(store, botId);
   const [carouselCountRes] = await db
     .select({ value: count() })
     .from(productCarousels)
