@@ -26,6 +26,7 @@ import { createCheckoutSession } from "@/app/miniapp/[slug]/cart/actions";
 import { useRouter } from "next/navigation";
 import { PixPaymentModal } from "@/components/payments/PixPaymentModal";
 import { ProductCoverImage } from "../components/ProductCoverImage";
+import { useMiniAppTheme } from "../../xds/MiniAppTheme";
 
 export function StudioCart({ storeSlug }: { storeSlug: string }) {
   const {
@@ -39,6 +40,8 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
     clearCart
   } = useCart();
   const [isProcessing, setIsProcessing] = useState(false);
+  // Tema V2 (Bot → Temas): mesmo carrinho, visual próprio
+  const v2 = useMiniAppTheme() === "v2";
 
   // Coupon States
   const [couponCode, setCouponCode] = useState("");
@@ -274,6 +277,22 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
     );
   }
 
+  /* ── Tema V2: carrinho vazio ── */
+  if (v2 && items.length === 0 && !pixState) {
+    return (
+      <div className="w-full max-w-[560px] mx-auto min-h-[75vh] px-6 flex flex-col items-center justify-center text-center text-white bg-[#0b0b0e]">
+        <div className="w-[72px] h-[72px] rounded-[14px] bg-white/[0.05] border border-white/[0.08] flex items-center justify-center mb-5">
+          <ShoppingCart className="w-8 h-8 text-zinc-500" strokeWidth={1.7} />
+        </div>
+        <h1 className="text-[21px] font-bold">Seu carrinho está vazio</h1>
+        <p className="mt-1.5 text-[13.5px] text-zinc-400 max-w-[260px]">Escolha um título na página inicial e toque no carrinho para adicionar.</p>
+        <Link href={`/miniapp/${storeSlug}`} className="xds-accent mt-7 h-11 px-7 rounded-[10px] bg-[#3b82f6] text-white text-[14px] font-bold flex items-center active:scale-[0.98]">
+          Explorar títulos
+        </Link>
+      </div>
+    );
+  }
+
   /* ── Empty state ── */
   if (items.length === 0 && !isPaid && !pixState) {
     return (
@@ -298,6 +317,223 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
   /* ── Main cart ── */
   const nextTier = progressivePromotion?.nextTierProgress;
   const appliedTiers = progressivePromotion?.appliedTiers || [];
+  const brl = (v: number) => `R$ ${Number(v || 0).toFixed(2).replace(".", ",")}`;
+  const unitsInCart = items.reduce((acc, i) => acc + i.quantity, 0);
+
+  const pixModal = (
+    <PixPaymentModal
+      isOpen={isPixModalOpen && Boolean(pixState)}
+      onClose={() => setIsPixModalOpen(false)}
+      pixCode={pixState?.qrCode}
+      qrCodeBase64={pixState?.qrCodeBase64}
+      amount={pixState?.amount}
+      subtotal={pixState?.subtotal}
+      progressiveDiscount={pixState?.progressiveDiscount}
+      couponDiscount={pixState?.couponDiscount}
+      totalDiscount={pixState?.totalDiscount}
+      itemsCount={unitsInCart}
+      orderId={pixState?.orderId}
+      expiresAt={pixState?.expiresAt}
+      productTitle="Carrinho de Compras"
+      status="pending"
+      onCheckStatus={handleCheckStatus}
+      isCheckingStatus={isCheckingStatus}
+    />
+  );
+
+  /* ── Tema V2: carrinho ── */
+  if (v2) {
+    const tier = (() => {
+      if (!nextTier) return null;
+      const unitsRemaining = nextTier.unitsRemaining ?? nextTier.unitsNeeded ?? 0;
+      const targetQty = nextTier.targetQuantity ?? nextTier.targetUnits ?? nextTier.nextTier?.minQuantity ?? 0;
+      const targetPriceCents = nextTier.targetTierPriceCents ?? nextTier.nextTier?.tierPriceCents ?? 0;
+      const currentUnits = nextTier.currentUnits ?? Math.max(0, targetQty - unitsRemaining);
+      if (unitsRemaining <= 0 || targetQty <= 0) return null;
+      return { unitsRemaining, targetQty, targetPriceCents, currentUnits, pct: Math.min(100, Math.round((currentUnits / targetQty) * 100)) };
+    })();
+    const card = "rounded-[10px] bg-[#141417] border border-white/[0.07]";
+    return (
+      <div className="w-full max-w-[560px] mx-auto min-h-screen bg-[#0b0b0e] text-white px-4 pt-5 pb-[calc(130px+env(safe-area-inset-bottom,0px))]">
+        <div className="flex items-end justify-between mb-4">
+          <div>
+            <h1 className="text-[24px] font-extrabold tracking-tight leading-none">Carrinho</h1>
+            <p className="mt-1.5 text-[12.5px] text-zinc-500">{unitsInCart} {unitsInCart === 1 ? "título" : "títulos"}</p>
+          </div>
+          <Link href={`/miniapp/${storeSlug}`} className="text-[12.5px] font-semibold text-zinc-300 hover:text-white">+ Adicionar mais</Link>
+        </div>
+
+        {pixState && !isPixModalOpen && (
+          <button type="button" onClick={() => setIsPixModalOpen(true)} className={`${card} w-full mb-3 p-3 flex items-center gap-3 text-left`}>
+            <Loader2 className="w-4 h-4 animate-spin xds-accent-text text-[#3b82f6] shrink-0" />
+            <span className="flex-1 min-w-0">
+              <span className="block text-[13px] font-semibold">PIX aguardando pagamento · {brl(pixState.amount)}</span>
+              <span className="block text-[11.5px] text-zinc-500">Pedido #{pixState.orderId.slice(0, 8)}</span>
+            </span>
+            <span className="text-[12px] font-bold xds-accent-text text-[#3b82f6] shrink-0">Ver QR Code</span>
+          </button>
+        )}
+
+        {progressivePromotion && progDiscount > 0 && (
+          <div className={`${card} mb-3 p-3 flex items-center gap-3`}>
+            <span className="w-8 h-8 rounded-[8px] bg-white/[0.06] flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4 xds-accent-text text-[#3b82f6]" />
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-[13px] font-semibold truncate">{progressivePromotion.title}</span>
+              <span className="block text-[11.5px] text-zinc-400">
+                {appliedTiers.length > 0
+                  ? appliedTiers.map((at) => `${at.minQuantity} por ${brl((at.priceCents ?? at.tierPriceCents ?? 0) / 100)}`).join(" · ")
+                  : "Oferta por volume aplicada"}
+              </span>
+            </span>
+            <span className="text-[12.5px] font-bold xds-accent-text text-[#3b82f6] shrink-0">-{brl(progDiscount)}</span>
+          </div>
+        )}
+
+        {progressivePromotion && tier && (
+          <div className={`${card} mb-3 p-3`}>
+            <p className="text-[12.5px] text-zinc-300">
+              Faltam <strong className="text-white">{tier.unitsRemaining}</strong> {tier.unitsRemaining > 1 ? "títulos" : "título"} para levar{" "}
+              <strong className="text-white">{tier.targetQty} por {brl(tier.targetPriceCents / 100)}</strong>
+            </p>
+            <div className="mt-2.5 h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+              <div className="xds-accent h-full rounded-full bg-[#3b82f6] transition-all duration-500" style={{ width: `${tier.pct}%` }} />
+            </div>
+            <p className="mt-1.5 text-[11px] text-zinc-500">{tier.currentUnits} de {tier.targetQty}</p>
+          </div>
+        )}
+
+        {/* Títulos */}
+        <div className={`${card} divide-y divide-white/[0.06]`}>
+          {items.map((item) => (
+            <div key={item.id} className="flex gap-3 p-3">
+              <Link href={item.slug ? `/miniapp/${storeSlug}/product/${item.slug}` : "#"} className="relative w-[58px] h-[84px] shrink-0 rounded-[6px] overflow-hidden bg-zinc-900">
+                <ProductCoverImage src={item.coverUrl} alt={item.title} aspectRatioClass="w-[58px] h-[84px]" className="w-full h-full object-cover" />
+              </Link>
+              <div className="flex-1 min-w-0 flex flex-col">
+                <div className="flex items-start gap-2">
+                  <h3 className="flex-1 text-[13.5px] font-semibold leading-snug line-clamp-2">{item.title}</h3>
+                  <button type="button" onClick={() => removeFromCart(item.id)} aria-label="Remover" className="-mr-1 -mt-1 w-8 h-8 rounded-[8px] flex items-center justify-center text-zinc-500 hover:text-white hover:bg-white/[0.06] shrink-0">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                {item.isCombo && <span className="self-start mt-1 px-1.5 py-[1px] rounded-[4px] bg-white/[0.1] text-[10px] font-semibold uppercase tracking-wide">Combo</span>}
+                <div className="mt-auto flex items-center justify-between">
+                  <span className="text-[15px] font-bold">{brl(Number(item.price))}</span>
+                  <div className="flex items-center h-8 rounded-[8px] bg-white/[0.06] border border-white/[0.08]">
+                    <button type="button" onClick={() => updateQuantity(item.id, item.quantity - 1)} disabled={item.quantity <= 1} aria-label="Menos" className="w-8 h-full flex items-center justify-center text-zinc-300 disabled:opacity-35">
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="w-6 text-center text-[13px] font-semibold">{item.quantity}</span>
+                    <button type="button" onClick={() => updateQuantity(item.id, item.quantity + 1)} aria-label="Mais" className="w-8 h-full flex items-center justify-center text-zinc-300">
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Cupom */}
+        <div className="mt-5">
+          <p className="mb-2 text-[13px] font-semibold text-zinc-300">Cupom de desconto</p>
+          {appliedCoupon ? (
+            <div className={`${card} px-3 h-11 flex items-center gap-2`}>
+              <CheckCircle2 className="w-4 h-4 xds-accent-text text-[#3b82f6] shrink-0" />
+              <span className="font-mono text-[13px] font-bold uppercase tracking-wider">{appliedCoupon.code}</span>
+              <span className="flex-1 text-[12.5px] text-zinc-400 truncate">-{brl(appliedCoupon.discountAmount)}</span>
+              <button type="button" onClick={handleRemoveCoupon} aria-label="Remover cupom" className="w-8 h-8 rounded-[8px] flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06]">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="flex gap-2">
+                <label className={`${card} flex-1 h-11 px-3 flex items-center gap-2`}>
+                  <Tag className="w-4 h-4 text-zinc-500 shrink-0" />
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleApplyCoupon();
+                      }
+                    }}
+                    placeholder="Digite seu cupom"
+                    className="flex-1 min-w-0 bg-transparent outline-none text-[13px] uppercase text-white placeholder:text-zinc-500 placeholder:normal-case"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={handleApplyCoupon}
+                  disabled={couponLoading || !couponCode.trim()}
+                  className="h-11 px-4 rounded-[10px] bg-white/[0.08] border border-white/[0.1] text-[13px] font-bold text-white disabled:opacity-45 flex items-center"
+                >
+                  {couponLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Aplicar"}
+                </button>
+              </div>
+              {couponError && <p className="mt-1.5 text-[11.5px] text-red-400">{couponError}</p>}
+            </>
+          )}
+        </div>
+
+        {/* Resumo */}
+        <div className={`${card} mt-5 p-4 space-y-2.5`}>
+          <div className="flex justify-between text-[13px] text-zinc-400">
+            <span>Subtotal</span>
+            <span>{brl(subtotal)}</span>
+          </div>
+          {progDiscount > 0 && (
+            <div className="flex justify-between text-[13px] text-zinc-400">
+              <span>Oferta por volume</span>
+              <span className="xds-accent-text text-[#3b82f6] font-semibold">-{brl(progDiscount)}</span>
+            </div>
+          )}
+          {couponDiscount > 0 && (
+            <div className="flex justify-between text-[13px] text-zinc-400">
+              <span>Cupom</span>
+              <span className="xds-accent-text text-[#3b82f6] font-semibold">-{brl(couponDiscount)}</span>
+            </div>
+          )}
+          <div className="flex justify-between text-[13px] text-zinc-400">
+            <span>Pagamento</span>
+            <span className="text-zinc-200 font-medium">PIX · aprovação imediata</span>
+          </div>
+          <div className="h-px bg-white/[0.07]" />
+          <div className="flex items-baseline justify-between">
+            <span className="text-[15px] font-bold">Total</span>
+            <span className="text-[22px] font-extrabold tracking-tight">{brl(displayTotal)}</span>
+          </div>
+        </div>
+
+        {errorMessage && <p className="mt-3 text-[12px] text-red-400 text-center">{errorMessage}</p>}
+
+        <button
+          type="button"
+          onClick={handleCheckout}
+          disabled={isProcessing}
+          className="xds-accent mt-4 w-full h-[52px] rounded-[10px] bg-[#3b82f6] text-white text-[15px] font-bold flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-60"
+        >
+          {isProcessing ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin" /> Gerando PIX...
+            </>
+          ) : (
+            <>
+              {pixState ? "Ver PIX" : "Finalizar compra"} <ArrowRight className="w-5 h-5" />
+            </>
+          )}
+        </button>
+        <p className="mt-3 text-center text-[11.5px] text-zinc-500">Depois do pagamento, o acesso chega direto no seu Telegram.</p>
+
+        {pixModal}
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 pt-4 text-zinc-900 dark:text-white w-full">

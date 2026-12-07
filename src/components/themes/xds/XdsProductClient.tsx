@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Share2, Film, Plus, Check, Play, Lock, Loader2, X, Send, Heart } from "lucide-react";
+import { ArrowLeft, Share2, Film, Plus, Check, Play, Lock, Loader2, X, Send, Heart, ShoppingCart } from "lucide-react";
 import { useCart } from "@/components/miniapp/CartProvider";
 import { getProductBadge } from "@/lib/product-badge";
 import { ProductCoverImage } from "../studio/components/ProductCoverImage";
@@ -253,7 +253,7 @@ export function XdsProductClient({
             </button>
           </div>
 
-          {/* Carrinho (+) à esquerda e Compartilhar à direita, logo abaixo da curva */}
+          {/* Carrinho à esquerda e Compartilhar à direita, logo abaixo da curva */}
           <div className="px-5 pt-1 flex items-center justify-between">
             <button
               type="button"
@@ -264,7 +264,7 @@ export function XdsProductClient({
               }}
               className="w-11 h-11 rounded-full border border-white/[0.14] bg-white/[0.05] flex items-center justify-center text-white active:scale-95"
             >
-              {inCart ? <Check className="w-5 h-5 xds-accent-text text-[#3b82f6]" strokeWidth={2.4} /> : <Plus className="w-5 h-5" strokeWidth={2.2} />}
+              {inCart ? <Check className="w-5 h-5 xds-accent-text text-[#3b82f6]" strokeWidth={2.4} /> : <ShoppingCart className="w-[19px] h-[19px]" strokeWidth={2} />}
             </button>
             <button type="button" onClick={share} aria-label="Compartilhar" className="w-11 h-11 rounded-full border border-white/[0.14] bg-white/[0.05] flex items-center justify-center text-white active:scale-95">
               {copied ? <Check className="w-5 h-5" /> : <Share2 className="w-[19px] h-[19px]" />}

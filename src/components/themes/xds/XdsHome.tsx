@@ -141,7 +141,7 @@ export async function XdsHome({
               {idx === rankAt && rankAt > 0 && v2Top15}
               {c.displayStyle === "collection" ? (
                 <V2RowArrows>
-                  <XdsCollection storeSlug={storeSlug} title={c.name} subtitle={c.subtitle} coverUrl={c.coverImageUrl} products={c.list} />
+                  <XdsCollection storeSlug={storeSlug} title={c.name} subtitle={c.subtitle} coverUrl={c.coverImageUrl} products={c.list} boxed />
                 </V2RowArrows>
               ) : (
                 <V2PosterRow storeSlug={storeSlug} title={c.name} products={c.list} size={c.displayStyle === "large" ? "large" : "small"} />

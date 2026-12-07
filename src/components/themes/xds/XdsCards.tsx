@@ -351,16 +351,23 @@ export function XdsFeatured({ storeSlug, products, seconds = 5 }: { storeSlug: s
 /** Quantos títulos a fileira da Coleção mostra; o resto aparece em "Ver mais" */
 const COLLECTION_ROW_LIMIT = 10;
 
-export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products }: { storeSlug: string; title: string; subtitle: string | null; coverUrl: string | null; products: XdsProduct[] }) {
+export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products, boxed = false }: { storeSlug: string; title: string; subtitle: string | null; coverUrl: string | null; products: XdsProduct[]; /** Tema V2: a imagem preenche o bloco todo (em cima e atrás dos produtos), com linha em cima e embaixo */ boxed?: boolean }) {
   const [open, setOpen] = useState(false);
   if (products.length === 0) return null;
   const bg = coverUrl || products[0]?.bannerUrl || products[0]?.coverUrl || null;
 
   return (
-    <section className="w-full max-w-[560px] mx-auto">
+    <section className={`w-full max-w-[560px] mx-auto ${boxed ? "relative overflow-hidden border-y border-white/[0.1] pb-5" : ""}`}>
+      {boxed && bg && (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={bg} alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" />
+          <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,0.35)_0%,rgba(0,0,0,0.25)_35%,rgba(0,0,0,0.6)_70%,rgba(0,0,0,0.78)_100%)]" />
+        </>
+      )}
       <div className="relative">
         <div className="relative h-[250px] overflow-hidden">
-          {bg && (
+          {bg && !boxed && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={bg}

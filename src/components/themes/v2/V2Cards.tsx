@@ -53,7 +53,7 @@ function V2CartIcon({ product, small }: { product: XdsProduct; small?: boolean }
         setAdded(true);
       }}
       className={`shrink-0 ${size} rounded-[8px] flex items-center justify-center active:scale-95 transition ${
-        inCart ? "bg-white/15 text-white" : "text-white hover:bg-white/10"
+        inCart ? "text-white" : "text-white hover:bg-white/10"
       }`}
     >
       {inCart ? <Check className={`${icon} xds-accent-text text-[#3b82f6]`} strokeWidth={2.4} /> : <ShoppingCart className={icon} strokeWidth={2} />}
@@ -68,11 +68,11 @@ function V2CartIcon({ product, small }: { product: XdsProduct; small?: boolean }
 export function V2PosterCard({ storeSlug, product, size = "small", className = "" }: { storeSlug: string; product: V2Product; size?: "small" | "large"; className?: string }) {
   const big = size === "large";
   return (
-    <div className={`relative shrink-0 ${className || (big ? "w-[62%] max-w-[300px]" : "w-[40%] max-w-[180px]")} ${big ? "aspect-[3/4]" : "aspect-[2/3]"} rounded-[14px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06]`}>
+    <div className={`relative shrink-0 ${className || (big ? "w-[62%] max-w-[300px]" : "w-[40%] max-w-[180px]")} ${big ? "aspect-[3/4]" : "aspect-[2/3]"} rounded-[8px] overflow-hidden bg-[#0b0b0e]`}>
       <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block">
         <ProductCoverImage src={product.coverUrl || product.bannerUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
       </Link>
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[60%] bg-[linear-gradient(to_top,rgba(0,0,0,0.97)_0%,rgba(0,0,0,0.88)_28%,rgba(0,0,0,0.5)_60%,transparent_100%)]" />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-px h-[62%] bg-[linear-gradient(to_top,#0b0b0e_0%,#0b0b0e_20%,rgba(11,11,14,0.82)_45%,rgba(11,11,14,0.35)_72%,transparent_100%)]" />
       <div className={`absolute inset-x-0 bottom-0 pointer-events-none ${big ? "p-3" : "p-2.5"}`}>
         <span className={`block font-semibold text-white leading-tight truncate ${big ? "text-[14px]" : "text-[11px]"}`}>{product.title}</span>
         {product.subtitle && <span className={`block mt-0.5 text-zinc-400 truncate ${big ? "text-[11.5px]" : "text-[10px]"}`}>{product.subtitle}</span>}
@@ -195,7 +195,7 @@ export function V2Top15({ storeSlug, title, products }: { storeSlug: string; tit
             key={p.id}
             href={href(storeSlug, p)}
             aria-label={`${i + 1}. ${p.title}`}
-            className="relative shrink-0 w-[72%] max-w-[320px] aspect-[4/5] rounded-[16px] overflow-hidden bg-[#0b0b0e]"
+            className="relative shrink-0 w-[72%] max-w-[320px] aspect-[4/5] rounded-[10px] overflow-hidden bg-[#0b0b0e]"
           >
             <ProductCoverImage src={p.coverUrl || p.bannerUrl} alt={p.title} aspectRatioClass="" priority={i < 2} className="w-full h-full object-cover" />
             <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[62%] bg-[linear-gradient(to_top,#0b0b0e_0%,#0b0b0e_22%,rgba(11,11,14,0.8)_45%,rgba(11,11,14,0.35)_70%,transparent_100%)]" />
