@@ -19,12 +19,18 @@ export async function StudioProduct({
   productSlug,
   originBotId: propOriginBotId,
   xds = false,
+  v2 = false,
+  brandName = null,
 }: {
   storeSlug: string;
   productSlug: string;
   originBotId?: string | null;
   /** Tema XDs (Bot → Temas): mesma busca de dados, outra página */
   xds?: boolean;
+  /** Tema V2 (em desenvolvimento): mesma página do XDs com o topo novo */
+  v2?: boolean;
+  /** Nome no alto da página do Tema V2 (Personalização do bot) */
+  brandName?: string | null;
 }) {
   const store = await getStoreBySlug(storeSlug);
 
@@ -184,6 +190,8 @@ export async function StudioProduct({
     return (
       <XdsProductClient
         storeSlug={storeSlug}
+        variant={v2 ? "v2" : "xds"}
+        brandName={brandName || firstBot?.displayName?.trim() || store.name}
         product={{
           id: product.id,
           slug: product.slug,

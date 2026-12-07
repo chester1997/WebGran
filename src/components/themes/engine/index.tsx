@@ -48,7 +48,7 @@ export async function ThemeEngineHome({ storeSlug, originBotId }: { storeSlug: s
     return (
       <>
         {marker}
-        <XdsHome storeSlug={storeSlug} originBotId={originBotId} brandName={look?.displayName || null} brandLogoUrl={look?.logoUrl || null} accentColor={look?.accentColor || null} />
+        <XdsHome storeSlug={storeSlug} originBotId={originBotId} brandName={look?.displayName || null} brandLogoUrl={look?.logoUrl || null} accentColor={look?.accentColor || null} variant={botTheme === "v2" ? "v2" : "xds"} />
       </>
     );
   }
@@ -100,7 +100,7 @@ export async function ThemeEngineProduct({ storeSlug, productSlug, originBotId }
   const look = xdsStore ? await getEffectiveBotAppearance(xdsStore.id, originBotId).catch(() => null) : null;
   if (usesXdsScreens(look?.theme)) {
     const { StudioProduct } = await import("../studio/views/StudioProduct");
-    return <StudioProduct storeSlug={storeSlug} productSlug={productSlug} originBotId={originBotId} xds />;
+    return <StudioProduct storeSlug={storeSlug} productSlug={productSlug} originBotId={originBotId} xds v2={look?.theme === "v2"} brandName={look?.displayName || null} />;
   }
   const theme = await getResolvedThemeSlug(storeSlug);
   if (theme === 'studio') {

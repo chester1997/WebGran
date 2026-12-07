@@ -8,8 +8,11 @@ import { CatalogResolverService } from "@/lib/products/catalog-resolver";
 import { HeroBanner } from "../studio/components/HeroBanner";
 import { MiniAppAccent } from "../studio/components/MiniAppAccent";
 import { XdsHeader, XdsCategoryChips } from "./XdsHeader";
-import { XdsFeatured, XdsPosterRow, XdsCollection, XdsTop15, type XdsProduct } from "./XdsCards";
+import { XdsFeatured, XdsPosterRow, XdsCollection, XdsTop15 } from "./XdsCards";
 import { carouselIdsBeforeRanking } from "@/lib/miniapp/ranking-slot";
+import { getProductBadge } from "@/lib/product-badge";
+import { V2Header } from "../v2/V2Header";
+import { V2Featured, V2PosterRow, V2Top15, type V2Product } from "../v2/V2Cards";
 
 /**
  * Tela inicial do Tema XDs (Bot → Temas).
@@ -22,12 +25,15 @@ export async function XdsHome({
   brandName,
   brandLogoUrl,
   accentColor,
+  variant = "xds",
 }: {
   storeSlug: string;
   originBotId?: string | null;
   brandName: string | null;
   brandLogoUrl: string | null;
   accentColor: string | null;
+  /** "v2": Tema V2 (em desenvolvimento) — mesmos dados, outro visual */
+  variant?: "xds" | "v2";
 }) {
   "use cache";
   cacheLife("minutes");
@@ -61,11 +67,27 @@ export async function XdsHome({
       : null,
   ]);
 
-  const toProducts = (items: { product: typeof products.$inferSelect | null }[]): XdsProduct[] =>
+  // Categoria (subtítulo), etiqueta e sinopse: usados pelos cards do Tema V2
+  const catNames = new Map((store.categories || []).map((c) => [c.id, c.name] as const));
+  const toCard = (p: typeof products.$inferSelect): V2Product => {
+    const synopsis = (p.shortDescription || p.description || "").replace(/\s+/g, " ").trim();
+    return {
+      id: p.id,
+      slug: p.slug,
+      title: p.title,
+      coverUrl: p.coverUrl,
+      bannerUrl: p.bannerUrl,
+      price: p.price,
+      subtitle: (p.categoryId && catNames.get(p.categoryId)) || null,
+      tag: getProductBadge(p.badge)?.label.replace(/\s*\(.*\)$/, "") || null,
+      synopsis: synopsis ? synopsis.slice(0, 220) : null,
+    };
+  };
+  const toProducts = (items: { product: typeof products.$inferSelect | null }[]): V2Product[] =>
     items
       .map((i) => i.product)
       .filter((p): p is typeof products.$inferSelect => Boolean(p && p.status === "active" && visibleSet.has(p.id)))
-      .map((p) => ({ id: p.id, slug: p.slug, title: p.title, coverUrl: p.coverUrl, bannerUrl: p.bannerUrl, price: p.price }));
+      .map(toCard);
 
   const ranking = carousels.find((c) => c.isRanking && c.botId) || carousels.find((c) => c.isRanking);
   const rankingProducts = ranking ? toProducts(ranking.items) : [];
@@ -82,19 +104,59 @@ export async function XdsHome({
   const rankAt = rows.filter((c) => beforeRanking.has(c.id)).length;
 
   // Sem carrosséis: mostra os mais recentes em cards pequenos e grandes
-  let fallback: XdsProduct[] = [];
+  let fallback: V2Product[] = [];
   if (rows.length === 0 && visibleProductIds.length > 0) {
     const recent = await db.query.products.findMany({
       where: and(eq(products.storeId, store.id), eq(products.status, "active"), inArray(products.id, visibleProductIds)),
       orderBy: [desc(products.createdAt)],
       limit: 16,
     });
-    fallback = recent.map((p) => ({ id: p.id, slug: p.slug, title: p.title, coverUrl: p.coverUrl, bannerUrl: p.bannerUrl, price: p.price }));
+    fallback = recent.map(toCard);
   }
 
   const name = brandName || activeBot?.displayName?.trim() || store.name;
   const logo = brandLogoUrl || activeBot?.photoUrl || store.logoUrl || null;
   const cats = (store.categories || []).map((c) => ({ id: c.id, name: c.name, slug: c.slug }));
+
+  if (variant === "v2") {
+    const v2Top15 = rankingProducts.length > 0 ? <V2Top15 storeSlug={storeSlug} title={ranking?.name || "Top 15"} products={rankingProducts} /> : null;
+    return (
+      <div className="w-full pb-4 bg-[#0b0b0e] min-h-screen">
+        <MiniAppAccent storeSlug={storeSlug} color={accentColor} />
+        <V2Header storeSlug={storeSlug} name={name} logoUrl={logo} supportType={store.supportType} supportValue={store.supportValue} />
+        <div className="pt-2">
+          <XdsCategoryChips storeSlug={storeSlug} categories={cats} />
+        </div>
+
+        <div className="mt-4 space-y-7">
+          {featured.length > 0
+            ? featured.map((c) => <V2Featured key={c.id} storeSlug={storeSlug} products={c.list} seconds={c.autoplaySeconds || 5} />)
+            : storeBanners.length > 0 && <HeroBanner storeSlug={storeSlug} banners={storeBanners} intervalSeconds={store.bannerInterval || 5} />}
+
+          {rankAt === 0 && v2Top15}
+
+          {rows.map((c, idx) => (
+            <React.Fragment key={c.id}>
+              {idx === rankAt && rankAt > 0 && v2Top15}
+              {c.displayStyle === "collection" ? (
+                <XdsCollection storeSlug={storeSlug} title={c.name} subtitle={c.subtitle} coverUrl={c.coverImageUrl} products={c.list} />
+              ) : (
+                <V2PosterRow storeSlug={storeSlug} title={c.name} products={c.list} size={c.displayStyle === "large" ? "large" : "small"} />
+              )}
+            </React.Fragment>
+          ))}
+          {rankAt > 0 && rankAt >= rows.length && v2Top15}
+
+          {rows.length === 0 && fallback.length > 0 && (
+            <>
+              <V2PosterRow storeSlug={storeSlug} title="Novidades" products={fallback.slice(0, 8)} size="small" />
+              <V2PosterRow storeSlug={storeSlug} title="Adicionados recentemente" products={fallback.slice(8)} size="large" />
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const top15 =
     rankingProducts.length > 0 ? (

@@ -6,7 +6,9 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Share2, Film, Plus, Check, Play, Lock, Loader2, X, Send } from "lucide-react";
+import { ArrowLeft, Share2, Film, Plus, Check, Play, Lock, Loader2, X, Send, Heart } from "lucide-react";
+import { useCart } from "@/components/miniapp/CartProvider";
+import { getProductBadge } from "@/lib/product-badge";
 import { ProductCoverImage } from "../studio/components/ProductCoverImage";
 import { createCheckoutSession } from "@/app/miniapp/[slug]/cart/actions";
 import { PixPaymentModal } from "@/components/payments/PixPaymentModal";
@@ -60,6 +62,8 @@ export function XdsProductClient({
   episodes,
   trailer,
   suggestions,
+  variant = "xds",
+  brandName = null,
 }: {
   storeSlug: string;
   product: XdsProductData;
@@ -69,7 +73,14 @@ export function XdsProductClient({
   episodes: XdsEpisode[];
   trailer: { playbackUrl: string; directUrl: string } | null;
   suggestions: XdsSuggestion[];
+  /** "v2": Tema V2 (em desenvolvimento) — topo com a imagem curva e o play no meio */
+  variant?: "xds" | "v2";
+  /** Nome no alto da página (Tema V2) */
+  brandName?: string | null;
 }) {
+  const v2 = variant === "v2";
+  const { items: cartItems, addToCart } = useCart();
+  const inCart = cartItems.some((i) => i.id === product.id);
   const router = useRouter();
   const { seasons, counts, season, setSeason, visible: seasonEpisodes } = useSeasons(episodes);
   const [tab, setTab] = useState<"entrega" | "sugestoes">("entrega");
@@ -200,9 +211,98 @@ export function XdsProductClient({
     isVideo && episodes.length > 0 ? `${episodes.length} ${episodes.length === 1 ? "episódio" : "episódios"}` : null,
     durationLabel(product.duration),
   ].filter(Boolean);
+  // Tema V2: linha de "gêneros" (categoria e etiqueta) e as colunas de informação
+  const genres = [product.category?.name, getProductBadge(product.badge)?.label.replace(/\s*\(.*\)$/, "")].filter(Boolean) as string[];
+  const infoCols = [
+    { label: "Preço", value: money(product.price) },
+    {
+      label: "Conteúdo",
+      value: isVideo ? (episodes.length > 0 ? `${episodes.length} ${episodes.length === 1 ? "vídeo" : "vídeos"}` : "Vídeos") : product.deliveryType === "external" ? "Link" : "Telegram",
+    },
+    { label: "Acesso", value: durationLabel(product.duration)?.replace("Acesso vitalício", "Vitalício") || "Vitalício" },
+  ];
 
   return (
-    <div className="w-full max-w-[560px] mx-auto min-h-screen bg-[#0d0e10] text-white pb-[calc(96px+env(safe-area-inset-bottom,0px))]">
+    <div className={`w-full max-w-[560px] mx-auto min-h-screen text-white pb-[calc(96px+env(safe-area-inset-bottom,0px))] ${v2 ? "bg-[#0b0b0e]" : "bg-[#0d0e10]"}`}>
+      {v2 ? (
+        <>
+          {/* Tema V2: imagem no topo com a borda de baixo curva; play no meio da curva */}
+          <div className="relative w-full">
+            <div className="relative w-full aspect-[4/3.5] overflow-hidden bg-zinc-900" style={{ clipPath: "ellipse(118% 100% at 50% 0%)" }}>
+              {hero && <ProductCoverImage src={hero} alt={product.title} aspectRatioClass="" priority className="w-full h-full object-cover object-top" />}
+              <span aria-hidden="true" className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/60 to-transparent" />
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/35 to-transparent" />
+            </div>
+            <div className="absolute inset-x-0 top-0 px-3 pt-3 flex items-center gap-2">
+              <button type="button" onClick={back} aria-label="Voltar" className="w-10 h-10 rounded-[10px] flex items-center justify-center text-white active:scale-95">
+                <ArrowLeft className="w-6 h-6" />
+              </button>
+              <span className="flex-1 text-center text-[15px] font-bold tracking-tight text-white truncate drop-shadow">{brandName || ""}</span>
+              <button type="button" onClick={toggleList} aria-label={inList ? "Tirar da minha lista" : "Minha lista"} className="w-10 h-10 rounded-[10px] flex items-center justify-center text-white active:scale-95">
+                <Heart className={`w-6 h-6 ${inList ? "fill-current xds-accent-text text-[#3b82f6]" : ""}`} />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={access ? watch : trailer ? () => setShowTrailer(true) : buy}
+              disabled={busy}
+              aria-label={access ? (isVideo ? "Assistir" : "Acessar") : trailer ? "Ver trailer" : "Comprar"}
+              className="xds-accent absolute left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2 w-[64px] h-[64px] rounded-full bg-[#3b82f6] text-white flex items-center justify-center ring-[6px] ring-[#0b0b0e] shadow-[0_10px_24px_rgba(0,0,0,0.5)] active:scale-95 disabled:opacity-70"
+            >
+              {busy ? <Loader2 className="w-6 h-6 animate-spin" /> : <Play className="w-6 h-6 fill-current ml-0.5" />}
+            </button>
+          </div>
+
+          {/* Carrinho (+) à esquerda e Compartilhar à direita, logo abaixo da curva */}
+          <div className="px-5 pt-1 flex items-center justify-between">
+            <button
+              type="button"
+              aria-label={inCart ? "No carrinho" : "Adicionar ao carrinho"}
+              onClick={() => {
+                if (inCart) return;
+                addToCart({ id: product.id, slug: product.slug, title: product.title, price: Math.max(0, Number(product.price) || 0), quantity: 1, coverUrl: product.coverUrl || product.bannerUrl || null, storeId: "" });
+              }}
+              className="w-11 h-11 rounded-full border border-white/[0.14] bg-white/[0.05] flex items-center justify-center text-white active:scale-95"
+            >
+              {inCart ? <Check className="w-5 h-5 xds-accent-text text-[#3b82f6]" strokeWidth={2.4} /> : <Plus className="w-5 h-5" strokeWidth={2.2} />}
+            </button>
+            <button type="button" onClick={share} aria-label="Compartilhar" className="w-11 h-11 rounded-full border border-white/[0.14] bg-white/[0.05] flex items-center justify-center text-white active:scale-95">
+              {copied ? <Check className="w-5 h-5" /> : <Share2 className="w-[19px] h-[19px]" />}
+            </button>
+          </div>
+
+          <div className="px-5 mt-3 text-center">
+            <h1 className="text-[26px] font-extrabold leading-tight tracking-tight">{product.title}</h1>
+            {genres.length > 0 && <p className="mt-1.5 text-[13px] text-zinc-400">{genres.join(" • ")}</p>}
+
+            {/* Colunas de informação */}
+            <div className="mt-5 grid grid-cols-3 divide-x divide-white/[0.08]">
+              {infoCols.map((c) => (
+                <div key={c.label} className="px-2">
+                  <span className="block text-[12px] text-zinc-500">{c.label}</span>
+                  <span className="block mt-0.5 text-[14px] font-semibold text-white truncate">{c.value}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5">
+              {access ? (
+                <button type="button" onClick={watch} disabled={busy} className="xds-accent w-full h-[50px] rounded-[10px] bg-[#3b82f6] text-white flex items-center justify-center gap-2.5 text-[15px] font-bold active:scale-[0.99] disabled:opacity-70">
+                  {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : isVideo ? <Play className="w-5 h-5 fill-current" /> : <Send className="w-5 h-5" />}
+                  {isVideo ? "Assistir" : "Acessar"}
+                </button>
+              ) : (
+                <button type="button" onClick={buy} disabled={busy} className="xds-accent w-full h-[50px] rounded-[10px] bg-[#3b82f6] text-white flex items-center justify-center gap-2.5 text-[15px] font-bold active:scale-[0.99] disabled:opacity-70">
+                  {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
+                  {pix ? "Ver PIX" : `Comprar · ${money(product.price)}`}
+                </button>
+              )}
+              {error && <p className="mt-2 text-[12px] text-red-400">{error}</p>}
+            </div>
+          </div>
+        </>
+      ) : (
+      <>
       {/* Imagem no topo, desbotando até o meio do nome */}
       <div className="relative w-full aspect-[4/3.6] overflow-hidden">
         {hero && <ProductCoverImage src={hero} alt={product.title} aspectRatioClass="" priority className="w-full h-full object-cover object-top" />}
@@ -257,9 +357,12 @@ export function XdsProductClient({
           </button>
         </div>
       </div>
+      </>
+      )}
 
       {description && (
         <div className="px-5 mt-6">
+          {v2 && <h2 className="mb-1.5 text-[16px] font-bold text-white">Sinopse</h2>}
           <p className={`text-[16px] leading-relaxed text-zinc-200 whitespace-pre-line ${expanded ? "" : "line-clamp-3"}`}>{description}</p>
           {description.length > 160 && (
             <button type="button" onClick={() => setExpanded((v) => !v)} className="mt-1 text-[13px] font-semibold text-zinc-400">
