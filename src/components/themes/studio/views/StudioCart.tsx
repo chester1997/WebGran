@@ -377,28 +377,28 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
         {progressivePromotion && progDiscount > 0 && (
           <div className={`${card} mb-3 p-3 flex items-center gap-3`}>
             <span className="w-8 h-8 rounded-[8px] bg-white/[0.06] flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4 xds-accent-text text-[#3b82f6]" />
+              <Sparkles className="w-4 h-4 text-[#a78bfa]" />
             </span>
             <span className="flex-1 min-w-0">
-              <span className="block text-[13px] font-semibold truncate">{progressivePromotion.title}</span>
-              <span className="block text-[11.5px] text-zinc-400">
+              <span className="block text-[13px] font-bold truncate bg-[linear-gradient(90deg,#60a5fa,#a78bfa,#f472b6)] bg-clip-text text-transparent">{progressivePromotion.title}</span>
+              <span className="block text-[11.5px] text-[#c4b5fd]">
                 {appliedTiers.length > 0
                   ? appliedTiers.map((at) => `${at.minQuantity} por ${brl((at.priceCents ?? at.tierPriceCents ?? 0) / 100)}`).join(" · ")
                   : "Oferta por volume aplicada"}
               </span>
             </span>
-            <span className="text-[12.5px] font-bold xds-accent-text text-[#3b82f6] shrink-0">-{brl(progDiscount)}</span>
+            <span className="text-[12.5px] font-bold text-red-400 shrink-0">-{brl(progDiscount)}</span>
           </div>
         )}
 
         {progressivePromotion && tier && (
           <div className={`${card} mb-3 p-3`}>
             <p className="text-[12.5px] text-zinc-300">
-              Faltam <strong className="text-white">{tier.unitsRemaining}</strong> {tier.unitsRemaining > 1 ? "títulos" : "título"} para levar{" "}
-              <strong className="text-white">{tier.targetQty} por {brl(tier.targetPriceCents / 100)}</strong>
+              Faltam <strong className="bg-[linear-gradient(90deg,#60a5fa,#a78bfa,#f472b6)] bg-clip-text text-transparent">{tier.unitsRemaining}</strong> {tier.unitsRemaining > 1 ? "títulos" : "título"} para levar{" "}
+              <strong className="bg-[linear-gradient(90deg,#60a5fa,#a78bfa,#f472b6)] bg-clip-text text-transparent">{tier.targetQty} por {brl(tier.targetPriceCents / 100)}</strong>
             </p>
             <div className="mt-2.5 h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
-              <div className="xds-accent h-full rounded-full bg-[#3b82f6] transition-all duration-500" style={{ width: `${tier.pct}%` }} />
+              <div className="h-full rounded-full bg-[linear-gradient(90deg,#60a5fa,#a78bfa,#f472b6)] bg-[length:var(--full)_100%] transition-all duration-500" style={{ width: `${tier.pct}%`, ["--full" as string]: `${tier.pct > 0 ? 10000 / tier.pct : 100}%` }} />
             </div>
             <p className="mt-1.5 text-[11px] text-zinc-500">{tier.currentUnits} de {tier.targetQty}</p>
           </div>
@@ -490,13 +490,13 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
           {progDiscount > 0 && (
             <div className="flex justify-between text-[13px] text-zinc-400">
               <span>Oferta por volume</span>
-              <span className="xds-accent-text text-[#3b82f6] font-semibold">-{brl(progDiscount)}</span>
+              <span className="text-red-400 font-semibold">-{brl(progDiscount)}</span>
             </div>
           )}
           {couponDiscount > 0 && (
             <div className="flex justify-between text-[13px] text-zinc-400">
               <span>Cupom</span>
-              <span className="xds-accent-text text-[#3b82f6] font-semibold">-{brl(couponDiscount)}</span>
+              <span className="text-red-400 font-semibold">-{brl(couponDiscount)}</span>
             </div>
           )}
           <div className="flex justify-between text-[13px] text-zinc-400">
@@ -506,7 +506,7 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
           <div className="h-px bg-white/[0.07]" />
           <div className="flex items-baseline justify-between">
             <span className="text-[15px] font-bold">Total</span>
-            <span className="text-[22px] font-extrabold tracking-tight">{brl(displayTotal)}</span>
+            <span className="text-[22px] font-extrabold tracking-tight text-emerald-400">{brl(displayTotal)}</span>
           </div>
         </div>
 
@@ -516,7 +516,7 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
           type="button"
           onClick={handleCheckout}
           disabled={isProcessing}
-          className="xds-accent mt-4 w-full h-[52px] rounded-[10px] bg-[#3b82f6] text-white text-[15px] font-bold flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-60"
+          className="mt-4 w-full h-[52px] rounded-[10px] bg-emerald-600 hover:bg-emerald-500 text-white text-[15px] font-bold flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-60"
         >
           {isProcessing ? (
             <>

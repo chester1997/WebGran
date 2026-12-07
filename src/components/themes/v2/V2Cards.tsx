@@ -28,18 +28,24 @@ export function V2SectionTitle({ children }: { children: React.ReactNode }) {
 /** Carrinho do rodapé do card: ícone simples; vira um check quando o produto já está no carrinho */
 function V2CartIcon({ product, small }: { product: XdsProduct; small?: boolean }) {
   const { items, addToCart } = useCart();
-  const [added, setAdded] = useState(false);
-  const inCart = added || items.some((i) => i.id === product.id);
+  // Ao tocar: adiciona, mostra um check com um "pulo" rápido e volta ao carrinho normal
+  const [flash, setFlash] = useState(false);
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(false), 1100);
+    return () => window.clearTimeout(t);
+  }, [flash]);
   const size = small ? "w-8 h-8" : "w-9 h-9";
   const icon = small ? "w-[17px] h-[17px]" : "w-[19px] h-[19px]";
   return (
     <button
       type="button"
-      aria-label={inCart ? "No carrinho" : "Adicionar ao carrinho"}
+      aria-label="Adicionar ao carrinho"
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (inCart) return;
+        setFlash(true);
+        if (items.some((i) => i.id === product.id)) return;
         const price = Number(product.price);
         addToCart({
           id: String(product.id),
@@ -50,13 +56,15 @@ function V2CartIcon({ product, small }: { product: XdsProduct; small?: boolean }
           coverUrl: product.coverUrl || product.bannerUrl || null,
           storeId: "",
         });
-        setAdded(true);
       }}
-      className={`shrink-0 ${size} rounded-[8px] flex items-center justify-center active:scale-95 transition ${
-        inCart ? "text-white" : "text-white hover:bg-white/10"
-      }`}
+      className={`shrink-0 ${size} rounded-[8px] flex items-center justify-center text-white hover:bg-white/10 active:scale-90 transition`}
     >
-      {inCart ? <Check className={`${icon} xds-accent-text text-[#3b82f6]`} strokeWidth={2.4} /> : <ShoppingCart className={icon} strokeWidth={2} />}
+      {flash ? (
+        <Check key="ok" className={`${icon} xds-accent-text text-[#3b82f6] animate-[v2pop_0.45s_cubic-bezier(0.3,1.6,0.5,1)]`} strokeWidth={2.6} />
+      ) : (
+        <ShoppingCart key="cart" className={`${icon} animate-[v2in_0.25s_ease]`} strokeWidth={2} />
+      )}
+      <style>{`@keyframes v2pop{0%{transform:scale(0.3);opacity:0}60%{transform:scale(1.35);opacity:1}100%{transform:scale(1)}}@keyframes v2in{from{transform:scale(0.7);opacity:0}to{transform:none;opacity:1}}`}</style>
     </button>
   );
 }
@@ -69,10 +77,10 @@ export function V2PosterCard({ storeSlug, product, size = "small", className = "
   const big = size === "large";
   return (
     <div className={`relative shrink-0 ${className || (big ? "w-[62%] max-w-[300px]" : "w-[40%] max-w-[180px]")} ${big ? "aspect-[3/4]" : "aspect-[2/3]"} rounded-[8px] overflow-hidden bg-[#0b0b0e]`}>
-      <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block">
+      <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block" style={{ WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.55) 66%, transparent 90%)", maskImage: "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.55) 66%, transparent 90%)" }}>
         <ProductCoverImage src={product.coverUrl || product.bannerUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
       </Link>
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-px h-[62%] bg-[linear-gradient(to_top,#0b0b0e_0%,#0b0b0e_20%,rgba(11,11,14,0.82)_45%,rgba(11,11,14,0.35)_72%,transparent_100%)]" />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-[linear-gradient(to_top,rgba(11,11,14,0.85)_0%,rgba(11,11,14,0.4)_55%,transparent_100%)]" />
       <div className={`absolute inset-x-0 bottom-0 pointer-events-none ${big ? "p-3" : "p-2.5"}`}>
         <span className={`block font-semibold text-white leading-tight truncate ${big ? "text-[14px]" : "text-[11px]"}`}>{product.title}</span>
         {product.subtitle && <span className={`block mt-0.5 text-zinc-400 truncate ${big ? "text-[11.5px]" : "text-[10px]"}`}>{product.subtitle}</span>}
@@ -197,8 +205,10 @@ export function V2Top15({ storeSlug, title, products }: { storeSlug: string; tit
             aria-label={`${i + 1}. ${p.title}`}
             className="relative shrink-0 w-[72%] max-w-[320px] aspect-[4/5] rounded-[10px] overflow-hidden bg-[#0b0b0e]"
           >
-            <ProductCoverImage src={p.coverUrl || p.bannerUrl} alt={p.title} aspectRatioClass="" priority={i < 2} className="w-full h-full object-cover" />
-            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[62%] bg-[linear-gradient(to_top,#0b0b0e_0%,#0b0b0e_22%,rgba(11,11,14,0.8)_45%,rgba(11,11,14,0.35)_70%,transparent_100%)]" />
+            <span className="absolute inset-0 block" style={{ WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.55) 66%, transparent 90%)", maskImage: "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.55) 66%, transparent 90%)" }}>
+              <ProductCoverImage src={p.coverUrl || p.bannerUrl} alt={p.title} aspectRatioClass="" priority={i < 2} className="w-full h-full object-cover" />
+            </span>
+            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[55%] bg-[linear-gradient(to_top,rgba(11,11,14,0.85)_0%,rgba(11,11,14,0.4)_55%,transparent_100%)]" />
             {/* Número e texto com a mesma altura: o título (até 2 linhas) começa no topo do número e a etiqueta fecha na base */}
             <span className="absolute inset-x-0 bottom-0 p-3.5 flex items-stretch gap-3">
               <span className="shrink-0 h-[66px] flex items-end text-[90px] font-black leading-[0.73] tracking-[-0.06em] text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)]">{i + 1}</span>
