@@ -40,8 +40,11 @@ export function V2BottomNav({
   ];
   // Perfil: foto do usuário do Telegram num círculo do tamanho dos ícones (sem foto = ícone de pessoa)
   const { user } = useTelegram();
-  const photo = (user as { photoUrl?: string | null } | null)?.photoUrl || null;
-  const [photoOk, setPhotoOk] = React.useState(true);
+  // 1º a foto que o Telegram mandou (quando manda); senão, a foto buscada pelo bot no servidor
+  const tgPhoto = (user as { photoUrl?: string | null } | null)?.photoUrl || null;
+  const sources = [tgPhoto, "/api/miniapp/avatar"].filter(Boolean) as string[];
+  const [srcIndex, setSrcIndex] = React.useState(0);
+  const photo = sources[srcIndex] || null;
   const profileHref = `${basePath}/profile`;
   const profileActive = Boolean(active.profile);
 
@@ -85,11 +88,11 @@ export function V2BottomNav({
           className={`relative flex flex-col items-center justify-center gap-1.5 active:scale-95 transition ${profileActive ? "xds-accent-text text-[#3b82f6]" : "text-zinc-500 hover:text-zinc-300"}`}
         >
           <span className={`w-[24px] h-[24px] rounded-full overflow-hidden flex items-center justify-center bg-white/[0.08] ring-[1.5px] ${profileActive ? "ring-current" : "ring-white/15"}`}>
-            {photo && photoOk ? (
+            {photo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setPhotoOk(false)} className="w-full h-full object-cover" />
+              <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setSrcIndex((i) => i + 1)} className="w-full h-full object-cover" />
             ) : (
-              <UserRound className="w-[16px] h-[16px]" strokeWidth={2} />
+              (user as { firstName?: string } | null)?.firstName?.trim() ? <span className="text-[11px] font-bold text-white">{(user as { firstName: string }).firstName.trim().charAt(0).toUpperCase()}</span> : <UserRound className="w-[16px] h-[16px]" strokeWidth={2} />
             )}
           </span>
           <span className={`text-[10.5px] leading-none uppercase tracking-[0.06em] ${profileActive ? "font-extrabold" : "font-semibold"}`}>Perfil</span>
