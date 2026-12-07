@@ -11,7 +11,7 @@ import { UserRound } from "lucide-react";
  * Menu de baixo do Tema V2 (em desenvolvimento, só a conta proprietária).
  *
  * Barra reta fixa no rodapé, de ponta a ponta, em tom escuro. O item aberto fica na cor principal do bot (azul quando não tem).
- * Cada item: ícone em cima e o nome embaixo, em letras maiúsculas. O item aberto fica com a cor mais acesa.
+ * Só os ícones (sem nomes) e, no fim, a foto de perfil do Telegram num círculo. O item aberto fica com a cor mais acesa.
  */
 
 const BAR_H = 62;
@@ -68,14 +68,13 @@ export function V2BottomNav({
               className={`relative flex flex-col items-center justify-center gap-1.5 active:scale-95 transition ${it.active ? "xds-accent-text text-[#3b82f6]" : "text-zinc-500 hover:text-zinc-300"}`}
             >
               <span className="relative flex">
-                <Icon className="w-[22px] h-[22px]" strokeWidth={it.active ? 2.2 : 1.8} />
+                <Icon className="w-[25px] h-[25px]" strokeWidth={it.active ? 2.2 : 1.8} />
                 {it.cart && (
                   <span className="absolute -top-2 -right-4 w-8 h-5">
                     <CartBadge />
                   </span>
                 )}
               </span>
-              <span className={`text-[10.5px] leading-none uppercase tracking-[0.06em] ${it.active ? "font-extrabold" : "font-semibold"}`}>{it.label}</span>
             </Link>
           );
         })}
@@ -87,7 +86,7 @@ export function V2BottomNav({
           onClick={(e) => onNavigate(e, profileHref)}
           className={`relative flex flex-col items-center justify-center gap-1.5 active:scale-95 transition ${profileActive ? "xds-accent-text text-[#3b82f6]" : "text-zinc-500 hover:text-zinc-300"}`}
         >
-          <span className={`w-[24px] h-[24px] rounded-full overflow-hidden flex items-center justify-center bg-white/[0.08] ring-[1.5px] ${profileActive ? "ring-current" : "ring-white/15"}`}>
+          <span className={`w-[28px] h-[28px] rounded-full overflow-hidden flex items-center justify-center bg-white/[0.08] ring-[1.5px] ${profileActive ? "ring-current" : "ring-white/15"}`}>
             {photo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setSrcIndex((i) => i + 1)} className="w-full h-full object-cover" />
@@ -95,7 +94,6 @@ export function V2BottomNav({
               (user as { firstName?: string } | null)?.firstName?.trim() ? <span className="text-[11px] font-bold text-white">{(user as { firstName: string }).firstName.trim().charAt(0).toUpperCase()}</span> : <UserRound className="w-[16px] h-[16px]" strokeWidth={2} />
             )}
           </span>
-          <span className={`text-[10.5px] leading-none uppercase tracking-[0.06em] ${profileActive ? "font-extrabold" : "font-semibold"}`}>Perfil</span>
         </Link>
       </div>
     </nav>

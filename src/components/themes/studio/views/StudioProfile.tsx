@@ -5,9 +5,12 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Settings, HelpCircle, FileText, ChevronRight, Bookmark, LibraryBig } from "lucide-react";
 import { useTelegram } from "@/app/miniapp/Providers";
+import { useMiniAppTheme } from "../../xds/MiniAppTheme";
+import { V2Profile } from "../../v2/V2Profile";
 
 export function StudioProfile({ storeSlug }: { storeSlug: string }) {
   const { user, webApp } = useTelegram();
+  const miniAppTheme = useMiniAppTheme();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [cachedUser, setCachedUser] = useState<any>(null);
   const [favoritesCount, setFavoritesCount] = useState<number>(0);
@@ -105,6 +108,20 @@ export function StudioProfile({ storeSlug }: { storeSlug: string }) {
       },
     },
   ];
+
+  // Tema Star (id "v2"): perfil com visual próprio
+  if (miniAppTheme === "v2") {
+    return (
+      <V2Profile
+        storeSlug={storeSlug}
+        firstName={firstName}
+        lastName={lastName}
+        username={username}
+        photoUrl={photoUrl}
+        onAlert={(msg) => (tgWebApp?.showAlert ? tgWebApp.showAlert(msg) : alert(msg))}
+      />
+    );
+  }
 
   return (
     <div className="p-4 pt-6 pb-24 w-full min-h-[85vh]">
