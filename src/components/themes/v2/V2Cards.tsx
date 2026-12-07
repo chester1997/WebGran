@@ -257,7 +257,7 @@ export function V2Top15({ storeSlug, title, products }: { storeSlug: string; tit
             <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[55%] bg-[linear-gradient(to_top,rgba(11,11,14,0.85)_0%,rgba(11,11,14,0.4)_55%,transparent_100%)]" />
             {/* Número e texto com a mesma altura: o título (até 2 linhas) começa no topo do número e a etiqueta fecha na base */}
             <span className="absolute inset-x-0 bottom-0 p-3.5 flex items-stretch gap-3">
-              <span className="shrink-0 h-[66px] flex items-end text-[90px] font-black leading-[0.73] tracking-[-0.06em] text-white xds-accent-text drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)]">{i + 1}</span>
+              <span className="shrink-0 h-[66px] flex items-end text-[90px] font-black leading-[0.73] tracking-[-0.06em] text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)]">{i + 1}</span>
               <span className="min-w-0 h-[66px] flex flex-col justify-between">
                 <span className="block text-[14px] font-extrabold uppercase leading-[1.12] text-white line-clamp-2">{p.title}</span>
                 <span className="flex items-center gap-1.5 min-w-0">
