@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useTransition } from "react";
+import { V2BottomNav } from "../../v2/V2BottomNav";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Home, Heart, LibraryBig, Search, ShoppingCart, Headphones } from "lucide-react";
@@ -50,8 +51,17 @@ export function StudioBottomNav({
     });
   };
 
-  // Tema XDs (Bot → Temas): mesmo menu, outro visual
+  // Tema XDs (Bot → Temas): mesmo menu, outro visual. Tema V2: menu flutuante com o botão ativo saltando
   const miniAppTheme = useMiniAppTheme();
+  if (miniAppTheme === "v2") {
+    return (
+      <V2BottomNav
+        basePath={basePath}
+        active={{ home: activeHome, accesses: activeAccesses, cart: activeCart }}
+        onNavigate={handleNavClick}
+      />
+    );
+  }
   if (miniAppTheme === "xds") {
     return (
       <XdsBottomNav

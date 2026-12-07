@@ -8,7 +8,7 @@ import { saveBotThemeAction } from "../actions";
 const SURFACE =
   "relative rounded-[14px] border border-white/[0.08] bg-[#171717] shadow-[inset_0_1px_0_rgba(255,255,255,0.055),0_1px_2px_rgba(0,0,0,0.45),0_14px_30px_-16px_rgba(0,0,0,0.9)]";
 
-type ThemeId = "xds" | null;
+type ThemeId = "xds" | "v2" | null;
 
 /** Selo "Em uso" */
 function InUse() {
@@ -21,9 +21,9 @@ function InUse() {
 
 /**
  * Bot → Temas do Mini App. Padrão (o visual atual) e Tema XDs.
- * Tema V2 aparece como "Em breve".
+ * Tema V2: em desenvolvimento, só a conta proprietária pode usar (para as outras contas aparece como "Em breve").
  */
-export default function BotThemesTab({ botId, botUsername, currentTheme, ready }: { botId: string; botUsername: string; currentTheme: ThemeId; ready: boolean }) {
+export default function BotThemesTab({ botId, botUsername, currentTheme, ready, canUseV2 = false }: { botId: string; botUsername: string; currentTheme: ThemeId; ready: boolean; /** Tema V2 em desenvolvimento: só a conta proprietária */ canUseV2?: boolean }) {
   const router = useRouter();
   const [theme, setTheme] = useState<ThemeId>(currentTheme);
   const [saving, setSaving] = useState<ThemeId | "padrao" | "">("");
@@ -124,7 +124,7 @@ export default function BotThemesTab({ botId, botUsername, currentTheme, ready }
         </article>
 
         {/* Tema V2 */}
-        <article className="rounded-[12px] border border-white/[0.08] bg-[#171717] overflow-hidden">
+        <article className={`rounded-[12px] border overflow-hidden ${theme === "v2" ? "border-[#3b82f6]/60 bg-[#3b82f6]/[0.06]" : "border-white/[0.08] bg-[#171717]"}`}>
           <div className="relative aspect-[9/14] bg-[#0b0d12] border-b border-white/[0.06] flex items-center justify-center overflow-hidden">
             <span aria-hidden="true" className="absolute inset-0 p-3 flex flex-col gap-2 opacity-40">
               <span className="h-6 rounded-[6px] bg-white/[0.08]" />
@@ -137,18 +137,29 @@ export default function BotThemesTab({ botId, botUsername, currentTheme, ready }
               </span>
               <span className="mt-auto h-7 rounded-[8px] bg-white/[0.07]" />
             </span>
-            <span className="relative inline-flex items-center gap-1.5 h-7 px-3 rounded-full border border-white/[0.12] bg-black/70 backdrop-blur-sm text-[12px] font-semibold text-zinc-200">
-              <Clock className="w-3.5 h-3.5 text-[#3b82f6]" /> Em breve
-            </span>
+            {canUseV2 ? (
+              <span className="relative inline-flex items-center gap-1.5 h-7 px-3 rounded-[6px] border border-[#3b82f6]/40 bg-black/70 backdrop-blur-sm text-[12px] font-semibold text-zinc-200">
+                <Clock className="w-3.5 h-3.5 text-[#3b82f6]" /> Em desenvolvimento
+              </span>
+            ) : (
+              <span className="relative inline-flex items-center gap-1.5 h-7 px-3 rounded-full border border-white/[0.12] bg-black/70 backdrop-blur-sm text-[12px] font-semibold text-zinc-200">
+                <Clock className="w-3.5 h-3.5 text-[#3b82f6]" /> Em breve
+              </span>
+            )}
+            {theme === "v2" && <InUse />}
           </div>
           <div className="p-3.5 flex flex-wrap items-center gap-2">
             <div className="mr-auto min-w-0">
               <p className="text-[14px] font-semibold text-zinc-300">Tema V2</p>
-              <p className="text-[12px] text-zinc-500 mt-0.5">Novo visual para o seu Mini App.</p>
+              <p className="text-[12px] text-zinc-500 mt-0.5">{canUseV2 ? "Em desenvolvimento: só na sua conta. Telas do XDs com o novo menu flutuante." : "Novo visual para o seu Mini App."}</p>
             </div>
-            <button type="button" disabled className="h-8 px-3 rounded-[8px] border border-white/[0.08] text-[12px] text-zinc-500 cursor-not-allowed">
-              Em breve
-            </button>
+            {canUseV2 ? (
+              <ApplyButton id="v2" />
+            ) : (
+              <button type="button" disabled className="h-8 px-3 rounded-[8px] border border-white/[0.08] text-[12px] text-zinc-500 cursor-not-allowed">
+                Em breve
+              </button>
+            )}
           </div>
         </article>
       </div>

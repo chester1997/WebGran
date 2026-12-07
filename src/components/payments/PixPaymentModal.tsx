@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { usesXdsScreens } from "@/lib/miniapp/theme-ids";
 import { X, QrCode, AlertCircle, RefreshCw } from "lucide-react";
 import { PixPaymentCard } from "./PixPaymentCard";
 import { useMiniAppTheme } from "@/components/themes/xds/MiniAppTheme";
@@ -72,7 +73,7 @@ export function PixPaymentModal({
 
   if (!isOpen) return null;
 
-  if (miniAppTheme === "xds") {
+  if (usesXdsScreens(miniAppTheme)) {
     return (
       <XdsPixSheet
         onClose={onClose}

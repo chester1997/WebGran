@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { botMiniappAppearance, telegramBots } from "@/db/schema";
+import { botMiniappAppearance, stores, telegramBots } from "@/db/schema";
 
 /**
  * Bot → Personalização: nome e logo no topo do Mini App, cor principal e botões extras das boas-vindas.
@@ -24,8 +24,9 @@ export interface BotAppearance {
   theme: MiniAppTheme | null;
 }
 
-export type MiniAppTheme = "xds";
-export const MINIAPP_THEMES: MiniAppTheme[] = ["xds"];
+import { MINIAPP_THEMES, OWNER_ONLY_THEMES, type MiniAppTheme } from "./theme-ids";
+import { isOwnerUser } from "@/lib/bots/owner-guard";
+export { MINIAPP_THEMES, type MiniAppTheme } from "./theme-ids";
 const normalizeTheme = (v: unknown): MiniAppTheme | null => (MINIAPP_THEMES.includes(v as MiniAppTheme) ? (v as MiniAppTheme) : null);
 
 export const DEFAULT_OPEN_LABEL = "🛍️ ABRIR LOJA";
@@ -50,6 +51,19 @@ export async function appearanceAllowedForStore(_storeId: string): Promise<boole
 /** A loja pode trocar o Tema do Mini App? Liberado para todas as lojas. */
 export async function themesAllowedForStore(_storeId: string): Promise<boolean> {
   return true;
+}
+
+/** A loja é da conta proprietária? (temas em teste, como o Tema V2, só valem nela) */
+export async function storeIsOwner(storeId: string): Promise<boolean> {
+  const s = await db.query.stores.findFirst({ where: eq(stores.id, storeId), columns: { ownerId: true } });
+  return Boolean(s?.ownerId && isOwnerUser({ id: s.ownerId }));
+}
+
+/** O tema pode ser usado nesta loja? Temas em teste só na conta proprietária. */
+export async function themeAllowedForStore(storeId: string, theme: MiniAppTheme | null): Promise<boolean> {
+  if (!theme) return true;
+  if (OWNER_ONLY_THEMES.includes(theme)) return storeIsOwner(storeId);
+  return themesAllowedForStore(storeId);
 }
 
 /** Linha salva do bot (sem checar a conta). null se não existe ou a tabela ainda não foi criada. */
@@ -102,7 +116,7 @@ export async function getEffectiveBotAppearance(storeId: string, botId: string |
       accentColor: accent && accent !== DEFAULT_ACCENT ? accent : null,
       showExtraButtons: row.showExtraButtons,
       welcomeButtonText: row.welcomeButtonText?.trim() || null,
-      theme: theme && (await themesAllowedForStore(storeId)) ? theme : null,
+      theme: theme && (await themeAllowedForStore(storeId, theme)) ? theme : null,
     };
   } catch (e) {
     console.warn("[bot-appearance] falha ao ler personalização (segue sem):", (e as Error)?.message || e);
@@ -177,6 +191,7 @@ export async function saveBotTheme(storeId: string, botId: string, theme: string
   const bot = await db.query.telegramBots.findFirst({ where: and(eq(telegramBots.id, botId), eq(telegramBots.storeId, storeId)), columns: { id: true } });
   if (!bot) return { ok: false, error: "Bot não encontrado." };
   const value = normalizeTheme(theme);
+  if (!(await themeAllowedForStore(storeId, value))) return { ok: false, error: "Este tema ainda está em desenvolvimento." };
   try {
     await db
       .insert(botMiniappAppearance)

@@ -1,4 +1,5 @@
 import React from "react";
+import { usesXdsScreens } from "@/lib/miniapp/theme-ids";
 import { PlayCircle, Lock } from "lucide-react";
 import { getMiniAppSession } from "@/lib/telegram/session";
 import { AccessService } from "@/lib/orders/access-service";
@@ -74,7 +75,7 @@ export async function StudioAccesses({ storeSlug }: { storeSlug: string }) {
 
   // Tema XDs escolhido em Bot → Temas
   const look = await getEffectiveBotAppearance(store.id, session.originBotId).catch(() => null);
-  if (look?.theme === "xds") {
+  if (usesXdsScreens(look?.theme)) {
     return <XdsAccesses storeSlug={storeSlug} items={accessesWithDestinations} />;
   }
 

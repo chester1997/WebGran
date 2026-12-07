@@ -1,4 +1,5 @@
 import React, { ReactNode } from "react";
+import { usesXdsScreens } from "@/lib/miniapp/theme-ids";
 import { db } from "@/db";
 import { stores } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -43,7 +44,7 @@ export async function ThemeEngineHome({ storeSlug, originBotId }: { storeSlug: s
   // Tema do Mini App escolhido em Bot → Temas (em teste: só bots da conta proprietária; demais = null)
   const botTheme = look?.theme || null;
   const marker = <MiniAppThemeMarker storeSlug={storeSlug} theme={botTheme} />;
-  if (botTheme === 'xds') {
+  if (usesXdsScreens(botTheme)) {
     return (
       <>
         {marker}
@@ -97,7 +98,7 @@ export async function ThemeEngineProduct({ storeSlug, productSlug, originBotId }
   // Tema XDs do bot (Bot → Temas): página do produto no estilo do tema
   const xdsStore = await getStoreBySlug(storeSlug);
   const look = xdsStore ? await getEffectiveBotAppearance(xdsStore.id, originBotId).catch(() => null) : null;
-  if (look?.theme === "xds") {
+  if (usesXdsScreens(look?.theme)) {
     const { StudioProduct } = await import("../studio/views/StudioProduct");
     return <StudioProduct storeSlug={storeSlug} productSlug={productSlug} originBotId={originBotId} xds />;
   }

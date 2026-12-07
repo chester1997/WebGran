@@ -493,7 +493,7 @@ export default function SingleBotClient({
         />
       )}
 
-      {activeTab === "temas" && showThemes && personalization && <BotThemesTab botId={bot.id} botUsername={bot.username} currentTheme={personalization.appearance.theme} ready={personalization.ready} />}
+      {activeTab === "temas" && showThemes && personalization && <BotThemesTab botId={bot.id} botUsername={bot.username} currentTheme={personalization.appearance.theme} ready={personalization.ready} canUseV2={canCopyToBots} />}
 
       {activeTab === "boas-vindas" && (
         tabCache.welcomeSettings ? (

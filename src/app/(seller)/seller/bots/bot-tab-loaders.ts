@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { usesXdsScreens } from "@/lib/miniapp/theme-ids";
 import { getEffectiveBotAppearance } from "@/lib/miniapp/bot-appearance";
 import {
   products,
@@ -310,7 +311,7 @@ export async function loadBotTabData(
           rankingCarousel,
           standardCarousels,
           storeProducts,
-          xdsTheme: botLook?.theme === "xds",
+          xdsTheme: usesXdsScreens(botLook?.theme),
         };
         break;
       }
