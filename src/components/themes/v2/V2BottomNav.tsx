@@ -8,12 +8,12 @@ import { CartBadge } from "../studio/components/CartBadge";
 /**
  * Menu de baixo do Tema V2 (em desenvolvimento, só a conta proprietária).
  *
- * Barra escura flutuante com cantos arredondados. O item ativo "salta" do menu: fica num círculo solto
+ * Barra escura fixa no rodapé, de ponta a ponta (cantos de cima arredondados). O item ativo "salta" do menu: fica num círculo solto
  * acima da barra, e a barra ganha um recorte curvo em volta dele (com um respiro que mostra a página).
  * Os nomes ficam todos dentro da barra, na mesma linha. Ao trocar de aba, o círculo e o recorte andam juntos.
  */
 
-/** Medidas (px). A barra tem 62 de altura e fica 10 acima do rodapé: cabe no espaço de 76 que as telas já reservam. */
+/** Medidas (px). A barra tem 62 de altura, colada no rodapé (a área segura do iPhone ganha a mesma cor embaixo). */
 const TOP = 32; // onde começa a barra dentro da área do menu (o círculo sobe acima disso)
 const BAR_H = 62;
 const H = TOP + BAR_H;
@@ -35,10 +35,8 @@ function barPath(width: number, cx: number): string {
     `Q ${cx + dx + 1} ${TOP} ${cx + dx + 9} ${TOP}`,
     `H ${w - r}`,
     `Q ${w} ${TOP} ${w} ${TOP + r}`,
-    `V ${H - r}`,
-    `Q ${w} ${H} ${w - r} ${H}`,
-    `H ${r}`,
-    `Q 0 ${H} 0 ${H - r}`,
+    `V ${H}`,
+    `H 0`,
     `V ${TOP + r}`,
     `Q 0 ${TOP} ${r} ${TOP}`,
     "Z",
@@ -90,12 +88,14 @@ export function V2BottomNav({
   return (
     <nav
       aria-label="Navegação inferior"
-      className="fixed left-3 right-3 z-50 select-none pointer-events-none"
-      style={{ bottom: "calc(10px + env(safe-area-inset-bottom, 0px))", height: H }}
+      className="fixed left-0 right-0 bottom-0 z-50 select-none pointer-events-none"
+      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
-      <div ref={ref} className="relative mx-auto max-w-[420px] h-full">
+      {/* Área segura do rodapé (iPhone) com a mesma cor da barra */}
+      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 bg-[#1c1d21]" style={{ height: "env(safe-area-inset-bottom, 0px)" }} />
+      <div ref={ref} className="relative w-full" style={{ height: H }}>
         {width > 0 && (
-          <svg width={width} height={H} className="absolute inset-0 overflow-visible" style={{ filter: "drop-shadow(0 8px 18px rgba(0,0,0,0.6))" }} aria-hidden="true">
+          <svg width={width} height={H} className="absolute inset-0 overflow-visible" style={{ filter: "drop-shadow(0 -4px 14px rgba(0,0,0,0.5))" }} aria-hidden="true">
             <path d={d} style={{ d: `path("${d}")`, transition: "d 0.32s cubic-bezier(0.3, 1.25, 0.5, 1)" } as React.CSSProperties} fill="#1c1d21" stroke="rgba(255,255,255,0.08)" strokeWidth={1} className="pointer-events-auto" />
           </svg>
         )}
@@ -132,7 +132,7 @@ export function V2BottomNav({
                 </span>
                 <span
                   className={`absolute inset-x-0 text-center text-[12px] leading-none truncate px-1 ${it.active ? "xds-accent-text text-[#3b82f6] font-semibold" : "text-zinc-400 font-medium"}`}
-                  style={{ top: TOP + 42 }}
+                  style={{ top: it.active ? TOP + BAR_H / 2 - 6 : TOP + 42, transition: "top 0.32s cubic-bezier(0.3, 1.25, 0.5, 1)" }}
                 >
                   {it.label}
                 </span>

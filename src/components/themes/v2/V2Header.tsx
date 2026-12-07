@@ -47,8 +47,9 @@ export function V2Header({
       <div className="w-full max-w-[560px] mx-auto px-4 h-[60px] flex items-center gap-2">
         <Link href={`/miniapp/${storeSlug}/profile`} className="mr-auto inline-flex items-center gap-2.5 min-w-0">
           {logoUrl ? (
+            // Sem moldura: logo com fundo transparente fica solta sobre o fundo da página
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoUrl} alt="" className="w-9 h-9 rounded-[9px] object-cover ring-1 ring-white/15 shrink-0" />
+            <img src={logoUrl} alt="" className="h-9 w-auto max-w-[56px] object-contain shrink-0" />
           ) : (
             <span className="w-9 h-9 rounded-[9px] bg-zinc-800 ring-1 ring-white/15 flex items-center justify-center text-sm font-bold text-white shrink-0">{initial}</span>
           )}

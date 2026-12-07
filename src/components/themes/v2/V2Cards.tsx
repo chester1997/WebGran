@@ -2,9 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { MoreHorizontal, ShoppingCart, Check, Info, Heart } from "lucide-react";
+import { ShoppingCart, Check } from "lucide-react";
 import { useCart } from "@/components/miniapp/CartProvider";
-import { botScopedKey } from "@/lib/miniapp/current-bot";
 import { ProductCoverImage } from "../studio/components/ProductCoverImage";
 import { XdsBuyButton, type XdsProduct } from "../xds/XdsCards";
 
@@ -61,69 +60,8 @@ function V2CartIcon({ product, small }: { product: XdsProduct; small?: boolean }
   );
 }
 
-/** "..." no canto do card: Ver detalhes e Minha lista */
-function V2CardMenu({ storeSlug, product }: { storeSlug: string; product: XdsProduct }) {
-  const [open, setOpen] = useState(false);
-  const [inList, setInList] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const key = botScopedKey(`webgran_favorites_${storeSlug}`, storeSlug);
-
-  useEffect(() => {
-    if (!open) return;
-    try {
-      const list = JSON.parse(localStorage.getItem(key) || "[]");
-      setInList(Array.isArray(list) && list.some((i: { id: string }) => i.id === product.id));
-    } catch {}
-    const close = (e: Event) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [open, key, product.id]);
-
-  const toggleList = () => {
-    try {
-      let list: { id: string }[] = JSON.parse(localStorage.getItem(key) || "[]");
-      if (!Array.isArray(list)) list = [];
-      if (list.some((i) => i.id === product.id)) list = list.filter((i) => i.id !== product.id);
-      else list.push({ id: product.id, slug: product.slug, title: product.title, price: Number(product.price), coverUrl: product.coverUrl } as never);
-      localStorage.setItem(key, JSON.stringify(list));
-      setInList(list.some((i) => i.id === product.id));
-    } catch {}
-    setOpen(false);
-  };
-
-  return (
-    <div ref={ref} className="absolute top-2 right-2 z-10">
-      <button
-        type="button"
-        aria-label="Mais opções"
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setOpen((v) => !v);
-        }}
-        className="w-8 h-8 rounded-[8px] bg-black/35 backdrop-blur-sm flex items-center justify-center text-white active:scale-95"
-      >
-        <MoreHorizontal className="w-[18px] h-[18px]" strokeWidth={2.2} />
-      </button>
-      {open && (
-        <div className="absolute right-0 mt-1.5 w-[150px] rounded-[10px] bg-[#1c1d21] border border-white/[0.1] shadow-[0_12px_28px_rgba(0,0,0,0.6)] py-1 text-[13px]">
-          <Link href={href(storeSlug, product)} className="flex items-center gap-2 px-3 py-2 text-zinc-100 hover:bg-white/[0.06]">
-            <Info className="w-4 h-4 text-zinc-400" /> Ver detalhes
-          </Link>
-          <button type="button" onClick={toggleList} className="w-full flex items-center gap-2 px-3 py-2 text-left text-zinc-100 hover:bg-white/[0.06]">
-            <Heart className={`w-4 h-4 ${inList ? "fill-current xds-accent-text text-[#3b82f6]" : "text-zinc-400"}`} />
-            {inList ? "Tirar da lista" : "Minha lista"}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /**
- * Card de capa do V2 (grande e pequeno): cantos arredondados, "..." no alto,
+ * Card de capa do V2 (grande e pequeno): cantos arredondados,
  * título e subtítulo embaixo à esquerda, preço à esquerda e carrinho à direita.
  */
 export function V2PosterCard({ storeSlug, product, size = "small", className = "" }: { storeSlug: string; product: V2Product; size?: "small" | "large"; className?: string }) {
@@ -133,12 +71,10 @@ export function V2PosterCard({ storeSlug, product, size = "small", className = "
       <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block">
         <ProductCoverImage src={product.coverUrl || product.bannerUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
       </Link>
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[22%] bg-gradient-to-b from-black/40 to-transparent" />
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-black/95 via-black/60 to-transparent" />
-      <V2CardMenu storeSlug={storeSlug} product={product} />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[60%] bg-[linear-gradient(to_top,rgba(0,0,0,0.97)_0%,rgba(0,0,0,0.88)_28%,rgba(0,0,0,0.5)_60%,transparent_100%)]" />
       <div className={`absolute inset-x-0 bottom-0 pointer-events-none ${big ? "p-3" : "p-2.5"}`}>
-        <span className={`block font-bold text-white leading-tight truncate ${big ? "text-[17px]" : "text-[13.5px]"}`}>{product.title}</span>
-        {product.subtitle && <span className={`block mt-0.5 text-zinc-300 truncate ${big ? "text-[12.5px]" : "text-[11px]"}`}>{product.subtitle}</span>}
+        <span className={`block font-semibold text-white leading-tight truncate ${big ? "text-[14px]" : "text-[11px]"}`}>{product.title}</span>
+        {product.subtitle && <span className={`block mt-0.5 text-zinc-400 truncate ${big ? "text-[11.5px]" : "text-[10px]"}`}>{product.subtitle}</span>}
         <div className={`flex items-center justify-between gap-2 ${big ? "mt-2" : "mt-1.5"}`}>
           <span className={`font-bold text-white ${big ? "text-[15px]" : "text-[12.5px]"}`}>{money(product.price)}</span>
           <span className="pointer-events-auto -mr-1">
@@ -205,7 +141,7 @@ export function V2Featured({ storeSlug, products, seconds = 5 }: { storeSlug: st
           touchX.current = null;
           window.setTimeout(() => (paused.current = false), 2500);
         }}
-        className="relative w-full h-[230px] rounded-[16px] overflow-hidden bg-[#141417] ring-1 ring-white/[0.07]"
+        className="relative w-full h-[280px] rounded-[16px] overflow-hidden bg-[#141417] ring-1 ring-white/[0.07]"
       >
         {/* Imagens empilhadas: a do produto atual aparece, as outras somem (troca suave) */}
         {products.map((it, i) => (
@@ -215,24 +151,24 @@ export function V2Featured({ storeSlug, products, seconds = 5 }: { storeSlug: st
             className="absolute inset-y-0 right-0 w-[64%] transition-opacity duration-700"
             style={{ opacity: i === index ? 1 : 0 }}
           >
-            <ProductCoverImage src={it.bannerUrl || it.coverUrl} alt="" aspectRatioClass="" priority={i === 0} className="w-full h-full object-cover" />
+            <ProductCoverImage src={it.bannerUrl || it.coverUrl} alt="" aspectRatioClass="" priority={i === 0} className="w-full h-full object-cover object-center" />
           </span>
         ))}
         {/* Degradê da esquerda (cobre a imagem até o meio) e de baixo */}
         <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(90deg,#141417_0%,#141417_36%,rgba(20,20,23,0.85)_50%,rgba(20,20,23,0.25)_72%,transparent_100%)]" />
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#141417]/70 to-transparent" />
 
-        <div key={p.id} className="relative h-full w-[64%] p-4 flex flex-col justify-center animate-[v2fade_0.5s_ease]">
+        <div key={p.id} className="relative h-full w-[64%] p-4 pb-4 flex flex-col animate-[v2fade_0.5s_ease]">
           {(p.tag || p.subtitle) && (
-            <span className="self-start mb-2 px-2 py-[3px] rounded-[5px] bg-white/[0.12] text-[10.5px] font-semibold uppercase tracking-wide text-zinc-100">
+            <span className="self-start mt-auto mb-2 px-2 py-[3px] rounded-[5px] bg-white/[0.12] text-[10.5px] font-semibold uppercase tracking-wide text-zinc-100">
               {p.tag || p.subtitle}
             </span>
           )}
-          <Link href={href(storeSlug, p)} className="text-[20px] font-extrabold leading-[1.1] text-white line-clamp-2">
+          <Link href={href(storeSlug, p)} className={`text-[16px] font-extrabold leading-[1.15] text-white line-clamp-2 ${p.tag || p.subtitle ? "" : "mt-auto"}`}>
             {p.title}
           </Link>
           {p.synopsis && <p className="mt-1.5 text-[12px] leading-snug text-zinc-400 line-clamp-3">{p.synopsis}</p>}
-          <XdsBuyButton storeSlug={storeSlug} product={p} className="mt-3 self-start min-w-[130px]" withPrice compact />
+          <XdsBuyButton storeSlug={storeSlug} product={p} className="mt-auto self-start min-w-[130px]" withPrice compact />
         </div>
       </div>
       <style>{`@keyframes v2fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}`}</style>
@@ -255,10 +191,10 @@ export function V2Top15({ storeSlug, title, products }: { storeSlug: string; tit
             key={p.id}
             href={href(storeSlug, p)}
             aria-label={`${i + 1}. ${p.title}`}
-            className="relative shrink-0 w-[72%] max-w-[320px] aspect-[4/5] rounded-[16px] overflow-hidden bg-[#141417] ring-1 ring-white/[0.07]"
+            className="relative shrink-0 w-[72%] max-w-[320px] aspect-[4/5] rounded-[16px] overflow-hidden bg-[#0b0b0e]"
           >
             <ProductCoverImage src={p.coverUrl || p.bannerUrl} alt={p.title} aspectRatioClass="" priority={i < 2} className="w-full h-full object-cover" />
-            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[50%] bg-gradient-to-t from-[#0b0b0e] via-[#0b0b0e]/75 to-transparent" />
+            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[62%] bg-[linear-gradient(to_top,#0b0b0e_0%,#0b0b0e_22%,rgba(11,11,14,0.8)_45%,rgba(11,11,14,0.35)_70%,transparent_100%)]" />
             <span className="absolute inset-x-0 bottom-0 p-3.5 flex items-end gap-3">
               <span className="shrink-0 text-[78px] font-black leading-[0.78] tracking-[-0.06em] text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)]">{i + 1}</span>
               <span className="min-w-0 pb-0.5">
