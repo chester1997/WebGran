@@ -6,6 +6,7 @@ import { ShoppingCart, Check } from "lucide-react";
 import { useCart } from "@/components/miniapp/CartProvider";
 import { ProductCoverImage } from "../studio/components/ProductCoverImage";
 import { XdsBuyButton, type XdsProduct } from "../xds/XdsCards";
+import { V2RowArrows } from "./V2RowArrows";
 
 /** Produto das seções do Tema V2: o do XDs + subtítulo (categoria), etiqueta e sinopse */
 export interface V2Product extends XdsProduct {
@@ -90,14 +91,16 @@ export function V2PosterCard({ storeSlug, product, size = "small", className = "
 export function V2PosterRow({ storeSlug, title, products, size = "small" }: { storeSlug: string; title: string; products: V2Product[]; size?: "small" | "large" }) {
   if (products.length === 0) return null;
   return (
-    <section className="w-full max-w-[560px] mx-auto">
-      <V2SectionTitle>{title}</V2SectionTitle>
-      <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 overscroll-x-contain xds-row">
-        {products.map((p) => (
-          <V2PosterCard key={p.id} storeSlug={storeSlug} product={p} size={size} />
-        ))}
-      </div>
-    </section>
+    <V2RowArrows>
+      <section className="w-full max-w-[560px] mx-auto">
+        <V2SectionTitle>{title}</V2SectionTitle>
+        <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 overscroll-x-contain xds-row">
+          {products.map((p) => (
+            <V2PosterCard key={p.id} storeSlug={storeSlug} product={p} size={size} />
+          ))}
+        </div>
+      </section>
+    </V2RowArrows>
   );
 }
 
@@ -183,6 +186,7 @@ export function V2Featured({ storeSlug, products, seconds = 5 }: { storeSlug: st
 export function V2Top15({ storeSlug, title, products }: { storeSlug: string; title: string; products: V2Product[] }) {
   if (products.length === 0) return null;
   return (
+    <V2RowArrows>
     <section className="w-full max-w-[560px] mx-auto">
       <V2SectionTitle>{title}</V2SectionTitle>
       <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 overscroll-x-contain xds-row">
@@ -195,11 +199,12 @@ export function V2Top15({ storeSlug, title, products }: { storeSlug: string; tit
           >
             <ProductCoverImage src={p.coverUrl || p.bannerUrl} alt={p.title} aspectRatioClass="" priority={i < 2} className="w-full h-full object-cover" />
             <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[62%] bg-[linear-gradient(to_top,#0b0b0e_0%,#0b0b0e_22%,rgba(11,11,14,0.8)_45%,rgba(11,11,14,0.35)_70%,transparent_100%)]" />
-            <span className="absolute inset-x-0 bottom-0 p-3.5 flex items-end gap-3">
-              <span className="shrink-0 text-[78px] font-black leading-[0.78] tracking-[-0.06em] text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)]">{i + 1}</span>
-              <span className="min-w-0 pb-0.5">
-                <span className="block text-[16px] font-bold leading-tight text-white line-clamp-2">{p.title}</span>
-                <span className="mt-1.5 flex items-center gap-1.5 min-w-0">
+            {/* Número e texto com a mesma altura: o título (até 2 linhas) começa no topo do número e a etiqueta fecha na base */}
+            <span className="absolute inset-x-0 bottom-0 p-3.5 flex items-stretch gap-3">
+              <span className="shrink-0 h-[66px] flex items-end text-[90px] font-black leading-[0.73] tracking-[-0.06em] text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)]">{i + 1}</span>
+              <span className="min-w-0 h-[66px] flex flex-col justify-between">
+                <span className="block text-[14px] font-extrabold uppercase leading-[1.12] text-white line-clamp-2">{p.title}</span>
+                <span className="flex items-center gap-1.5 min-w-0">
                   {p.tag && <span className="shrink-0 px-1.5 py-[2px] rounded-[4px] bg-white/[0.16] text-[10px] font-semibold uppercase tracking-wide text-white">{p.tag}</span>}
                   <span className="truncate text-[12px] text-zinc-400">{[p.subtitle, money(p.price)].filter(Boolean).join(" · ")}</span>
                 </span>
@@ -209,5 +214,6 @@ export function V2Top15({ storeSlug, title, products }: { storeSlug: string; tit
         ))}
       </div>
     </section>
+    </V2RowArrows>
   );
 }

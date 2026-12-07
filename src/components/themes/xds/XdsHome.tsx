@@ -12,6 +12,7 @@ import { XdsFeatured, XdsPosterRow, XdsCollection, XdsTop15 } from "./XdsCards";
 import { carouselIdsBeforeRanking } from "@/lib/miniapp/ranking-slot";
 import { getProductBadge } from "@/lib/product-badge";
 import { V2Header } from "../v2/V2Header";
+import { V2RowArrows } from "../v2/V2RowArrows";
 import { V2Featured, V2PosterRow, V2Top15, type V2Product } from "../v2/V2Cards";
 
 /**
@@ -139,7 +140,9 @@ export async function XdsHome({
             <React.Fragment key={c.id}>
               {idx === rankAt && rankAt > 0 && v2Top15}
               {c.displayStyle === "collection" ? (
-                <XdsCollection storeSlug={storeSlug} title={c.name} subtitle={c.subtitle} coverUrl={c.coverImageUrl} products={c.list} />
+                <V2RowArrows>
+                  <XdsCollection storeSlug={storeSlug} title={c.name} subtitle={c.subtitle} coverUrl={c.coverImageUrl} products={c.list} />
+                </V2RowArrows>
               ) : (
                 <V2PosterRow storeSlug={storeSlug} title={c.name} products={c.list} size={c.displayStyle === "large" ? "large" : "small"} />
               )}
