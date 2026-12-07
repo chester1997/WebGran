@@ -51,13 +51,13 @@ export function StudioBottomNav({
     });
   };
 
-  // Tema XDs (Bot → Temas): mesmo menu, outro visual. Tema V2: menu flutuante com o botão ativo saltando
+  // Tema XDs (Bot → Temas): mesmo menu, outro visual. Tema Star (id "v2"): barra própria com o botão de perfil
   const miniAppTheme = useMiniAppTheme();
   if (miniAppTheme === "v2") {
     return (
       <V2BottomNav
         basePath={basePath}
-        active={{ home: activeHome, accesses: activeAccesses, cart: activeCart }}
+        active={{ home: activeHome, accesses: activeAccesses, cart: activeCart, profile: activeHref.startsWith(`${basePath}/profile`) }}
         onNavigate={handleNavClick}
       />
     );

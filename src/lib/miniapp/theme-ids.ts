@@ -2,7 +2,7 @@
  * Temas do Mini App (Bot → Temas). Sem banco: pode ser usado no servidor e no navegador.
  *
  * - "xds": Tema XDs (liberado para todos)
- * - "v2": Tema V2 (em desenvolvimento: só a conta proprietária). Por enquanto usa as telas do XDs
+ * - "v2": Tema Star (antes "Tema V2"; em desenvolvimento: só a conta proprietária). Por enquanto usa as telas do XDs
  *   com o menu de baixo próprio; vai ganhando visual próprio aos poucos.
  */
 export type MiniAppTheme = "xds" | "v2";

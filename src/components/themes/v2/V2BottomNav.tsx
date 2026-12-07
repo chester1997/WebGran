@@ -4,6 +4,8 @@ import React from "react";
 import Link from "next/link";
 import { House, Clapperboard, ShoppingBag, type LucideIcon } from "lucide-react";
 import { CartBadge } from "../studio/components/CartBadge";
+import { useTelegram } from "@/app/miniapp/Providers";
+import { UserRound } from "lucide-react";
 
 /**
  * Menu de baixo do Tema V2 (em desenvolvimento, só a conta proprietária).
@@ -28,7 +30,7 @@ export function V2BottomNav({
   onNavigate,
 }: {
   basePath: string;
-  active: { home: boolean; accesses: boolean; cart: boolean };
+  active: { home: boolean; accesses: boolean; cart: boolean; profile?: boolean };
   onNavigate: (e: React.MouseEvent<HTMLAnchorElement>, href: string) => void;
 }) {
   const items: Item[] = [
@@ -36,6 +38,12 @@ export function V2BottomNav({
     { label: "Acessos", href: `${basePath}/accesses`, icon: Clapperboard, active: active.accesses },
     { label: "Carrinho", href: `${basePath}/cart`, icon: ShoppingBag, active: active.cart, cart: true },
   ];
+  // Perfil: foto do usuário do Telegram num círculo do tamanho dos ícones (sem foto = ícone de pessoa)
+  const { user } = useTelegram();
+  const photo = (user as { photoUrl?: string | null } | null)?.photoUrl || null;
+  const [photoOk, setPhotoOk] = React.useState(true);
+  const profileHref = `${basePath}/profile`;
+  const profileActive = Boolean(active.profile);
 
   return (
     <nav
@@ -43,7 +51,7 @@ export function V2BottomNav({
       className="fixed left-0 right-0 bottom-0 z-50 select-none bg-[#0b0b0e] border-t border-white/[0.08] shadow-[0_-8px_20px_rgba(0,0,0,0.45)]"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
-      <div className="mx-auto max-w-[560px] grid grid-cols-3" style={{ height: BAR_H }}>
+      <div className="mx-auto max-w-[560px] grid grid-cols-4" style={{ height: BAR_H }}>
         {items.map((it) => {
           const Icon = it.icon;
           return (
@@ -68,6 +76,24 @@ export function V2BottomNav({
             </Link>
           );
         })}
+        <Link
+          href={profileHref}
+          prefetch={true}
+          aria-label="Perfil"
+          aria-current={profileActive ? "page" : undefined}
+          onClick={(e) => onNavigate(e, profileHref)}
+          className={`relative flex flex-col items-center justify-center gap-1.5 active:scale-95 transition ${profileActive ? "xds-accent-text text-[#3b82f6]" : "text-zinc-500 hover:text-zinc-300"}`}
+        >
+          <span className={`w-[24px] h-[24px] rounded-full overflow-hidden flex items-center justify-center bg-white/[0.08] ring-[1.5px] ${profileActive ? "ring-current" : "ring-white/15"}`}>
+            {photo && photoOk ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setPhotoOk(false)} className="w-full h-full object-cover" />
+            ) : (
+              <UserRound className="w-[16px] h-[16px]" strokeWidth={2} />
+            )}
+          </span>
+          <span className={`text-[10.5px] leading-none uppercase tracking-[0.06em] ${profileActive ? "font-extrabold" : "font-semibold"}`}>Perfil</span>
+        </Link>
       </div>
     </nav>
   );

@@ -21,7 +21,7 @@ function InUse() {
 
 /**
  * Bot → Temas do Mini App. Padrão (o visual atual) e Tema XDs.
- * Tema V2: em desenvolvimento, só a conta proprietária pode usar (para as outras contas aparece como "Em breve").
+ * Tema Star (id "v2"): em desenvolvimento, só a conta proprietária pode usar (para as outras contas aparece como "Em breve").
  */
 export default function BotThemesTab({ botId, botUsername, currentTheme, ready, canUseV2 = false }: { botId: string; botUsername: string; currentTheme: ThemeId; ready: boolean; /** Tema V2 em desenvolvimento: só a conta proprietária */ canUseV2?: boolean }) {
   const router = useRouter();
@@ -123,7 +123,7 @@ export default function BotThemesTab({ botId, botUsername, currentTheme, ready, 
           </div>
         </article>
 
-        {/* Tema V2 */}
+        {/* Tema Star (id "v2") */}
         <article className={`rounded-[12px] border overflow-hidden ${theme === "v2" ? "border-[#3b82f6]/60 bg-[#3b82f6]/[0.06]" : "border-white/[0.08] bg-[#171717]"}`}>
           <div className="relative aspect-[9/14] bg-[#0b0d12] border-b border-white/[0.06] flex items-center justify-center overflow-hidden">
             <span aria-hidden="true" className="absolute inset-0 p-3 flex flex-col gap-2 opacity-40">
@@ -150,7 +150,7 @@ export default function BotThemesTab({ botId, botUsername, currentTheme, ready, 
           </div>
           <div className="p-3.5 flex flex-wrap items-center gap-2">
             <div className="mr-auto min-w-0">
-              <p className="text-[14px] font-semibold text-zinc-300">Tema V2</p>
+              <p className="text-[14px] font-semibold text-zinc-300">Tema Star</p>
               <p className="text-[12px] text-zinc-500 mt-0.5">{canUseV2 ? "Em desenvolvimento: só na sua conta. Telas do XDs com o novo menu flutuante." : "Novo visual para o seu Mini App."}</p>
             </div>
             {canUseV2 ? (

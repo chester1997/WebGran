@@ -29,7 +29,7 @@ const STYLES: { id: CarouselDisplayStyle; label: string; hint: string }[] = [
   { id: "large", label: "Cards grandes", hint: "Fileira de capas maiores (ex.: Adicionados recentemente)." },
   { id: "featured", label: "Destaque", hint: "Cards grandes no topo, passando sozinhos." },
   { id: "collection", label: "Coleção", hint: "Imagem de fundo com título e os produtos abaixo." },
-  { id: "glass", label: "Cards com vidro", hint: "Só no Tema V2: preço grande numa faixa de vidro embaixo da capa." },
+  { id: "glass", label: "Cards com vidro", hint: "Só no Tema Star: preço grande numa faixa de vidro embaixo da capa." },
 ];
 
 /** Mini desenho de cada estilo */
@@ -98,8 +98,8 @@ export function XdsCarouselOptions({ value, onChange, v2 = false }: { value: Xds
   return (
     <div className="space-y-3 pt-2 border-t border-white/5">
       <div>
-        <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider">{v2 ? "Visual no Tema V2" : "Visual no Tema XDs"}</label>
-        <p className="text-[11px] text-zinc-500 mt-0.5">Só muda o Mini App dos bots que usam o Tema XDs ou o V2. No tema Padrão, o carrossel continua como uma fileira normal.</p>
+        <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider">{v2 ? "Visual no Tema Star" : "Visual no Tema XDs"}</label>
+        <p className="text-[11px] text-zinc-500 mt-0.5">Só muda o Mini App dos bots que usam o Tema XDs ou o Star. No tema Padrão, o carrossel continua como uma fileira normal.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
