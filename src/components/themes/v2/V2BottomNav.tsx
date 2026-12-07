@@ -40,7 +40,7 @@ export function V2BottomNav({
   return (
     <nav
       aria-label="Navegação inferior"
-      className="fixed left-0 right-0 bottom-0 z-50 select-none bg-[#131316] border-t border-white/[0.07] shadow-[0_-8px_20px_rgba(0,0,0,0.45)]"
+      className="fixed left-0 right-0 bottom-0 z-50 select-none bg-[#0b0b0e] border-t border-white/[0.08] shadow-[0_-8px_20px_rgba(0,0,0,0.45)]"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       <div className="mx-auto max-w-[560px] grid grid-cols-3" style={{ height: BAR_H }}>

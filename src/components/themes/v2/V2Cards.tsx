@@ -97,40 +97,46 @@ export function V2PosterCard({ storeSlug, product, size = "small", className = "
 }
 
 /**
- * Card "vidro" do V2: capa inteira; a faixa de baixo (30%) é a própria capa desfocada, como vidro fosco,
- * com o preço e o nome. Etiqueta no canto superior esquerdo e o carrinho em cima da divisa entre a capa e o vidro.
- * O vidro é uma cópia desfocada da imagem recortada (não backdrop-filter), então chega até a borda sem falha.
+ * Card "vidro" do V2: capa inteira; a faixa de baixo é a própria capa desfocada (vidro fosco), com o nome em até 2 linhas.
+ * Na divisa entre a capa e o vidro: o preço à esquerda (sem fundo) e o carrinho quadrado à direita.
+ * O vidro é uma cópia desfocada e bem ampliada da capa (não backdrop-filter), então chega até a borda sem falha.
  */
-const GLASS_TOP = 70; // % da altura onde começa o vidro
+const GLASS_TOP = 68; // % da altura onde começa o vidro
 function V2GlassCard({ storeSlug, product, className = "" }: { storeSlug: string; product: V2Product; className?: string }) {
   const src = product.coverUrl || product.bannerUrl;
   return (
-    <div className={`relative shrink-0 ${className || "w-[46%] max-w-[210px]"} aspect-[5/7] rounded-[8px] overflow-hidden bg-zinc-900 isolate`}>
+    <div className={`relative shrink-0 ${className || "w-[46%] max-w-[210px]"} aspect-[5/7] rounded-[8px] overflow-hidden bg-[#141417] isolate`}>
       <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block">
         <ProductCoverImage src={src} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
       </Link>
-      {/* Vidro: a mesma capa, desfocada e escurecida, só na faixa de baixo */}
+      {/* Vidro: a mesma capa ampliada e desfocada (as bordas do desfoque ficam fora do card), só na faixa de baixo */}
       <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden" style={{ clipPath: `inset(${GLASS_TOP}% 0 0 0)` }}>
         {src && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt="" className="absolute inset-0 w-full h-full object-cover scale-[1.15] blur-[14px]" />
+          <img src={src} alt="" className="absolute inset-0 w-full h-full object-cover scale-[1.6] origin-center blur-[12px]" />
         )}
-        <span className="absolute inset-0 bg-[rgba(10,10,12,0.5)]" />
-        <span className="absolute inset-x-0 h-px bg-white/[0.12]" style={{ top: `${GLASS_TOP}%` }} />
+        <span className="absolute inset-0 bg-[rgba(10,10,12,0.55)]" />
       </span>
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-px bg-white/[0.14]" style={{ top: `${GLASS_TOP}%` }} />
       {product.tag && (
         <span className="pointer-events-none absolute top-2 left-2 px-1.5 py-[2px] rounded-[4px] bg-black/55 backdrop-blur-sm text-[9.5px] font-bold uppercase tracking-wide text-white">
           {product.tag}
         </span>
       )}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2.5 flex flex-col justify-end" style={{ top: `${GLASS_TOP}%` }}>
-        <span className="block text-[15px] font-bold leading-none tracking-tight text-white whitespace-nowrap">{money(product.price)}</span>
-        <span className="block mt-1.5 text-[10px] text-zinc-300 truncate">{product.title}</span>
-      </div>
-      {/* Carrinho em cima da divisa entre a capa e o vidro */}
-      <span className="absolute right-2 -translate-y-1/2 rounded-full bg-black/55 backdrop-blur-sm border border-white/15 overflow-hidden" style={{ top: `${GLASS_TOP}%` }}>
+      {/* Divisa: preço (sem fundo) à esquerda e carrinho quadrado à direita */}
+      <span
+        className="pointer-events-none absolute left-2.5 -translate-y-1/2 text-[16px] font-extrabold leading-none tracking-tight text-white whitespace-nowrap [text-shadow:0_1px_8px_rgba(0,0,0,0.85),0_0_2px_rgba(0,0,0,0.6)]"
+        style={{ top: `${GLASS_TOP}%` }}
+      >
+        {money(product.price)}
+      </span>
+      <span className="absolute right-2 -translate-y-1/2 rounded-[7px] bg-[#141417]/80 backdrop-blur-sm border border-white/15 overflow-hidden" style={{ top: `${GLASS_TOP}%` }}>
         <V2CartIcon product={product} small />
       </span>
+      {/* Nome no vidro, até 2 linhas */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2.5 flex items-end" style={{ top: `calc(${GLASS_TOP}% + 18px)` }}>
+        <span className="block w-full text-[11.5px] font-semibold leading-[1.3] text-zinc-100 line-clamp-2">{product.title}</span>
+      </div>
     </div>
   );
 }

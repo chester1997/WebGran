@@ -14,7 +14,7 @@ function isExpiredItem(i: Item) {
 }
 
 /** Meus Acessos no Tema XDs: topo fixo, filtros quadrados e cards escuros com botão branco */
-export function XdsAccesses({ storeSlug, items }: { storeSlug: string; items: Item[] }) {
+export function XdsAccesses({ storeSlug, items, v2 = false }: { storeSlug: string; items: Item[]; /** Tema V2: visual próprio */ v2?: boolean }) {
   const [filter, setFilter] = useState<Filter>("all");
 
   useEffect(() => {
@@ -34,6 +34,68 @@ export function XdsAccesses({ storeSlug, items }: { storeSlug: string; items: It
     { id: "active", label: "Ativos" },
     { id: "expired", label: "Expirados" },
   ];
+
+  if (v2) {
+    return (
+      <div className="w-full min-h-[100dvh] bg-[#0b0b0e] text-white pb-[calc(110px+env(safe-area-inset-bottom,0px))]">
+        <div className="w-full max-w-[560px] mx-auto px-4">
+          <header className="pt-5 pb-4">
+            <h1 className="text-[24px] font-extrabold tracking-tight leading-none">Meus acessos</h1>
+            <p className="mt-1.5 text-[12.5px] text-zinc-500">
+              {items.length === 0 ? "O que você comprar neste bot aparece aqui." : `${items.length} ${items.length === 1 ? "conteúdo liberado" : "conteúdos liberados"} neste bot`}
+            </p>
+          </header>
+
+          {items.length > 0 && (
+            <div className="mb-4 grid grid-cols-3 p-1 rounded-[10px] bg-[#141417] border border-white/[0.07]">
+              {chips.map((c) => {
+                const on = filter === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setFilter(c.id)}
+                    className={`h-8 rounded-[7px] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition ${on ? "bg-white/[0.1] text-white" : "text-zinc-500 hover:text-zinc-300"}`}
+                  >
+                    {c.label}
+                    <span className={`text-[11px] ${on ? "xds-accent-text text-[#3b82f6]" : "text-zinc-600"}`}>{counts[c.id]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {items.length === 0 ? (
+            <div className="mt-10 flex flex-col items-center text-center">
+              <span className="w-[72px] h-[72px] rounded-[14px] bg-white/[0.05] border border-white/[0.08] flex items-center justify-center mb-5">
+                <Clapperboard className="w-8 h-8 text-zinc-500" strokeWidth={1.7} />
+              </span>
+              <p className="text-[19px] font-bold">Nada liberado ainda</p>
+              <p className="mt-1.5 text-[13px] text-zinc-400 max-w-[260px]">Quando você comprar algo, o acesso fica guardado aqui.</p>
+              <Link href={`/miniapp/${storeSlug}`} className="xds-accent mt-6 h-11 px-7 rounded-[10px] bg-[#3b82f6] text-white text-[14px] font-bold inline-flex items-center active:scale-[0.98]">
+                Explorar títulos
+              </Link>
+            </div>
+          ) : shown.length === 0 ? (
+            <p className="pt-8 text-center text-[13px] text-zinc-500">Nenhum acesso neste filtro.</p>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {shown.map(({ access, destinationUrl, destinationType }) => (
+                <StudioAccessCard
+                  key={access.id}
+                  variant="v2"
+                  access={access}
+                  storeSlug={storeSlug}
+                  initialDestinationUrl={destinationUrl}
+                  initialDestinationType={destinationType}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full min-h-[80vh] bg-[#0d0e10] text-white pb-6">

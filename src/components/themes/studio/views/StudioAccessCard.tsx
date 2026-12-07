@@ -88,8 +88,8 @@ export function StudioAccessCard({
   storeSlug: string;
   initialDestinationUrl?: string | null;
   initialDestinationType?: string | null;
-  /** "xds" = visual do Tema XDs (Bot → Temas) */
-  variant?: "studio" | "xds";
+  /** "xds" = visual do Tema XDs (Bot → Temas); "v2" = Tema V2 */
+  variant?: "studio" | "xds" | "v2";
 }) {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -176,7 +176,7 @@ export function StudioAccessCard({
     }
   };
 
-  if (variant === "xds") {
+  if (variant === "xds" || variant === "v2") {
     const productHref = `/miniapp/${storeSlug}/product/${access.product.slug}`;
     const statusTone = isExpired || isFailedDelivery ? "text-red-400" : badge.label === "Processando" ? "text-amber-300" : "text-emerald-400";
     const statusDot = isExpired || isFailedDelivery ? "bg-red-400" : badge.label === "Processando" ? "bg-amber-300" : "bg-emerald-400";
@@ -190,6 +190,52 @@ export function StudioAccessCard({
             ? "Vitalício"
             : expInfo.dateFormatted + (expInfo.daysRemaining !== null && expInfo.daysRemaining > 0 ? ` · ${expInfo.daysRemaining}d` : "");
     const primary = "w-full h-10 rounded-[8px] text-[13.5px] font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition";
+
+    if (variant === "v2") {
+      // Tema V2: capa maior, status numa etiqueta, botão na cor principal ao lado do texto
+      const btn = "h-9 px-3.5 rounded-[8px] text-[13px] font-bold inline-flex items-center gap-1.5 active:scale-[0.97] transition";
+      const accentBtn = `${btn} xds-accent bg-[#3b82f6] text-white`;
+      return (
+        <article className={`w-full rounded-[10px] bg-[#141417] border border-white/[0.07] p-2.5 flex gap-3 ${isExpired ? "opacity-75" : ""}`}>
+          <Link href={productHref} className="relative shrink-0 w-[92px] rounded-[6px] overflow-hidden bg-zinc-900" style={{ aspectRatio: "2/3" }}>
+            <ProductCoverImage src={access.product.coverUrl} alt={access.product.title} aspectRatioClass="w-[92px]" className={`w-full h-full object-cover ${isExpired ? "grayscale" : ""}`} />
+          </Link>
+          <div className="flex-1 min-w-0 flex flex-col py-0.5">
+            <span className="self-start inline-flex items-center gap-1.5 h-6 px-2 rounded-[5px] bg-white/[0.06] text-[11px] font-semibold text-zinc-200">
+              <span className={`w-1.5 h-1.5 rounded-full ${statusDot}`} />
+              {statusText}
+            </span>
+            <h3 className="mt-2 text-[15px] font-bold leading-snug text-white line-clamp-2">{access.product.title}</h3>
+            <p className="mt-1 text-[11.5px] text-zinc-500 truncate">
+              {formatDateTimeBR(displayDate)}
+              {displayPrice ? ` · ${formatPriceBR(displayPrice)}` : ""}
+            </p>
+            {errorMessage && <p className="mt-1.5 text-[11.5px] text-red-300">{errorMessage}</p>}
+            <div className="mt-auto pt-2.5">
+              {isExpired ? (
+                <Link href={productHref} className={`${btn} border border-white/15 bg-white/[0.06] text-white`}>
+                  <ShoppingCart className="w-4 h-4" /> Comprar de novo
+                </Link>
+              ) : isFailedDelivery ? (
+                <Link href={productHref} className={`${btn} border border-amber-400/30 bg-amber-400/10 text-amber-200`}>
+                  <RefreshCw className="w-4 h-4" /> Tentar de novo
+                </Link>
+              ) : isVideoDelivery ? (
+                <Link href={productHref} className={accentBtn}>
+                  <Play className="w-4 h-4" fill="currentColor" /> Assistir
+                </Link>
+              ) : (
+                <button type="button" onClick={handleAccessContent} disabled={loading} className={`${accentBtn} disabled:opacity-60`}>
+                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                  {loading ? "Abrindo..." : initialDestinationType === "DIRECT_CHAT" ? "Entrar no grupo" : "Abrir no Telegram"}
+                </button>
+              )}
+            </div>
+          </div>
+        </article>
+      );
+    }
+
     return (
       <article className={`w-full rounded-[10px] bg-[#16171b] border border-white/[0.07] p-3 ${isExpired ? "opacity-80" : ""}`}>
         <div className="flex gap-3">

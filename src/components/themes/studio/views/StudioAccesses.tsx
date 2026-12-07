@@ -76,7 +76,7 @@ export async function StudioAccesses({ storeSlug }: { storeSlug: string }) {
   // Tema XDs escolhido em Bot → Temas
   const look = await getEffectiveBotAppearance(store.id, session.originBotId).catch(() => null);
   if (usesXdsScreens(look?.theme)) {
-    return <XdsAccesses storeSlug={storeSlug} items={accessesWithDestinations} />;
+    return <XdsAccesses storeSlug={storeSlug} items={accessesWithDestinations} v2={look?.theme === "v2"} />;
   }
 
   return (
