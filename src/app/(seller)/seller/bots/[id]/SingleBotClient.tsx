@@ -153,7 +153,7 @@ export default function SingleBotClient({
   const BannersTab = (useRedesignV2 ? BannersClientV2 : BannersClient) as typeof BannersClient;
   const ProductsListTab = (useRedesignV2 ? ProductsListClientV2 : ProductsListClient) as typeof ProductsListClientV2;
   const CombosTab = (useRedesignV2 ? CombosClientV2 : CombosClient) as typeof CombosClient;
-  const CarouselsTab = (useRedesignV2 ? CarouselsClientV2 : CarouselsClient) as React.ComponentType<React.ComponentProps<typeof CarouselsClient> & { botId?: string; xdsTheme?: boolean }>;
+  const CarouselsTab = (useRedesignV2 ? CarouselsClientV2 : CarouselsClient) as React.ComponentType<React.ComponentProps<typeof CarouselsClient> & { botId?: string; xdsTheme?: boolean; v2Theme?: boolean }>;
   const CategoriesTab = (useRedesignV2 ? CategoriesClientV2 : CategoriesClient) as typeof CategoriesClient;
   const ClipsTab = (useRedesignV2 ? ClipsClientV2 : ClipsClient) as typeof ClipsClient;
   const CouponsTab = (useRedesignV2 ? CouponsClientV2 : CouponsClient) as typeof CouponsClient;
@@ -570,6 +570,7 @@ export default function SingleBotClient({
             hideHeader={true}
             botId={bot.id}
             xdsTheme={Boolean(tabCache.carouselsData.xdsTheme)}
+            v2Theme={Boolean(tabCache.carouselsData.v2Theme)}
           />
         ) : (
           <div className="flex items-center justify-center p-12 text-zinc-400">

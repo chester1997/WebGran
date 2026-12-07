@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 
-export type CarouselDisplayStyle = "small" | "large" | "featured" | "collection";
+export type CarouselDisplayStyle = "small" | "large" | "featured" | "collection" | "glass";
 
 export interface XdsCarouselValues {
   displayStyle: CarouselDisplayStyle;
@@ -18,7 +18,7 @@ export const xdsDefaults = (c?: {
   coverImageUrl?: string | null;
   subtitle?: string | null;
 } | null): XdsCarouselValues => ({
-  displayStyle: (["small", "large", "featured", "collection"].includes(String(c?.displayStyle)) ? c?.displayStyle : "small") as CarouselDisplayStyle,
+  displayStyle: (["small", "large", "featured", "collection", "glass"].includes(String(c?.displayStyle)) ? c?.displayStyle : "small") as CarouselDisplayStyle,
   autoplaySeconds: c?.autoplaySeconds || 5,
   coverImageUrl: c?.coverImageUrl || "",
   subtitle: c?.subtitle || "",
@@ -29,6 +29,7 @@ const STYLES: { id: CarouselDisplayStyle; label: string; hint: string }[] = [
   { id: "large", label: "Cards grandes", hint: "Fileira de capas maiores (ex.: Adicionados recentemente)." },
   { id: "featured", label: "Destaque", hint: "Cards grandes no topo, passando sozinhos." },
   { id: "collection", label: "Coleção", hint: "Imagem de fundo com título e os produtos abaixo." },
+  { id: "glass", label: "Cards com vidro", hint: "Só no Tema V2: preço grande numa faixa de vidro embaixo da capa." },
 ];
 
 /** Mini desenho de cada estilo */
@@ -39,6 +40,16 @@ function StyleIcon({ id }: { id: CarouselDisplayStyle }) {
         <span className="w-1 rounded-[2px] bg-white/20" />
         <span className="flex-1 rounded-[3px] bg-[#3b82f6]/80" />
         <span className="w-1 rounded-[2px] bg-white/20" />
+      </span>
+    );
+  if (id === "glass")
+    return (
+      <span className="flex gap-0.5 h-7 w-10 items-end">
+        {[0, 1].map((i) => (
+          <span key={i} className="relative flex-1 h-7 rounded-[2px] bg-white/40 overflow-hidden">
+            <span className="absolute inset-x-0 bottom-0 h-2.5 bg-[#3b82f6]/70" />
+          </span>
+        ))}
       </span>
     );
   if (id === "collection")
@@ -65,7 +76,7 @@ function StyleIcon({ id }: { id: CarouselDisplayStyle }) {
  * Opções do carrossel para o Tema XDs do Mini App.
  * No tema Padrão todos os carrosséis continuam aparecendo como fileiras normais.
  */
-export function XdsCarouselOptions({ value, onChange }: { value: XdsCarouselValues; onChange: (v: XdsCarouselValues) => void }) {
+export function XdsCarouselOptions({ value, onChange, v2 = false }: { value: XdsCarouselValues; onChange: (v: XdsCarouselValues) => void; /** Bot com o Tema V2: mostra também os estilos do V2 */ v2?: boolean }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const set = (patch: Partial<XdsCarouselValues>) => onChange({ ...value, ...patch });
@@ -87,12 +98,12 @@ export function XdsCarouselOptions({ value, onChange }: { value: XdsCarouselValu
   return (
     <div className="space-y-3 pt-2 border-t border-white/5">
       <div>
-        <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider">Visual no Tema XDs</label>
-        <p className="text-[11px] text-zinc-500 mt-0.5">Só muda o Mini App dos bots que usam o Tema XDs. No tema Padrão, o carrossel continua como uma fileira normal.</p>
+        <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider">{v2 ? "Visual no Tema V2" : "Visual no Tema XDs"}</label>
+        <p className="text-[11px] text-zinc-500 mt-0.5">Só muda o Mini App dos bots que usam o Tema XDs ou o V2. No tema Padrão, o carrossel continua como uma fileira normal.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        {STYLES.map((s) => {
+        {STYLES.filter((s) => v2 || s.id !== "glass").map((s) => {
           const active = value.displayStyle === s.id;
           return (
             <button

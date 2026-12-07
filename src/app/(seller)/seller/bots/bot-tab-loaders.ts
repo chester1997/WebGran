@@ -52,6 +52,7 @@ export interface BotTabData {
     storeProducts: any[];
     /** Bot com o Tema XDs: o formulário do carrossel mostra as opções de visual do tema */
     xdsTheme?: boolean;
+    v2Theme?: boolean;
   };
   categoriesData?: {
     allCategories: any[];
@@ -312,6 +313,7 @@ export async function loadBotTabData(
           standardCarousels,
           storeProducts,
           xdsTheme: usesXdsScreens(botLook?.theme),
+          v2Theme: botLook?.theme === "v2",
         };
         break;
       }

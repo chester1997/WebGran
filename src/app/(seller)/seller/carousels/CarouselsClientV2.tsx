@@ -106,6 +106,8 @@ export interface CarouselsClientV2Props {
   botId?: string;
   /** Bot com o Tema XDs: mostra as opções de visual do tema no formulário */
   xdsTheme?: boolean;
+  /** Tema V2 no bot: libera os estilos próprios do V2 */
+  v2Theme?: boolean;
 }
 
 export default function CarouselsClientV2({
@@ -115,6 +117,7 @@ export default function CarouselsClientV2({
   hideHeader = false,
   botId,
   xdsTheme = false,
+  v2Theme = false,
 }: CarouselsClientV2Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -808,6 +811,7 @@ export default function CarouselsClientV2({
       <CarouselFormModal
         botId={botId}
         xdsTheme={xdsTheme}
+        v2Theme={v2Theme}
         isOpen={isCreateModalOpen || !!editingCarousel}
         onClose={() => {
           setIsCreateModalOpen(false);
@@ -884,6 +888,8 @@ export default function CarouselsClientV2({
 interface CarouselFormModalProps {
   botId?: string;
   xdsTheme?: boolean;
+  /** Tema V2 no bot: libera os estilos próprios do V2 */
+  v2Theme?: boolean;
   isOpen: boolean;
   onClose: () => void;
   carousel: StandardCarousel | null;
@@ -894,6 +900,7 @@ interface CarouselFormModalProps {
 function CarouselFormModal({
   botId,
   xdsTheme = false,
+  v2Theme = false,
   isOpen,
   onClose,
   carousel,
@@ -1037,7 +1044,7 @@ function CarouselFormModal({
             />
 
             {/* Visual no Tema XDs (Destaque, cards grandes/pequenos, Coleção) */}
-            {xdsTheme && <XdsCarouselOptions value={xds} onChange={setXds} />}
+            {xdsTheme && <XdsCarouselOptions value={xds} onChange={setXds} v2={v2Theme} />}
 
             {/* Produtos: associados no cadastro/edição de cada produto (aba Produtos), não aqui */}
             <div className="bg-[#1A1A1E] rounded-xl p-3 border border-white/5 flex items-start gap-2.5">
@@ -1091,6 +1098,8 @@ interface RankingFormModalProps {
   /** Carrosséis na ordem da tela, para escolher onde o Top 15 fica */
   carouselsInOrder: { id: string; name: string }[];
   xdsTheme?: boolean;
+  /** Tema V2 no bot: libera os estilos próprios do V2 */
+  v2Theme?: boolean;
   onSuccess: (message: string) => void;
 }
 
@@ -1101,6 +1110,7 @@ function RankingFormModal({
   storeProducts,
   carouselsInOrder,
   xdsTheme = false,
+  v2Theme = false,
   onSuccess,
 }: RankingFormModalProps) {
   const [isPending, startTransition] = useTransition();

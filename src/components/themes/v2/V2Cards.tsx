@@ -62,7 +62,7 @@ function V2CartIcon({ product, small }: { product: XdsProduct; small?: boolean }
       {flash ? (
         <Check key="ok" className={`${icon} xds-accent-text text-[#3b82f6] animate-[v2pop_0.45s_cubic-bezier(0.3,1.6,0.5,1)]`} strokeWidth={2.6} />
       ) : (
-        <ShoppingCart key="cart" className={`${icon} animate-[v2in_0.25s_ease]`} strokeWidth={2} />
+        <ShoppingCart key="cart" className={`${icon} xds-accent-text animate-[v2in_0.25s_ease]`} strokeWidth={2} />
       )}
       <style>{`@keyframes v2pop{0%{transform:scale(0.3);opacity:0}60%{transform:scale(1.35);opacity:1}100%{transform:scale(1)}}@keyframes v2in{from{transform:scale(0.7);opacity:0}to{transform:none;opacity:1}}`}</style>
     </button>
@@ -73,7 +73,8 @@ function V2CartIcon({ product, small }: { product: XdsProduct; small?: boolean }
  * Card de capa do V2 (grande e pequeno): cantos arredondados,
  * título e subtítulo embaixo à esquerda, preço à esquerda e carrinho à direita.
  */
-export function V2PosterCard({ storeSlug, product, size = "small", className = "" }: { storeSlug: string; product: V2Product; size?: "small" | "large"; className?: string }) {
+export function V2PosterCard({ storeSlug, product, size = "small", className = "" }: { storeSlug: string; product: V2Product; size?: "small" | "large" | "glass"; className?: string }) {
+  if (size === "glass") return <V2GlassCard storeSlug={storeSlug} product={product} className={className} />;
   const big = size === "large";
   return (
     <div className={`relative shrink-0 ${className || (big ? "w-[62%] max-w-[300px]" : "w-[40%] max-w-[180px]")} ${big ? "aspect-[3/4]" : "aspect-[2/3]"} rounded-[8px] overflow-hidden bg-[#0b0b0e]`}>
@@ -95,8 +96,32 @@ export function V2PosterCard({ storeSlug, product, size = "small", className = "
   );
 }
 
-/** Fileira de capas do V2 (cards pequenos ou grandes) */
-export function V2PosterRow({ storeSlug, title, products, size = "small" }: { storeSlug: string; title: string; products: V2Product[]; size?: "small" | "large" }) {
+/**
+ * Card "vidro" do V2: capa inteira e, embaixo, uma faixa de vidro fosco com o preço grande,
+ * a etiqueta ao lado e o nome logo abaixo; carrinho à direita.
+ */
+function V2GlassCard({ storeSlug, product, className = "" }: { storeSlug: string; product: V2Product; className?: string }) {
+  return (
+    <div className={`relative shrink-0 ${className || "w-[46%] max-w-[210px]"} aspect-[5/7] rounded-[8px] overflow-hidden bg-zinc-900`}>
+      <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block">
+        <ProductCoverImage src={product.coverUrl || product.bannerUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
+      </Link>
+      <div className="absolute inset-x-0 bottom-0 pointer-events-none px-3 pt-2.5 pb-3 bg-[linear-gradient(to_top,rgba(10,10,12,0.72),rgba(10,10,12,0.42))] backdrop-blur-md border-t border-white/[0.08]">
+        <div className="flex items-center gap-2">
+          <span className="text-[21px] font-bold leading-none tracking-tight text-white">{money(product.price)}</span>
+          {product.tag && <span className="px-1.5 py-[2px] rounded-[4px] bg-white/[0.14] text-[9.5px] font-semibold uppercase tracking-wide text-zinc-100">{product.tag}</span>}
+          <span className="ml-auto -mr-1.5 -my-1 pointer-events-auto">
+            <V2CartIcon product={product} small />
+          </span>
+        </div>
+        <span className="block mt-1.5 text-[11.5px] text-zinc-300 truncate">{product.title}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Fileira de capas do V2 (cards pequenos, grandes ou com vidro) */
+export function V2PosterRow({ storeSlug, title, products, size = "small" }: { storeSlug: string; title: string; products: V2Product[]; size?: "small" | "large" | "glass" }) {
   if (products.length === 0) return null;
   return (
     <V2RowArrows>
@@ -152,22 +177,28 @@ export function V2Featured({ storeSlug, products, seconds = 5 }: { storeSlug: st
           touchX.current = null;
           window.setTimeout(() => (paused.current = false), 2500);
         }}
-        className="relative w-full h-[280px] rounded-[16px] overflow-hidden bg-[#141417] ring-1 ring-white/[0.07]"
+        className="relative w-full h-[280px] rounded-[8px] overflow-hidden bg-[#0b0b0e]"
       >
         {/* Imagens empilhadas: a do produto atual aparece, as outras somem (troca suave) */}
         {products.map((it, i) => (
           <span
             key={it.id}
             aria-hidden={i !== index}
-            className="absolute inset-y-0 right-0 w-[64%] transition-opacity duration-700"
-            style={{ opacity: i === index ? 1 : 0 }}
+            className="absolute inset-y-0 right-0 w-[78%] transition-opacity duration-700"
+            style={{
+              opacity: i === index ? 1 : 0,
+              // A imagem some aos poucos para a esquerda e para baixo, no fundo da página (sem linha onde ela acaba)
+              WebkitMaskImage: "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.25) 18%, rgba(0,0,0,0.7) 38%, #000 60%), linear-gradient(to top, transparent 0%, #000 35%)",
+              WebkitMaskComposite: "source-in",
+              maskImage: "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.25) 18%, rgba(0,0,0,0.7) 38%, #000 60%), linear-gradient(to top, transparent 0%, #000 35%)",
+              maskComposite: "intersect",
+            }}
           >
             <ProductCoverImage src={it.bannerUrl || it.coverUrl} alt="" aspectRatioClass="" priority={i === 0} className="w-full h-full object-cover object-center" />
           </span>
         ))}
-        {/* Degradê da esquerda (cobre a imagem até o meio) e de baixo */}
-        <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(90deg,#141417_0%,#141417_36%,rgba(20,20,23,0.85)_50%,rgba(20,20,23,0.25)_72%,transparent_100%)]" />
-        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#141417]/70 to-transparent" />
+        {/* Véu leve atrás do texto, para ler bem sobre a parte da imagem que ainda aparece */}
+        <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(90deg,rgba(11,11,14,0.55)_0%,rgba(11,11,14,0.3)_45%,transparent_70%)]" />
 
         <div key={p.id} className="relative h-full w-[64%] p-4 pb-4 flex flex-col animate-[v2fade_0.5s_ease]">
           {(p.tag || p.subtitle) && (
@@ -211,7 +242,7 @@ export function V2Top15({ storeSlug, title, products }: { storeSlug: string; tit
             <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[55%] bg-[linear-gradient(to_top,rgba(11,11,14,0.85)_0%,rgba(11,11,14,0.4)_55%,transparent_100%)]" />
             {/* Número e texto com a mesma altura: o título (até 2 linhas) começa no topo do número e a etiqueta fecha na base */}
             <span className="absolute inset-x-0 bottom-0 p-3.5 flex items-stretch gap-3">
-              <span className="shrink-0 h-[66px] flex items-end text-[90px] font-black leading-[0.73] tracking-[-0.06em] text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)]">{i + 1}</span>
+              <span className="shrink-0 h-[66px] flex items-end text-[90px] font-black leading-[0.73] tracking-[-0.06em] text-white xds-accent-text drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)]">{i + 1}</span>
               <span className="min-w-0 h-[66px] flex flex-col justify-between">
                 <span className="block text-[14px] font-extrabold uppercase leading-[1.12] text-white line-clamp-2">{p.title}</span>
                 <span className="flex items-center gap-1.5 min-w-0">

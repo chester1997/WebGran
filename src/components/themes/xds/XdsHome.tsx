@@ -124,7 +124,14 @@ export async function XdsHome({
     return (
       <div className="w-full pb-4 bg-[#0b0b0e] min-h-screen">
         <MiniAppAccent storeSlug={storeSlug} color={accentColor} />
-        <V2Header storeSlug={storeSlug} name={name} logoUrl={logo} supportType={store.supportType} supportValue={store.supportValue} />
+        {/* Só o nome e a logo da Personalização (nada do cadastro do bot); sem nenhum dos dois, o nome da loja */}
+        <V2Header
+          storeSlug={storeSlug}
+          name={brandName?.trim() || (brandLogoUrl ? "" : store.name)}
+          logoUrl={brandLogoUrl || null}
+          supportType={store.supportType}
+          supportValue={store.supportValue}
+        />
         <div className="pt-2">
           <XdsCategoryChips storeSlug={storeSlug} categories={cats} />
         </div>
@@ -144,7 +151,7 @@ export async function XdsHome({
                   <XdsCollection storeSlug={storeSlug} title={c.name} subtitle={c.subtitle} coverUrl={c.coverImageUrl} products={c.list} boxed />
                 </V2RowArrows>
               ) : (
-                <V2PosterRow storeSlug={storeSlug} title={c.name} products={c.list} size={c.displayStyle === "large" ? "large" : "small"} />
+                <V2PosterRow storeSlug={storeSlug} title={c.name} products={c.list} size={c.displayStyle === "large" ? "large" : c.displayStyle === "glass" ? "glass" : "small"} />
               )}
             </React.Fragment>
           ))}
