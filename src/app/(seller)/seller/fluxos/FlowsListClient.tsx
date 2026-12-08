@@ -26,22 +26,18 @@ type ModalState =
   | { kind: "folder" }
   | null;
 
-/** Superfície com relevo: luz fina no topo, sombra em camadas embaixo. */
+/** Superfície plana: um tom acima do fundo, linha fina. */
 const SURFACE =
-  "relative rounded-[16px] border border-white/[0.07] bg-[linear-gradient(180deg,#191a1f_0%,#121317_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.055),0_1px_2px_rgba(0,0,0,0.45),0_14px_30px_-16px_rgba(0,0,0,0.9)]";
+  "relative rounded-[10px] border border-white/[0.07] bg-[#121316]";
 
-/** Ícone em “tecla” 3D. `accent` acende em azul (filtro ativo). */
+/** Ícone em quadrado plano. `accent` acende em azul (filtro ativo). */
 function Tile({ children, size = 36, accent = false }: { children: React.ReactNode; size?: number; accent?: boolean }) {
   return (
     <span
-      className={`shrink-0 rounded-[10px] flex items-center justify-center transition-all duration-300 ${accent ? "text-white" : "text-[#7fb0ff]"}`}
+      className={`shrink-0 rounded-[8px] flex items-center justify-center transition-colors duration-200 ${accent ? "bg-[#3b82f6] text-white" : "bg-[#3b82f6]/[0.1] text-[#60a5fa]"}`}
       style={{
         width: size,
         height: size,
-        background: accent ? "linear-gradient(180deg,#4b8ff8 0%,#1d4ed8 100%)" : "linear-gradient(180deg,#2a2c33 0%,#16171c 100%)",
-        boxShadow: accent
-          ? "inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -1px 0 rgba(0,0,0,0.35), 0 8px 18px -8px rgba(59,130,246,0.75)"
-          : "inset 0 1px 0 rgba(255,255,255,0.11), inset 0 -1px 0 rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.045), 0 8px 16px -8px rgba(0,0,0,0.9)",
       }}
     >
       {children}
@@ -144,16 +140,8 @@ export default function FlowsListClient({
         type="button"
         aria-pressed={on}
         onClick={() => setTypeFilter(on ? "all" : k)}
-        className={`${SURFACE} group overflow-hidden text-left px-5 py-[18px] flex items-center gap-4 transition-all duration-300 hover:-translate-y-[2px] ${
-          on ? "!border-[#3b82f6]/45 !shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_0_0_1px_rgba(59,130,246,0.18),0_16px_34px_-16px_rgba(59,130,246,0.45)]" : "hover:!border-white/[0.12]"
-        }`}
+        className={`${SURFACE} group overflow-hidden text-left px-5 py-[18px] flex items-center gap-4 transition-colors duration-200 ${on ? "!border-[#3b82f6]/50" : "hover:!border-white/[0.12]"}`}
       >
-        {/* luz azul suave quando o filtro está ativo */}
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${on ? "opacity-100" : "opacity-0"}`}
-          style={{ background: "radial-gradient(80% 120% at 0% 0%, rgba(59,130,246,0.14) 0%, rgba(59,130,246,0) 60%)" }}
-        />
         <Tile size={42} accent={on}>{icon}</Tile>
         <span className="relative min-w-0 flex-1">
           <span className="block text-[12.5px] font-medium text-zinc-400 truncate">{label}</span>
@@ -182,9 +170,9 @@ export default function FlowsListClient({
   };
 
   const chip = (active: boolean) =>
-    `inline-flex items-center gap-1.5 h-[30px] px-3 rounded-[9px] text-[12.5px] font-medium transition-all ${
+    `inline-flex items-center gap-1.5 h-[30px] px-3 rounded-[6px] text-[12.5px] font-medium transition-colors ${
       active
-        ? "bg-[linear-gradient(180deg,#24262d_0%,#1a1b20_100%)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_0_1px_rgba(255,255,255,0.09),0_4px_10px_-4px_rgba(0,0,0,0.8)]"
+        ? "bg-white/[0.06] text-white border border-white/[0.1]"
         : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
     }`;
 
@@ -250,30 +238,19 @@ export default function FlowsListClient({
             const adv = f.type === "advanced";
             const published = f.status === "published";
             return (
-              <article key={f.id} className={`${SURFACE} group overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-[2px] hover:border-white/[0.12]`}>
-                {/* grade pontilhada do editor, sumindo para a esquerda */}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-0 top-0 h-28 w-1/2 opacity-60 transition-opacity duration-300 group-hover:opacity-100"
-                  style={{
-                    backgroundImage: "radial-gradient(rgba(255,255,255,0.09) 1px, transparent 1px)",
-                    backgroundSize: "12px 12px",
-                    WebkitMaskImage: "linear-gradient(225deg, #000 0%, transparent 70%)",
-                    maskImage: "linear-gradient(225deg, #000 0%, transparent 70%)",
-                  }}
-                />
+              <article key={f.id} className={`${SURFACE} group overflow-hidden flex flex-col transition-colors duration-200 hover:border-white/[0.12]`}>
 
                 <div className="relative p-4 pb-3.5 flex flex-col gap-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <Tile size={42}>{adv ? <Network className="w-[18px] h-[18px]" /> : <Zap className="w-[18px] h-[18px]" />}</Tile>
+                      <Tile size={40}>{adv ? <Network className="w-[18px] h-[18px]" /> : <Zap className="w-[18px] h-[18px]" />}</Tile>
                       <div className="min-w-0">
                         <h3 className="text-[15px] font-semibold text-white tracking-tight truncate">{f.name}</h3>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-[12px] text-zinc-500">
                           <span>{adv ? "Avançado" : "Básico"}</span>
                           <span className="w-[3px] h-[3px] rounded-full bg-zinc-700" />
                           <span className="inline-flex items-center gap-1.5">
-                            <span className={`w-1.5 h-1.5 rounded-full ${published ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]" : "bg-amber-400/80"}`} />
+                            <span className={`w-1.5 h-1.5 rounded-full ${published ? "bg-emerald-400" : "bg-amber-400/80"}`} />
                             {published ? "Publicado" : "Rascunho"}
                           </span>
                           {f.folder && (
@@ -304,7 +281,7 @@ export default function FlowsListClient({
                   <div className="flex flex-wrap items-center gap-1.5 min-h-[26px]">
                     {f.bots.length ? (
                       f.bots.map((b) => (
-                        <span key={b.id} className="inline-flex items-center gap-1.5 h-[26px] text-[12px] px-2.5 rounded-[8px] bg-white/[0.035] ring-1 ring-inset ring-white/[0.06] text-zinc-300">
+                        <span key={b.id} className="inline-flex items-center gap-1.5 h-[26px] text-[12px] px-2.5 rounded-[8px] bg-white/[0.035] border border-white/[0.07] text-zinc-300">
                           <span className="w-1.5 h-1.5 rounded-full bg-[#60a5fa]" />@{b.username}
                         </span>
                       ))
@@ -314,18 +291,18 @@ export default function FlowsListClient({
                   </div>
                 </div>
 
-                <div className="relative mt-auto border-t border-white/[0.05] bg-black/[0.18] px-4 py-3 flex items-center gap-2">
+                <div className="relative mt-auto border-t border-white/[0.05] px-4 py-3 flex items-center gap-2">
                   <p className="text-[11.5px] text-zinc-600 mr-auto truncate">Editado em {fmtDate(f.updatedAt)}</p>
                   <button
                     type="button"
                     onClick={() => setModal({ kind: "link", flow: f })}
-                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[9px] text-[12.5px] font-semibold text-zinc-200 bg-[linear-gradient(180deg,#26282f_0%,#1b1c21_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_0_1px_rgba(255,255,255,0.07),0_4px_10px_-4px_rgba(0,0,0,0.8)] hover:text-white transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[6px] text-[12.5px] font-medium text-zinc-200 border border-white/[0.11] bg-[#17181c] hover:bg-[#1d1e23] hover:text-white transition-colors whitespace-nowrap"
                   >
                     <Link2 className="w-3.5 h-3.5" />Ligar bots
                   </button>
                   <Link
                     href={`/seller/fluxos/${f.id}`}
-                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[9px] text-[12.5px] font-semibold text-white bg-[linear-gradient(180deg,#4b8ff8_0%,#2563eb_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_0_0_1px_rgba(37,99,235,0.6),0_6px_14px_-6px_rgba(59,130,246,0.7)] hover:brightness-110 transition-[filter] whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[6px] text-[12.5px] font-semibold text-white bg-[#3b82f6] hover:bg-[#2f74e6] transition-colors whitespace-nowrap"
                   >
                     <Pencil className="w-3.5 h-3.5" />Editar fluxo
                   </Link>
