@@ -23,17 +23,36 @@ export function cardAllowedForOwner(ownerId: string | null | undefined): boolean
 
 /** Chave pública do Mercado Pago ativo do vendedor (null se não tem, ou se a migration 0046 ainda não rodou) */
 export async function getMpPublicKey(sellerId: string): Promise<string | null> {
+  return (await readMpPublicKey(sellerId)).key;
+}
+
+/**
+ * Chave pública para o cartão, sem o vendedor precisar reconectar: se a conexão (já existente) ainda
+ * não tem a chave salva, busca uma vez pela renovação do token do Mercado Pago e guarda.
+ * Tentativas sem sucesso esperam 15 min antes de tentar de novo.
+ */
+const refreshTriedAt = new Map<string, number>();
+export async function ensureMpPublicKey(sellerId: string): Promise<string | null> {
+  const { ok, key } = await readMpPublicKey(sellerId);
+  if (key || !ok) return key; // !ok = migration 0046 ainda não rodou: não tenta renovar
+  const last = refreshTriedAt.get(sellerId) || 0;
+  if (Date.now() - last < 15 * 60 * 1000) return null;
+  refreshTriedAt.set(sellerId, Date.now());
+  const { MercadoPagoProvider } = await import("./providers/mercado-pago");
+  return new MercadoPagoProvider().fetchPublicKeyByRefresh(sellerId);
+}
+
+async function readMpPublicKey(sellerId: string): Promise<{ ok: boolean; key: string | null }> {
   try {
     const r = await db.execute(
       sql`SELECT public_key FROM seller_payment_connections WHERE seller_id = ${sellerId} AND provider = 'mercado_pago' AND status = 'active' ORDER BY updated_at DESC LIMIT 1`
     );
     const rows = ((r as unknown as { rows?: Record<string, unknown>[] }).rows ?? (r as unknown as Record<string, unknown>[])) || [];
     const key = String(rows[0]?.public_key ?? "").trim();
-    return key || null;
+    return { ok: true, key: key || null };
   } catch (e) {
-    if (isMissingColumn(e)) return null;
-    console.warn("[mp-card] não foi possível ler a chave pública:", (e as Error)?.message || e);
-    return null;
+    if (!isMissingColumn(e)) console.warn("[mp-card] não foi possível ler a chave pública:", (e as Error)?.message || e);
+    return { ok: false, key: null };
   }
 }
 

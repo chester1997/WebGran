@@ -270,6 +270,10 @@ export class MercadoPagoProvider implements MarketplacePaymentProvider {
             })
             .where(eq(sellerPaymentConnections.id, conn.id));
 
+          // A renovação também devolve a chave pública (usada pelo cartão de crédito)
+          const { saveMpPublicKey } = await import('../mp-card');
+          await saveMpPublicKey(sellerId, refreshData.public_key);
+
           return refreshData.access_token;
         }
       } catch (err) {
@@ -278,6 +282,50 @@ export class MercadoPagoProvider implements MarketplacePaymentProvider {
     }
 
     return decrypt(conn.accessTokenEncrypted);
+  }
+
+  /**
+   * Chave pública do vendedor para o cartão, sem precisar reconectar: renova o token pelo
+   * refresh_token (a resposta do Mercado Pago traz a public_key) e guarda tudo. Devolve null se não der.
+   */
+  async fetchPublicKeyByRefresh(sellerId: string): Promise<string | null> {
+    const conn = await this.getSellerConnection(sellerId);
+    if (!conn?.refreshTokenEncrypted) return null;
+    const clientId = process.env.MP_CLIENT_ID || process.env.MP_APP_ID;
+    const clientSecret = process.env.MP_CLIENT_SECRET;
+    if (!clientId || !clientSecret) return null;
+    try {
+      const res = await fetch('https://api.mercadopago.com/oauth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_secret: clientSecret,
+          client_id: clientId,
+          grant_type: 'refresh_token',
+          refresh_token: decrypt(conn.refreshTokenEncrypted),
+        }).toString(),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data?.access_token) return null;
+      // O refresh troca os tokens: guarda os novos antes de qualquer outra coisa
+      await db.update(sellerPaymentConnections)
+        .set({
+          accessTokenEncrypted: encrypt(data.access_token),
+          refreshTokenEncrypted: data.refresh_token ? encrypt(data.refresh_token) : conn.refreshTokenEncrypted,
+          expiresAt: data.expires_in ? new Date(Date.now() + data.expires_in * 1000) : conn.expiresAt,
+          updatedAt: new Date(),
+        })
+        .where(eq(sellerPaymentConnections.id, conn.id));
+      const key = String(data.public_key || '').trim();
+      if (!key) return null;
+      const { saveMpPublicKey } = await import('../mp-card');
+      await saveMpPublicKey(sellerId, key);
+      return key;
+    } catch (err) {
+      console.warn('[MP] Não foi possível obter a chave pública pelo refresh:', (err as Error)?.message);
+      return null;
+    }
   }
 
   /**
