@@ -215,11 +215,11 @@ export function XdsProductClient({
   // Tema V2: linha de "gêneros" (categoria e etiqueta) e as colunas de informação
   const genres = [product.category?.name, getProductBadge(product.badge)?.label.replace(/\s*\(.*\)$/, "")].filter(Boolean) as string[];
   const infoCols = [
-    { label: "Preço", value: money(product.price) },
     {
       label: "Conteúdo",
       value: isVideo ? (episodes.length > 0 ? `${episodes.length} ${episodes.length === 1 ? "vídeo" : "vídeos"}` : "Vídeos") : product.deliveryType === "external" ? "Link" : "Telegram",
     },
+    { label: "Preço", value: money(product.price), highlight: true },
     { label: "Acesso", value: durationLabel(product.duration)?.replace("Acesso vitalício", "Vitalício") || "Vitalício" },
   ];
 
@@ -279,9 +279,13 @@ export function XdsProductClient({
             {/* Colunas de informação */}
             <div className="mt-5 grid grid-cols-3 divide-x divide-white/[0.08]">
               {infoCols.map((c) => (
-                <div key={c.label} className="px-2">
+                <div key={c.label} className="px-2 text-center">
                   <span className="block text-[12px] text-zinc-500">{c.label}</span>
-                  <span className="block mt-0.5 text-[14px] font-semibold text-white truncate">{c.value}</span>
+                  {"highlight" in c && c.highlight ? (
+                    <span className="xds-accent-text block mt-0.5 text-[18px] leading-[21px] font-extrabold tracking-tight text-[#3b82f6] truncate">{c.value}</span>
+                  ) : (
+                    <span className="block mt-0.5 text-[14px] leading-[21px] font-semibold text-white truncate">{c.value}</span>
+                  )}
                 </div>
               ))}
             </div>
@@ -295,7 +299,7 @@ export function XdsProductClient({
               ) : (
                 <button type="button" onClick={buy} disabled={busy} className="xds-accent w-full h-[50px] rounded-[10px] bg-[#3b82f6] text-white flex items-center justify-center gap-2.5 text-[15px] font-bold active:scale-[0.99] disabled:opacity-70">
                   {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
-                  {pix ? "Ver PIX" : `Comprar · ${money(product.price)}`}
+                  {pix ? "Ver PIX" : `Comprar via PIX · ${money(product.price)}`}
                 </button>
               )}
               {error && <p className="mt-2 text-[12px] text-red-400">{error}</p>}
@@ -351,7 +355,7 @@ export function XdsProductClient({
           ) : (
             <button type="button" onClick={buy} disabled={busy} className="xds-accent w-full h-[52px] rounded-[8px] bg-white text-black flex items-center justify-center gap-3 text-[16px] font-bold uppercase tracking-[0.18em] active:scale-[0.99] disabled:opacity-70">
               {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
-              {pix ? "Ver PIX" : `Comprar · ${money(product.price)}`}
+              {pix ? "Ver PIX" : `Comprar via PIX · ${money(product.price)}`}
             </button>
           )}
           {error && <p className="mt-2 text-[12px] text-red-400">{error}</p>}
