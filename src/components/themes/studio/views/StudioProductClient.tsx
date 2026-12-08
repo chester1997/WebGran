@@ -13,6 +13,7 @@ import { ProductCoverImage } from "../components/ProductCoverImage";
 import { getProductBadge } from "@/lib/product-badge";
 import { createCheckoutSession } from "@/app/miniapp/[slug]/cart/actions";
 import { PixPaymentModal } from "@/components/payments/PixPaymentModal";
+import { CardBuyButton } from "@/components/payments/CardPaymentSheet";
 
 interface Product {
   id: string;
@@ -450,6 +451,16 @@ export function StudioProductClient({
                   </>
                 )}
               </button>
+              <CardBuyButton
+                storeSlug={storeSlug}
+                items={[{ id: product.id, quantity: 1 }]}
+                amount={Number(product.price)}
+                title={product.title}
+                onPaid={() => {
+                  setClientHasAccess(true);
+                  router.refresh();
+                }}
+              />
               {pixState && (
                 <p className="text-[11px] text-center text-amber-500 dark:text-amber-400 font-semibold animate-pulse">
                   ⚡ Cobrança PIX pendente ativa. Clique acima para abrir o QR Code.

@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Share2, Film, Plus, Check, Play, Lock, Loader2, X, Send, Heart, ShoppingCart } from "lucide-react";
 import { useCart } from "@/components/miniapp/CartProvider";
 import { getProductBadge } from "@/lib/product-badge";
+import { CardBuyButton } from "@/components/payments/CardPaymentSheet";
 import { ProductCoverImage } from "../studio/components/ProductCoverImage";
 import { createCheckoutSession } from "@/app/miniapp/[slug]/cart/actions";
 import { PixPaymentModal } from "@/components/payments/PixPaymentModal";
@@ -298,6 +299,19 @@ export function XdsProductClient({
                 </button>
               )}
               {error && <p className="mt-2 text-[12px] text-red-400">{error}</p>}
+              {!access && (
+                <CardBuyButton
+                  storeSlug={storeSlug}
+                  items={[{ id: product.id, quantity: 1 }]}
+                  amount={Number(product.price)}
+                  title={product.title}
+                  className="mt-2.5"
+                  onPaid={() => {
+                    setAccess(true);
+                    router.refresh();
+                  }}
+                />
+              )}
             </div>
           </div>
         </>
@@ -341,6 +355,19 @@ export function XdsProductClient({
             </button>
           )}
           {error && <p className="mt-2 text-[12px] text-red-400">{error}</p>}
+          {!access && (
+            <CardBuyButton
+              storeSlug={storeSlug}
+              items={[{ id: product.id, quantity: 1 }]}
+              amount={Number(product.price)}
+              title={product.title}
+              className="mt-2.5"
+              onPaid={() => {
+                setAccess(true);
+                router.refresh();
+              }}
+            />
+          )}
         </div>
 
         {/* Trailer e Minha lista */}

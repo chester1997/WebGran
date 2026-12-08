@@ -42,6 +42,11 @@ export class PaymentService {
     return this.mercadoPagoProvider.createPixPayment(params);
   }
 
+  /** Cartão de crédito pelo Mercado Pago (fase de testes: só a conta proprietária) */
+  async createCardPayment(params: Parameters<MercadoPagoProvider['createCardPayment']>[0]) {
+    return this.mercadoPagoProvider.createCardPayment(params);
+  }
+
   async createSyncPayPix(params: import('./types').CreatePaymentParams) {
     return this.syncPayProvider.createPixPayment(params);
   }

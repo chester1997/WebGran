@@ -27,6 +27,7 @@ import { useRouter } from "next/navigation";
 import { PixPaymentModal } from "@/components/payments/PixPaymentModal";
 import { ProductCoverImage } from "../components/ProductCoverImage";
 import { useMiniAppTheme } from "../../xds/MiniAppTheme";
+import { CardBuyButton } from "@/components/payments/CardPaymentSheet";
 
 export function StudioCart({ storeSlug }: { storeSlug: string }) {
   const {
@@ -197,6 +198,29 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
       console.error("[StudioCart] Error checking status manually:", err);
     } finally {
       setIsCheckingStatus(false);
+    }
+  };
+
+  // Cartão aprovado: busca o pedido e mostra a tela de pago (mesma do Pix)
+  const markPaidFromOrder = async (orderId: string) => {
+    try {
+      const res = await fetch(`/api/orders/${orderId}/status`);
+      const data = res.ok ? await res.json() : null;
+      clearCart();
+      setIsPaid(true);
+      setPixState(null);
+      setIsPixModalOpen(false);
+      const firstProd = data?.items?.[0]?.product;
+      if (firstProd) {
+        setPaidDeliveryType(firstProd.deliveryType);
+        setPaidProductSlug(firstProd.slug);
+      }
+      if (data?.accesses?.length > 0) {
+        setAccessLink(`/api/telegram/access/redirect?accessId=${data.accesses[0].id}&storeSlug=${storeSlug}`);
+      }
+    } catch {
+      clearCart();
+      setIsPaid(true);
     }
   };
 
@@ -528,6 +552,15 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
             </>
           )}
         </button>
+        <CardBuyButton
+          storeSlug={storeSlug}
+          items={items.map((i) => ({ id: i.id, quantity: i.quantity, isCombo: i.isCombo, comboId: i.comboId }))}
+          amount={displayTotal}
+          title="Carrinho"
+          couponCode={appliedCoupon?.code}
+          className="mt-2.5"
+          onPaid={markPaidFromOrder}
+        />
         <p className="mt-3 text-center text-[11.5px] text-zinc-500">Depois do pagamento, o acesso chega direto no seu Telegram.</p>
 
         {pixModal}
@@ -887,6 +920,16 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
           </>
         )}
       </button>
+
+      <CardBuyButton
+        storeSlug={storeSlug}
+        items={items.map((i) => ({ id: i.id, quantity: i.quantity, isCombo: i.isCombo, comboId: i.comboId }))}
+        amount={displayTotal}
+        title="Carrinho"
+        couponCode={appliedCoupon?.code}
+        className="-mt-2 mb-4 !border-zinc-300 dark:!border-white/15 !text-zinc-900 dark:!text-white"
+        onPaid={markPaidFromOrder}
+      />
 
       {/* Telegram notice */}
       <div className="flex items-start gap-2.5 bg-white dark:bg-[#18181c] border border-zinc-200 dark:border-white/6 rounded-xl px-3 py-3 shadow-sm">

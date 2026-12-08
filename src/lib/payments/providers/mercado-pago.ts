@@ -175,6 +175,10 @@ export class MercadoPagoProvider implements MarketplacePaymentProvider {
       });
     }
 
+    // Cartão de crédito: guarda a chave pública do vendedor (o formulário do cartão usa ela no navegador)
+    const { saveMpPublicKey } = await import('../mp-card');
+    await saveMpPublicKey(sellerId, data.public_key);
+
     return { sellerId, storeId };
   }
 
@@ -678,6 +682,78 @@ export class MercadoPagoProvider implements MarketplacePaymentProvider {
       qrCodeBase64: qrCodeBase64 || '',
       expiresAt,
     };
+  }
+
+  /**
+   * Cobrança no cartão de crédito (à vista). O cartão chega já como token, gerado no navegador
+   * pelo formulário oficial do Mercado Pago com a chave pública do vendedor.
+   */
+  async createCardPayment(params: CreatePaymentParams & {
+    card: { token: string; paymentMethodId: string; issuerId?: string | null; payerEmail?: string | null; identificationType?: string | null; identificationNumber?: string | null };
+  }): Promise<{ paymentId: string; status: string; statusDetail: string | null }> {
+    const accessToken = await this.getValidAccessToken(params.sellerId);
+
+    const commission = await this.resolveEffectiveCommission({
+      sellerId: params.sellerId,
+      orderId: params.orderId,
+      providedSplitCents: params.splitAmountCents,
+      amount: params.amount,
+    });
+
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'http://localhost:3000';
+    const docNumber = String(params.card.identificationNumber || '').replace(/\D/g, '');
+
+    const paymentPayload: any = {
+      transaction_amount: Number(params.amount.toFixed(2)),
+      token: params.card.token,
+      description: params.description || `Pedido #${params.orderId.slice(0, 8)}`,
+      installments: 1,
+      payment_method_id: params.card.paymentMethodId,
+      payer: {
+        email: params.card.payerEmail || params.customer?.email || 'cliente@webgran.app',
+        ...(docNumber ? { identification: { type: params.card.identificationType || 'CPF', number: docNumber } } : {}),
+      },
+      external_reference: params.orderId,
+      notification_url: `${appUrl}/api/webhooks/mercadopago`,
+      statement_descriptor: 'WEBGRAN',
+      binary_mode: true,
+    };
+    if (params.card.issuerId) paymentPayload.issuer_id = Number(params.card.issuerId) || params.card.issuerId;
+    if (commission.effectiveFeeReais > 0) {
+      paymentPayload.application_fee = Number(commission.effectiveFeeReais.toFixed(2));
+    }
+
+    const res = await fetch('https://api.mercadopago.com/v1/payments', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        'X-Idempotency-Key': `order_card_${params.orderId}`,
+      },
+      body: JSON.stringify(paymentPayload),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      console.error('[MP Payments API createCardPayment error]', data?.message || data);
+      throw new Error(`Mercado Pago card payment failed: ${data?.message || 'erro desconhecido'}`);
+    }
+
+    try {
+      await db.update(orders)
+        .set({
+          platformFee: '0.00',
+          splitStatus: commission.splitStatus,
+          splitAmountCents: commission.effectiveFeeCents,
+          splitError: commission.splitError,
+          updatedAt: new Date(),
+        })
+        .where(eq(orders.id, params.orderId));
+    } catch {
+      // Non-blocking persistence
+    }
+
+    return { paymentId: String(data.id), status: String(data.status || 'pending'), statusDetail: data.status_detail || null };
   }
 
   async getPayment(paymentId: string): Promise<PaymentResponse> {

@@ -4,6 +4,7 @@ import { eq, inArray, and, sql, asc, desc } from "drizzle-orm";
 import { paymentService } from "@/lib/payments/payment-service";
 import { ComboService } from "@/lib/combos/combo-service";
 import { SellerGatewayControlService } from "@/lib/payments/seller-gateway-control-service";
+import type { CardPaymentInput } from "@/lib/payments/mp-card";
 
 export interface CheckoutItemInput {
   id: string;
@@ -25,6 +26,8 @@ export interface CreateCheckoutInput {
   productStatus?: string;
   /** Status dos combos aceitos (padrão "active"; a Loja Web usa "web_active"). */
   comboStatus?: string;
+  /** Cartão de crédito (Mercado Pago, à vista). Fase de testes: só a loja da conta proprietária. */
+  card?: CardPaymentInput;
 }
 
 /** Marketing → Recuperação de vendas (fase de testes: só a loja da conta proprietária). Nunca derruba o checkout. */
@@ -53,6 +56,8 @@ export interface CheckoutResult {
     qrCodeBase64: string;
     expiresAt: string;
   };
+  /** Pagamento no cartão: "approved" (pago), "in_process"/"pending" (em análise) */
+  card?: { status: string; statusDetail?: string | null };
 }
 
 export class CheckoutService {
@@ -390,7 +395,8 @@ export class CheckoutService {
         });
       });
 
-      if (matchingExistingOrder) {
+      // No cartão nunca reaproveita um Pix pendente: cada tentativa vira um pedido novo
+      if (matchingExistingOrder && !input.card) {
         return {
           success: true,
           orderId: matchingExistingOrder.id,
@@ -659,6 +665,63 @@ export class CheckoutService {
             qrCodeBase64: pixPayment.qrCodeBase64 || "",
             expiresAt: pixPayment.expiresAt.toISOString(),
           },
+        };
+      }
+
+      // 3a. Cartão de crédito pelo Mercado Pago (só a conta proprietária, por enquanto)
+      if (targetGateway === "mercadopago" && input.card) {
+        const { cardAllowedForOwner, cardRejectionMessage } = await import("@/lib/payments/mp-card");
+        const failOrder = () => db.update(orders).set({ status: "failed" }).where(eq(orders.id, newOrder.id));
+        if (!cardAllowedForOwner(sellerId)) {
+          await failOrder();
+          return { success: false, error: "Pagamento no cartão indisponível nesta loja." };
+        }
+        let card: { paymentId: string; status: string; statusDetail: string | null };
+        try {
+          card = await paymentService.createCardPayment({
+            sellerId: sellerId!,
+            orderId: newOrder.id,
+            amount: finalTotal,
+            splitAmountCents: snapshotSplitAmountCents,
+            description: `Pedido #${newOrder.id.slice(0, 8)} - ${storeRecord?.name || "WebGran"}`,
+            card: input.card,
+          });
+        } catch (err) {
+          console.error("[CheckoutService] Cartão:", (err as Error)?.message);
+          await failOrder();
+          return { success: false, error: "Não foi possível processar o cartão agora. Tente de novo ou pague com Pix." };
+        }
+
+        await db
+          .update(orders)
+          .set({ paymentId: card.paymentId, paymentMethod: "mercadopago" })
+          .where(eq(orders.id, newOrder.id));
+
+        if (card.status === "rejected" || card.status === "cancelled") {
+          await failOrder();
+          return { success: false, orderId: newOrder.id, error: cardRejectionMessage(card.statusDetail) };
+        }
+
+        // Aprovado: confirma e entrega na hora (o webhook do Mercado Pago também confirma, sem duplicar)
+        if (card.status === "approved") {
+          try {
+            const { syncOrderWithMercadoPago } = await import("@/lib/payments/order-sync");
+            await syncOrderWithMercadoPago(newOrder.id);
+          } catch (err) {
+            console.warn("[CheckoutService] Cartão aprovado; entrega fica com o webhook:", (err as Error)?.message);
+          }
+        }
+
+        return {
+          success: true,
+          orderId: newOrder.id,
+          subtotal,
+          discount: totalDiscount,
+          progressiveDiscount,
+          couponDiscount,
+          total: finalTotal,
+          paymentGateway: "mercadopago",
+          card: { status: card.status, statusDetail: card.statusDetail },
         };
       }
 
