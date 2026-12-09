@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, Gift, Loader2, Receipt, Users, Wallet, KeyRound, ArrowUpRight, Clock, XCircle, CheckCircle2 } from "lucide-react";
+import SellerPageHeader from "@/components/layout/SellerPageHeader";
 import type { AffiliateDashboard } from "@/lib/affiliates/affiliate-service";
 import {
   AFFILIATE_COMMISSION_CENTS,
@@ -69,7 +70,7 @@ export default function AffiliateClient({ data }: { data: AffiliateDashboard | n
 
   if (!data) {
     return (
-      <div className="p-6">
+      <div className="w-full">
         <div className={`${SURFACE} p-6 text-[13.5px] text-zinc-400`}>
           Não foi possível carregar o programa de indicação. Se a migration <code className="text-zinc-200">0048_affiliates</code> ainda não
           foi aplicada no banco, rode-a e recarregue a página.
@@ -103,15 +104,17 @@ export default function AffiliateClient({ data }: { data: AffiliateDashboard | n
     });
 
   return (
-    <div className="p-4 sm:p-6 space-y-4 max-w-[1400px]">
-      <div>
-        <h1 className="text-[20px] font-bold text-white">Indique e ganhe</h1>
-        <p className="text-[13px] text-zinc-400 mt-1">
-          Ganhe <span className="text-white font-semibold">{formatCents(AFFILIATE_COMMISSION_CENTS)}</span> por cada venda dos vendedores que você
-          indicar. Quem entra com o seu código paga só <span className="text-white font-semibold">{formatCents(REFERRED_FEE_CENTS)}</span> de taxa por
-          venda.
-        </p>
-      </div>
+    <div className="w-full max-w-full pb-10 space-y-4">
+      <SellerPageHeader
+        title="Indique e ganhe"
+        subtitle={
+          <>
+            Ganhe <span className="text-white font-semibold">{formatCents(AFFILIATE_COMMISSION_CENTS)}</span> por cada venda dos vendedores que você
+            indicar. Quem entra com o seu código paga só <span className="text-white font-semibold">{formatCents(REFERRED_FEE_CENTS)}</span> de taxa por
+            venda.
+          </>
+        }
+      />
 
       {msg && (
         <div
@@ -294,7 +297,7 @@ export default function AffiliateClient({ data }: { data: AffiliateDashboard | n
                       </div>
                     )}
                     <div
-                      className={`w-full max-w-[28px] rounded-t-[4px] ${i === currentMonth ? "bg-[#3b82f6]" : "bg-[#3b82f6]/45"} ${hover === i ? "brightness-125" : ""}`}
+                      className={`w-full max-w-[44px] rounded-t-[4px] ${i === currentMonth ? "bg-[#3b82f6]" : "bg-[#3b82f6]/45"} ${hover === i ? "brightness-125" : ""}`}
                       style={{ height: h }}
                     />
                   </div>
