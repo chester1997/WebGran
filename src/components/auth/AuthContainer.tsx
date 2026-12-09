@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { Mail, Lock, User, ShoppingBag, ArrowRight, Loader2, ShieldCheck, Phone, AtSign, Eye, EyeOff, LogIn, Store, KeyRound, ArrowLeft, type LucideIcon } from "lucide-react";
+import { Mail, Lock, User, ShoppingBag, ArrowRight, Loader2, ShieldCheck, Phone, AtSign, Eye, EyeOff, LogIn, Store, KeyRound, ArrowLeft, Ticket, CheckCircle2, type LucideIcon } from "lucide-react";
 import { AuthShowcase } from "./AuthShowcase";
 
 // Telas baixas (notebook): campos um pouco mais compactos para caber sem rolar
@@ -53,6 +53,9 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
   const [regStoreName, setRegStoreName] = useState("");
   const [regWhatsapp, setRegWhatsapp] = useState("");
   const [regTelegram, setRegTelegram] = useState("");
+  // Código de indicação (opcional). Vem preenchido pelo link ?ref=CODIGO
+  const [regRef, setRegRef] = useState(() => (searchParams.get("ref") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8));
+  const [refStatus, setRefStatus] = useState<"idle" | "checking" | "valid" | "invalid">("idle");
   const [regError, setRegError] = useState("");
   const [regLoading, setRegLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
@@ -65,6 +68,28 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
   const [newPass, setNewPass] = useState("");
   const [newPass2, setNewPass2] = useState("");
   const [resetDone, setResetDone] = useState(false);
+
+  useEffect(() => {
+    if (regRef.length < 4) {
+      setRefStatus("idle");
+      return;
+    }
+    setRefStatus("checking");
+    let alive = true;
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/auth/referral-code?code=${encodeURIComponent(regRef)}`);
+        const data = await res.json().catch(() => ({}));
+        if (alive) setRefStatus(data?.valid ? "valid" : "invalid");
+      } catch {
+        if (alive) setRefStatus("idle");
+      }
+    }, 400);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [regRef]);
 
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,6 +173,7 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
           storeName: regStoreName,
           whatsapp: regWhatsapp,
           telegram: regTelegram,
+          referralCode: regRef || undefined,
         }),
       });
 
@@ -403,6 +429,19 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
                         </Field>
                       </div>
                       <p className="-mt-1 text-[11.5px] text-zinc-500">Usamos só para falar com você sobre a sua conta.</p>
+                      <div>
+                        <Field label="Código de indicação" hint="opcional" icon={Ticket}>
+                          <input type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={8} placeholder="EX: ABCDE" value={regRef} onChange={(e) => setRegRef(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8))} className={`${INPUT} uppercase tracking-[0.18em] font-semibold ${refStatus === "invalid" ? "border-red-500/60" : refStatus === "valid" ? "border-[#3b82f6]/70" : ""}`} />
+                          {refStatus === "checking" && <Loader2 className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-500 animate-spin" />}
+                          {refStatus === "valid" && <CheckCircle2 className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-[#3b82f6]" />}
+                        </Field>
+                        {refStatus === "valid" && (
+                          <p className="mt-1.5 text-[12px] text-[#7fb0ff]">
+                            <span className="font-semibold">Código validado.</span> Sua taxa de transação passa a ser R$ 0,45.
+                          </p>
+                        )}
+                        {refStatus === "invalid" && <p className="mt-1.5 text-[12px] text-red-400">Código não encontrado. Confira ou deixe em branco.</p>}
+                      </div>
                       <div className="pt-1">{submitBtn(regLoading, "Criar minha loja", "Criando sua loja...")}</div>
                     </form>
                   )}

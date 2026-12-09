@@ -87,6 +87,8 @@ export default function SellerSidebar({
   // Subitens de Conta
   const accountItems = [
     { name: "Gateways", href: "/seller/recebimentos", icon: SolarSellerGatewaysIcon },
+    // Indique e ganhe: em teste só na conta proprietária
+    ...(isOwnerUser(sellerProfile) ? [{ name: "Indique e ganhe", href: "/seller/indicacoes", icon: SolarSellerCouponsIcon }] : []),
     { name: "Configurações", href: "/seller/settings", icon: SolarSellerSettingsIcon },
   ];
 

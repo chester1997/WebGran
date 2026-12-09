@@ -218,12 +218,19 @@ export class SellerCommissionService {
       }
     }
 
+    // 2.05 Quem entrou com código de indicação paga a taxa reduzida (no lugar do padrão da plataforma)
+    const { isReferredSeller } = await import('@/lib/affiliates/affiliate-service');
+    const { REFERRED_FEE_CENTS } = await import('@/lib/affiliates/affiliate-shared');
+    const sellerDefaultFeeCents = (await isReferredSeller(sellerId))
+      ? Math.min(platformDefaultFeeCents, REFERRED_FEE_CENTS)
+      : platformDefaultFeeCents;
+
     // 2.1 No individual configuration -> use platform default
     if (!setting) {
-      const feeReais = platformDefaultFeeCents / 100;
+      const feeReais = sellerDefaultFeeCents / 100;
       return {
         sellerId,
-        effectiveFeeCents: platformDefaultFeeCents,
+        effectiveFeeCents: sellerDefaultFeeCents,
         effectiveFeeReais: feeReais,
         formattedFee: `R$ ${feeReais.toFixed(2).replace('.', ',')}`,
         source: 'PLATFORM_DEFAULT',
@@ -243,7 +250,7 @@ export class SellerCommissionService {
 
     // Base fee when exemption is not active:
     // Notice: customFeeCents === 0 is valid and distinct from null!
-    const baseFeeCents = hasCustomFee ? setting.customFeeCents! : platformDefaultFeeCents;
+    const baseFeeCents = hasCustomFee ? setting.customFeeCents! : sellerDefaultFeeCents;
     const baseSource: FeeResolutionSource = hasCustomFee ? 'CUSTOM' : 'PLATFORM_DEFAULT';
 
     // 2.2 Evaluate temporary exemption

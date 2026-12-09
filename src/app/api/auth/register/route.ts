@@ -6,7 +6,7 @@ import bcrypt from "bcryptjs";
 
 export async function POST(req: Request) {
   try {
-    const { name, email, password, storeName, whatsapp, telegram } = await req.json();
+    const { name, email, password, storeName, whatsapp, telegram, referralCode } = await req.json();
 
     if (!name || !email || !password || !storeName) {
       return NextResponse.json({ error: "Preencha todos os campos." }, { status: 400 });
@@ -20,6 +20,16 @@ export async function POST(req: Request) {
 
     if (password.length < 6) {
       return NextResponse.json({ error: "A senha deve ter no mínimo 6 caracteres." }, { status: 400 });
+    }
+
+    // Código de indicação (opcional): se veio preenchido, precisa existir
+    let affiliate: Awaited<ReturnType<typeof import("@/lib/affiliates/affiliate-service").findAffiliateByCode>> = null;
+    if (referralCode && String(referralCode).trim()) {
+      const { findAffiliateByCode } = await import("@/lib/affiliates/affiliate-service");
+      affiliate = await findAffiliateByCode(referralCode);
+      if (!affiliate) {
+        return NextResponse.json({ error: "Código de indicação inválido. Confira ou deixe o campo em branco." }, { status: 400 });
+      }
     }
 
     // Check existing user
@@ -60,6 +70,15 @@ export async function POST(req: Request) {
 
     const sellerId = newUser[0].id;
     await saveSellerContacts(sellerId, String(whatsapp || ""), String(telegram || ""));
+
+    if (affiliate) {
+      try {
+        const { attachReferral } = await import("@/lib/affiliates/affiliate-service");
+        await attachReferral(sellerId, affiliate.userId, affiliate.code);
+      } catch (err) {
+        console.error("REGISTER referral link failed:", err);
+      }
+    }
 
     const { checkLimit } = await import("@/lib/entitlements/entitlement-service");
     const storeCheck = await checkLimit(sellerId, "max_stores", 0);

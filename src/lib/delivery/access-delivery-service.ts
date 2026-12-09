@@ -687,6 +687,11 @@ export class AccessDeliveryService {
           console.error("[AccessDeliveryService] Seller push notification trigger failed:", err);
         }
       })(),
+      (async () => {
+        // Indicação: R$ 0,10 para quem indicou o dono da loja (uma vez por pedido)
+        const { creditAffiliateForOrder } = await import("@/lib/affiliates/affiliate-service");
+        await creditAffiliateForOrder(orderId);
+      })(),
     ]);
 
     return results;

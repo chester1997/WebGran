@@ -261,6 +261,11 @@ export async function deliverFlowPurchase(orderId: string): Promise<boolean> {
         console.error("[flow-delivery] Push de venda falhou:", (err as Error)?.message);
       }
     })(),
+    (async () => {
+      // Indicação: R$ 0,10 para quem indicou o dono da loja (uma vez por pedido)
+      const { creditAffiliateForOrder } = await import("@/lib/affiliates/affiliate-service");
+      await creditAffiliateForOrder(orderId);
+    })(),
   ]);
   return true;
 }
