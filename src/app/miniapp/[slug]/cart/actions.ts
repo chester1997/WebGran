@@ -48,9 +48,11 @@ export async function getCardCheckoutConfig(storeSlug: string): Promise<{ enable
   const off = { enabled: false, publicKey: null };
   try {
     const { getStoreBySlug } = await import("@/lib/store-cache");
-    const { cardAllowedForOwner, ensureMpPublicKey } = await import("@/lib/payments/mp-card");
+    const { cardAllowedForOwner, ensureMpPublicKey, isCardEnabledForSeller } = await import("@/lib/payments/mp-card");
     const store = await getStoreBySlug(storeSlug);
     if (!store?.ownerId || !cardAllowedForOwner(store.ownerId)) return off;
+    // O vendedor desligou o cartão em Gateways
+    if (!(await isCardEnabledForSeller(store.ownerId))) return off;
     const publicKey = await ensureMpPublicKey(store.ownerId);
     return publicKey ? { enabled: true, publicKey } : off;
   } catch {

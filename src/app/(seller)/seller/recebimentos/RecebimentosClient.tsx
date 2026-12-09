@@ -60,6 +60,7 @@ interface Props {
   syncPayConnection?: SyncPayConnectionInfo | null;
   pushinPayConnection?: PushinPayConnectionInfo | null;
   adminControls?: AdminGatewayControlMap;
+  mpCard?: { enabled: boolean; ready: boolean } | null;
 }
 
 /* =========================================================

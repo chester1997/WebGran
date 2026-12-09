@@ -79,6 +79,11 @@ export default async function RecebimentosPage() {
     console.error('[RecebimentosPage] Error fetching PushinPay connection:', err);
   }
 
+  // Formas de pagamento do Mercado Pago: cartão (por enquanto só a conta proprietária)
+  const { cardAllowedForOwner, readCardEnabledSetting } = await import("@/lib/payments/mp-card");
+  const canUseCard = cardAllowedForOwner(seller.id);
+  const cardSetting = canUseCard && connection ? await readCardEnabledSetting(seller.id) : null;
+
   // Redesign: por enquanto só a conta do dono vê a versão nova.
   const Client = hasPlatformV2(seller) ? RecebimentosClientV2 : RecebimentosClient;
 
@@ -102,6 +107,7 @@ export default async function RecebimentosPage() {
         updatedAt: pushinPayConn?.updatedAt ? new Date(pushinPayConn.updatedAt).toISOString() : null,
       }}
       adminControls={adminControls}
+      mpCard={canUseCard ? { enabled: cardSetting === true, ready: cardSetting !== null } : null}
     />
   );
 }

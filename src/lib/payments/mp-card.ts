@@ -106,3 +106,47 @@ export function cardRejectionMessage(detail: string | null | undefined): string 
       return "O cartão foi recusado. Tente outro cartão ou pague com Pix.";
   }
 }
+
+/**
+ * O vendedor ligou o cartão de crédito no Mercado Pago? (coluna card_enabled, migration 0049)
+ * Enquanto a migration não roda, vale o comportamento antigo: cartão ligado.
+ */
+export async function isCardEnabledForSeller(sellerId: string): Promise<boolean> {
+  try {
+    const r = await db.execute(
+      sql`SELECT card_enabled FROM seller_payment_connections WHERE seller_id = ${sellerId} AND provider = 'mercado_pago' AND status = 'active' ORDER BY updated_at DESC LIMIT 1`
+    );
+    const rows = ((r as unknown as { rows?: Record<string, unknown>[] }).rows ?? (r as unknown as Record<string, unknown>[])) || [];
+    return rows[0]?.card_enabled === true;
+  } catch (e) {
+    if (isMissingColumn(e)) return true;
+    console.warn("[mp-card] não foi possível ler card_enabled:", (e as Error)?.message || e);
+    return false;
+  }
+}
+
+/** Liga/desliga o cartão do vendedor. Devolve false se a migration 0049 ainda não rodou. */
+export async function setCardEnabledForSeller(sellerId: string, enabled: boolean): Promise<boolean> {
+  try {
+    await db.execute(
+      sql`UPDATE seller_payment_connections SET card_enabled = ${enabled} WHERE seller_id = ${sellerId} AND provider = 'mercado_pago'`
+    );
+    return true;
+  } catch (e) {
+    if (!isMissingColumn(e)) console.warn("[mp-card] não foi possível salvar card_enabled:", (e as Error)?.message || e);
+    return false;
+  }
+}
+
+/** Lê card_enabled só para mostrar na tela (null = migration ainda não rodou). */
+export async function readCardEnabledSetting(sellerId: string): Promise<boolean | null> {
+  try {
+    const r = await db.execute(
+      sql`SELECT card_enabled FROM seller_payment_connections WHERE seller_id = ${sellerId} AND provider = 'mercado_pago' ORDER BY updated_at DESC LIMIT 1`
+    );
+    const rows = ((r as unknown as { rows?: Record<string, unknown>[] }).rows ?? (r as unknown as Record<string, unknown>[])) || [];
+    return rows[0]?.card_enabled === true;
+  } catch {
+    return null;
+  }
+}

@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  CreditCard,
   ExternalLink,
   Globe,
   Info,
@@ -24,8 +25,8 @@ import SellerPageHeader from "@/components/layout/SellerPageHeader";
 import { HeaderMeta } from "@/components/layout/HeaderMeta";
 
 type GatewayId = "pushinpay" | "syncpay" | "mercado_pago" | "misticpay";
-/** Por enquanto a plataforma só recebe por Pix, em qualquer gateway. */
-type Method = "pix";
+/** Formas de pagamento. Pix sempre ativo; cartão o vendedor liga/desliga (Mercado Pago). Boleto fica de fora. */
+type Method = "pix" | "card";
 type Feedback = { provider: GatewayId; type: "success" | "error" | "info"; text: string };
 
 interface ConnectionInfo {
@@ -58,6 +59,8 @@ interface Props {
   syncPayConnection?: SimpleConnection | null;
   pushinPayConnection?: SimpleConnection | null;
   adminControls?: { pushinpay?: Control; mercadopago?: Control; syncpay?: Control };
+  /** Cartão no Mercado Pago (null = ainda não liberado para esta conta) */
+  mpCard?: { enabled: boolean; ready: boolean } | null;
 }
 
 /* ---------------- Marcas ---------------- */
@@ -91,7 +94,7 @@ function BrandMark({ id }: { id: GatewayId }) {
 }
 
 function MethodIcon({ m }: { m: Method }) {
-  void m;
+  if (m === "card") return <CreditCard className="w-3.5 h-3.5 text-[#a78bfa]" />;
   return (
     <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="#32bcad">
       <rect x="5.6" y="0.6" width="4.8" height="4.8" rx="1.2" transform="rotate(45 8 3)" />
@@ -102,12 +105,12 @@ function MethodIcon({ m }: { m: Method }) {
   );
 }
 
-const METHOD_LABEL: Record<Method, string> = { pix: "Pix" };
+const METHOD_LABEL: Record<Method, string> = { pix: "Pix", card: "Cartão de crédito" };
 
 const GATEWAYS: { id: GatewayId; name: string; domain: string; site: string; methods: Method[] }[] = [
   { id: "pushinpay", name: "Pushin Pay", domain: "pushinpay.com.br", site: "https://pushinpay.com.br", methods: ["pix"] },
   { id: "syncpay", name: "SyncPay", domain: "syncpayments.com.br", site: "https://syncpayments.com.br", methods: ["pix"] },
-  { id: "mercado_pago", name: "Mercado Pago", domain: "mercadopago.com.br", site: "https://www.mercadopago.com.br", methods: ["pix"] },
+  { id: "mercado_pago", name: "Mercado Pago", domain: "mercadopago.com.br", site: "https://www.mercadopago.com.br", methods: ["pix", "card"] },
   { id: "misticpay", name: "MisticPay", domain: "misticpay.com", site: "https://misticpay.com", methods: ["pix"] },
 ];
 
@@ -122,7 +125,7 @@ const formatDate = (iso: string | null) => {
 
 /* ---------------- Página ---------------- */
 
-export default function RecebimentosClientV2({ connection, pushinPayConnection, adminControls }: Props) {
+export default function RecebimentosClientV2({ connection, pushinPayConnection, adminControls, mpCard }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const successParam = searchParams.get("success");
@@ -137,6 +140,7 @@ export default function RecebimentosClientV2({ connection, pushinPayConnection, 
   const [ppToken, setPpToken] = useState("");
   const [ppData, setPpData] = useState<PushinPayData | null>(pushinPayConnection || null);
   const [copied, setCopied] = useState(false);
+  const [cardOn, setCardOn] = useState(Boolean(mpCard?.enabled));
 
   const isMpActive = connection?.status === "active";
   const isPpActive = ppData?.status === "active" || pushinPayConnection?.status === "active";
@@ -236,6 +240,24 @@ export default function RecebimentosClientV2({ connection, pushinPayConnection, 
     }
   };
 
+  const toggleCard = async () => {
+    const next = !cardOn;
+    setBusy("mp-card");
+    setCardOn(next);
+    try {
+      const { setMpCardEnabledAction } = await import("./actions");
+      const r = await setMpCardEnabledAction(next);
+      if (!r.ok) throw new Error(r.error);
+      say("mercado_pago", "success", next ? "Cartão de crédito ativado na sua loja." : "Cartão de crédito desativado. Seus clientes pagam só com Pix.");
+      router.refresh();
+    } catch (err) {
+      setCardOn(!next);
+      say("mercado_pago", "error", err instanceof Error ? err.message : "Não foi possível salvar.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const copyWebhook = (url: string) => {
     navigator.clipboard.writeText(url);
     setCopied(true);
@@ -296,12 +318,48 @@ export default function RecebimentosClientV2({ connection, pushinPayConnection, 
 
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[11.5px] font-semibold tracking-wider text-zinc-400 mr-1">ACEITA</span>
-            {g.methods.map((m) => (
-              <span key={m} className="h-8 px-3 rounded-full border border-white/[0.1] bg-white/[0.02] flex items-center gap-2 text-[13px] font-medium text-zinc-100">
-                <MethodIcon m={m} />
-                {METHOD_LABEL[m]}
-              </span>
-            ))}
+            {g.methods.map((m) => {
+              if (m === "card") {
+                // Cartão: só aparece para quem já tem o cartão liberado; o vendedor liga/desliga
+                if (!mpCard) return null;
+                const canToggle = active && mpCard.ready && busy !== "mp-card";
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    role="switch"
+                    aria-checked={cardOn}
+                    disabled={!canToggle}
+                    onClick={toggleCard}
+                    title={!active ? "Conecte o Mercado Pago para ativar" : !mpCard.ready ? "Falta rodar a migration 0049" : cardOn ? "Desativar cartão" : "Ativar cartão"}
+                    className={`h-8 pl-3 pr-1.5 rounded-[6px] border flex items-center gap-2 text-[13px] font-medium transition-colors disabled:cursor-not-allowed ${
+                      cardOn && active ? "border-[#3b82f6]/45 bg-[#3b82f6]/10 text-zinc-100" : "border-white/[0.1] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                    } ${!active ? "opacity-60" : ""}`}
+                  >
+                    <MethodIcon m={m} />
+                    {METHOD_LABEL[m]}
+                    <span className={`relative w-8 h-[18px] rounded-full transition-colors ${cardOn && active ? "bg-[#3b82f6]" : "bg-white/[0.14]"}`}>
+                      {busy === "mp-card" ? (
+                        <Loader2 className="absolute inset-0 m-auto w-3 h-3 animate-spin text-white" />
+                      ) : (
+                        <span className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white transition-all ${cardOn && active ? "left-[16px]" : "left-[2px]"}`} />
+                      )}
+                    </span>
+                  </button>
+                );
+              }
+              return (
+                <span
+                  key={m}
+                  title="Sempre ativo"
+                  className={`h-8 px-3 rounded-[6px] border flex items-center gap-2 text-[13px] font-medium text-zinc-100 ${active ? "border-[#3b82f6]/45 bg-[#3b82f6]/10" : "border-white/[0.1] bg-white/[0.02]"}`}
+                >
+                  <MethodIcon m={m} />
+                  {METHOD_LABEL[m]}
+                  {active && <Check className="w-3.5 h-3.5 text-[#60a5fa]" />}
+                </span>
+              );
+            })}
           </div>
 
           {active && g.id === "mercado_pago" && connection?.providerEmail && (

@@ -670,9 +670,9 @@ export class CheckoutService {
 
       // 3a. Cartão de crédito pelo Mercado Pago (só a conta proprietária, por enquanto)
       if (targetGateway === "mercadopago" && input.card) {
-        const { cardAllowedForOwner, cardRejectionMessage } = await import("@/lib/payments/mp-card");
+        const { cardAllowedForOwner, cardRejectionMessage, isCardEnabledForSeller } = await import("@/lib/payments/mp-card");
         const failOrder = () => db.update(orders).set({ status: "failed" }).where(eq(orders.id, newOrder.id));
-        if (!cardAllowedForOwner(sellerId)) {
+        if (!cardAllowedForOwner(sellerId) || !(await isCardEnabledForSeller(sellerId!))) {
           await failOrder();
           return { success: false, error: "Pagamento no cartão indisponível nesta loja." };
         }
