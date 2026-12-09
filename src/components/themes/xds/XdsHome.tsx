@@ -14,6 +14,8 @@ import { getProductBadge } from "@/lib/product-badge";
 import { V2Header } from "../v2/V2Header";
 import { V2RowArrows } from "../v2/V2RowArrows";
 import { V2Featured, V2PosterRow, V2Top15, type V2Product } from "../v2/V2Cards";
+import { V2Collection, type V2CollectionTab } from "../v2/V2Collection";
+import { readCollectionV2 } from "@/lib/miniapp/collection-v2";
 
 /**
  * Tela inicial do Tema XDs (Bot → Temas).
@@ -95,7 +97,8 @@ export async function XdsHome({
   const standard = carousels
     .filter((c) => !c.isRanking)
     .map((c) => ({ ...c, list: toProducts(c.items) }))
-    .filter((c) => c.list.length > 0);
+    // Coleção V2 pode ter produtos só nas abas
+    .filter((c) => c.list.length > 0 || (variant === "v2" && c.displayStyle === "collection_v2"));
 
   const featured = standard.filter((c) => c.displayStyle === "featured");
   const rows = standard.filter((c) => c.displayStyle !== "featured");
@@ -120,6 +123,26 @@ export async function XdsHome({
   const cats = (store.categories || []).map((c) => ({ id: c.id, name: c.name, slug: c.slug }));
 
   if (variant === "v2") {
+    // Coleção V2: logo e abas (cada aba com o fundo, a logo, o texto e os produtos dela)
+    const v2Collections = rows.filter((c) => c.displayStyle === "collection_v2");
+    const colData = await readCollectionV2(v2Collections.map((c) => c.id));
+    const tabIds = [...new Set([...colData.values()].flatMap((d) => d.tabs.flatMap((t) => t.productIds)))];
+    const tabRows = tabIds.length > 0 ? await db.query.products.findMany({ where: inArray(products.id, tabIds) }) : [];
+    const tabProducts = new Map(tabRows.filter((p) => p.status === "active" && visibleSet.has(p.id)).map((p) => [p.id, toCard(p)] as const));
+    const collectionTabs = (c: (typeof rows)[number]): V2CollectionTab[] => {
+      const d = colData.get(c.id);
+      return [
+        { key: c.id, title: c.name.trim() || "Todos", logoUrl: d?.logoUrl ?? null, coverUrl: c.coverImageUrl, subtitle: c.subtitle, products: c.list },
+        ...(d?.tabs || []).map((t) => ({
+          key: t.id,
+          title: t.name,
+          logoUrl: t.logoUrl,
+          coverUrl: t.coverUrl,
+          subtitle: t.subtitle,
+          products: t.productIds.map((id) => tabProducts.get(id)).filter((p): p is V2Product => Boolean(p)),
+        })),
+      ];
+    };
     const v2Top15 = rankingProducts.length > 0 ? <V2Top15 storeSlug={storeSlug} title={ranking?.name || "Top 15"} products={rankingProducts} /> : null;
     return (
       <div className="w-full pb-4 bg-[#0b0b0e] min-h-screen">
@@ -146,7 +169,9 @@ export async function XdsHome({
           {rows.map((c, idx) => (
             <React.Fragment key={c.id}>
               {idx === rankAt && rankAt > 0 && v2Top15}
-              {c.displayStyle === "collection" ? (
+              {c.displayStyle === "collection_v2" ? (
+                <V2Collection storeSlug={storeSlug} tabs={collectionTabs(c)} />
+              ) : c.displayStyle === "collection" ? (
                 <V2RowArrows>
                   <XdsCollection storeSlug={storeSlug} title={c.name} subtitle={c.subtitle} coverUrl={c.coverImageUrl} products={c.list} boxed />
                 </V2RowArrows>
@@ -192,7 +217,7 @@ export async function XdsHome({
         {rows.map((c, idx) => (
           <React.Fragment key={c.id}>
             {idx === rankAt && rankAt > 0 && top15}
-            {c.displayStyle === "collection" ? (
+            {c.displayStyle === "collection" || c.displayStyle === "collection_v2" ? (
               <XdsCollection storeSlug={storeSlug} title={c.name} subtitle={c.subtitle} coverUrl={c.coverImageUrl} products={c.list} />
             ) : (
               <XdsPosterRow storeSlug={storeSlug} title={c.name} products={c.list} size={c.displayStyle === "large" ? "large" : "small"} />

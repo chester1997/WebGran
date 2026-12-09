@@ -42,6 +42,8 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   createCarouselAction,
+  getCollectionV2Action,
+  saveCollectionV2Action,
   updateCarouselAction,
   deleteCarouselAction,
   moveCarouselPositionAction,
@@ -52,6 +54,8 @@ import { CarouselIconRenderer } from "@/lib/carousel-icons";
 import { getProductBadge } from "@/lib/product-badge";
 import { IconPickerModal } from "./IconPickerModal";
 import { XdsCarouselOptions, XdsBadgeColorPicker, xdsDefaults, type XdsCarouselValues } from "./XdsCarouselOptions";
+import { emptyCollectionV2 } from "./CollectionV2Editor";
+import type { CollectionV2Data } from "@/lib/miniapp/collection-v2-shared";
 import { SolarSellerCarouselsIcon } from "@/components/icons/solar/seller-icons";
 
 export interface ProductOption {
@@ -918,8 +922,26 @@ function CarouselFormModal({
   const [iconName, setIconName] = useState<string>(carousel?.iconName || "Flame");
   const [iconColor, setIconColor] = useState<string>(carousel?.iconColor || "#8B5CF6");
   const [xds, setXds] = useState<XdsCarouselValues>(xdsDefaults(carousel));
+  const [collectionV2, setCollectionV2] = useState<CollectionV2Data>(emptyCollectionV2());
+  const [collectionV2Loading, setCollectionV2Loading] = useState(false);
 
   const isEditing = !!carousel;
+
+  // Coleção V2: carrega a logo e as abas guardadas
+  React.useEffect(() => {
+    if (!isOpen) return;
+    setCollectionV2(emptyCollectionV2());
+    if (!carousel?.id || carousel.displayStyle !== "collection_v2") return;
+    let alive = true;
+    setCollectionV2Loading(true);
+    getCollectionV2Action(carousel.id)
+      .then((d) => alive && d && setCollectionV2(d))
+      .catch(() => {})
+      .finally(() => alive && setCollectionV2Loading(false));
+    return () => {
+      alive = false;
+    };
+  }, [isOpen, carousel]);
 
   // Sync state when opening
   React.useEffect(() => {
@@ -951,9 +973,10 @@ function CarouselFormModal({
           status,
           xds
         );
+        if (xds.displayStyle === "collection_v2") await saveCollectionV2Action(carousel.id, collectionV2);
         onSuccess(name.trim() ? `Carrossel "${name.trim()}" atualizado com sucesso!` : "Carrossel atualizado com sucesso!");
       } else {
-        await createCarouselAction(
+        const created = await createCarouselAction(
           name.trim(),
           undefined, // carrossel nasce vazio; produtos entram pela aba Produtos
           indicatorType,
@@ -962,6 +985,7 @@ function CarouselFormModal({
           xds,
           botId
         );
+        if (xds.displayStyle === "collection_v2" && created?.id) await saveCollectionV2Action(created.id, collectionV2);
         onSuccess(name.trim() ? `Carrossel "${name.trim()}" criado com sucesso!` : "Carrossel criado com sucesso!");
       }
     } catch (err: any) {
@@ -1044,7 +1068,17 @@ function CarouselFormModal({
             />
 
             {/* Visual no Tema XDs (Destaque, cards grandes/pequenos, Coleção) */}
-            {xdsTheme && <XdsCarouselOptions value={xds} onChange={setXds} v2={v2Theme} />}
+            {xdsTheme && (
+              <XdsCarouselOptions
+                value={xds}
+                onChange={setXds}
+                v2={v2Theme}
+                collectionV2={collectionV2}
+                onCollectionV2Change={setCollectionV2}
+                collectionV2Loading={collectionV2Loading}
+                products={storeProducts.map((p) => ({ id: p.id, title: p.title }))}
+              />
+            )}
 
             {/* Produtos: associados no cadastro/edição de cada produto (aba Produtos), não aqui */}
             <div className="bg-[#1A1A1E] rounded-xl p-3 border border-white/5 flex items-start gap-2.5">

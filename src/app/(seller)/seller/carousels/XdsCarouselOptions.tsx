@@ -2,8 +2,10 @@
 
 import React, { useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
+import type { CollectionV2Data } from "@/lib/miniapp/collection-v2-shared";
+import { CollectionV2Editor, type CollectionV2ProductOption } from "./CollectionV2Editor";
 
-export type CarouselDisplayStyle = "small" | "large" | "featured" | "collection" | "glass" | "wide";
+export type CarouselDisplayStyle = "small" | "large" | "featured" | "collection" | "glass" | "wide" | "collection_v2";
 
 export interface XdsCarouselValues {
   displayStyle: CarouselDisplayStyle;
@@ -18,7 +20,7 @@ export const xdsDefaults = (c?: {
   coverImageUrl?: string | null;
   subtitle?: string | null;
 } | null): XdsCarouselValues => ({
-  displayStyle: (["small", "large", "featured", "collection", "glass", "wide"].includes(String(c?.displayStyle)) ? c?.displayStyle : "small") as CarouselDisplayStyle,
+  displayStyle: (["small", "large", "featured", "collection", "glass", "wide", "collection_v2"].includes(String(c?.displayStyle)) ? c?.displayStyle : "small") as CarouselDisplayStyle,
   autoplaySeconds: c?.autoplaySeconds || 5,
   coverImageUrl: c?.coverImageUrl || "",
   subtitle: c?.subtitle || "",
@@ -31,6 +33,7 @@ const STYLES: { id: CarouselDisplayStyle; label: string; hint: string }[] = [
   { id: "collection", label: "Coleção", hint: "Imagem de fundo com título e os produtos abaixo." },
   { id: "glass", label: "Cards com vidro", hint: "Só no Tema Star: preço grande numa faixa de vidro embaixo da capa." },
   { id: "wide", label: "Cards horizontais", hint: "Só no Tema Star: cards deitados (16:9) com a imagem do banner." },
+  { id: "collection_v2", label: "Coleção V2", hint: "Só no Tema Star: coleção alta, com logo no lugar do nome e abas (ex.: Pixar, Marvel)." },
 ];
 
 /** Mini desenho de cada estilo */
@@ -60,6 +63,21 @@ function StyleIcon({ id }: { id: CarouselDisplayStyle }) {
         <span className="w-1.5 h-[18px] rounded-[2px] bg-white/25" />
       </span>
     );
+  if (id === "collection_v2")
+    return (
+      <span className="relative h-7 w-10 rounded-[3px] bg-[#3b82f6]/40 overflow-hidden">
+        <span className="absolute left-1 top-1 flex gap-0.5">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className={`w-2 h-1 rounded-[1px] ${i === 0 ? "bg-white" : "bg-white/40"}`} />
+          ))}
+        </span>
+        <span className="absolute left-1 right-1 bottom-0.5 flex gap-0.5">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="flex-1 h-2.5 rounded-[1px] bg-white/60" />
+          ))}
+        </span>
+      </span>
+    );
   if (id === "collection")
     return (
       <span className="relative h-7 w-10 rounded-[3px] bg-[#3b82f6]/40 overflow-hidden">
@@ -84,7 +102,25 @@ function StyleIcon({ id }: { id: CarouselDisplayStyle }) {
  * Opções do carrossel para o Tema XDs do Mini App.
  * No tema Padrão todos os carrosséis continuam aparecendo como fileiras normais.
  */
-export function XdsCarouselOptions({ value, onChange, v2 = false }: { value: XdsCarouselValues; onChange: (v: XdsCarouselValues) => void; /** Bot com o Tema V2: mostra também os estilos do V2 */ v2?: boolean }) {
+export function XdsCarouselOptions({
+  value,
+  onChange,
+  v2 = false,
+  collectionV2,
+  onCollectionV2Change,
+  collectionV2Loading = false,
+  products = [],
+}: {
+  value: XdsCarouselValues;
+  onChange: (v: XdsCarouselValues) => void;
+  /** Bot com o Tema V2: mostra também os estilos do V2 */
+  v2?: boolean;
+  /** Coleção V2: logo e abas */
+  collectionV2?: CollectionV2Data;
+  onCollectionV2Change?: (v: CollectionV2Data) => void;
+  collectionV2Loading?: boolean;
+  products?: CollectionV2ProductOption[];
+}) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const set = (patch: Partial<XdsCarouselValues>) => onChange({ ...value, ...patch });
@@ -111,7 +147,7 @@ export function XdsCarouselOptions({ value, onChange, v2 = false }: { value: Xds
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        {STYLES.filter((s) => v2 || (s.id !== "glass" && s.id !== "wide")).map((s) => {
+        {STYLES.filter((s) => v2 || (s.id !== "glass" && s.id !== "wide" && s.id !== "collection_v2")).map((s) => {
           const active = value.displayStyle === s.id;
           return (
             <button
@@ -148,7 +184,7 @@ export function XdsCarouselOptions({ value, onChange, v2 = false }: { value: Xds
         </div>
       )}
 
-      {value.displayStyle === "collection" && (
+      {(value.displayStyle === "collection" || value.displayStyle === "collection_v2") && (
         <div className="space-y-3 p-3 rounded-xl bg-[#181820] border border-white/5">
           <div className="flex items-start gap-3">
             <div className="relative w-28 aspect-[4/3] rounded-lg overflow-hidden bg-black/40 border border-white/10 shrink-0 flex items-center justify-center">
@@ -186,12 +222,17 @@ export function XdsCarouselOptions({ value, onChange, v2 = false }: { value: Xds
             <input
               type="text"
               value={value.subtitle}
-              maxLength={40}
+              maxLength={value.displayStyle === "collection_v2" ? 60 : 40}
               onChange={(e) => set({ subtitle: e.target.value })}
               placeholder="Coleção"
               className="w-full bg-[#121216] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#3b82f6] placeholder:text-zinc-600"
             />
           </div>
+          {value.displayStyle === "collection_v2" && collectionV2 && onCollectionV2Change && (
+            <div className="pt-3 border-t border-white/5">
+              <CollectionV2Editor value={collectionV2} onChange={onCollectionV2Change} products={products} loading={collectionV2Loading} />
+            </div>
+          )}
         </div>
       )}
     </div>

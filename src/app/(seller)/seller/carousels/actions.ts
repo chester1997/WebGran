@@ -7,6 +7,7 @@ import { eq, and, asc, desc, count, isNull, or, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { checkLimit } from "@/lib/entitlements/entitlement-service";
 import { isOwnerUser } from "@/lib/bots/owner-guard";
+import { readCollectionV2, writeCollectionV2, type CollectionV2Data } from "@/lib/miniapp/collection-v2";
 
 const HEX_COLOR_REGEX = /^#([A-Fa-f0-9]{3,8})$/;
 
@@ -33,18 +34,19 @@ export interface CarouselThemeOptions {
   subtitle?: string | null;
 }
 
-const DISPLAY_STYLES = ["small", "large", "featured", "collection", "glass", "wide"];
+const DISPLAY_STYLES = ["small", "large", "featured", "collection", "glass", "wide", "collection_v2"];
 
 function themeOptionsPayload(opts?: CarouselThemeOptions): Record<string, any> {
   if (!opts) return {};
   const style = DISPLAY_STYLES.includes(String(opts.displayStyle)) ? String(opts.displayStyle) : "small";
   const secs = Math.round(Number(opts.autoplaySeconds) || 0);
   const cover = String(opts.coverImageUrl || "").trim();
+  const isCollection = style === "collection" || style === "collection_v2";
   return {
     displayStyle: style,
     autoplaySeconds: style === "featured" ? Math.min(30, Math.max(2, secs || 5)) : null,
-    coverImageUrl: style === "collection" && /^https:\/\//i.test(cover) ? cover : null,
-    subtitle: style === "collection" ? String(opts.subtitle || "").trim().slice(0, 40) || null : null,
+    coverImageUrl: isCollection && /^https:\/\//i.test(cover) ? cover : null,
+    subtitle: isCollection ? String(opts.subtitle || "").trim().slice(0, 60) || null : null,
   };
 }
 
@@ -407,3 +409,32 @@ export async function moveCarouselPositionAction(carouselId: string, direction: 
   return { success: true };
 }
 
+
+/** Coleção V2 (Tema Star): logo e abas do carrossel */
+export async function getCollectionV2Action(carouselId: string): Promise<CollectionV2Data | null> {
+  await requireSeller();
+  const store = await getCurrentStore();
+  if (!store) throw new Error("Loja não encontrada");
+  const own = await db.query.productCarousels.findFirst({
+    where: and(eq(productCarousels.id, carouselId), eq(productCarousels.storeId, store.id)),
+    columns: { id: true },
+  });
+  if (!own) return null;
+  return (await readCollectionV2([carouselId])).get(carouselId) || null;
+}
+
+export async function saveCollectionV2Action(carouselId: string, data: CollectionV2Data) {
+  await requireSeller();
+  const store = await getCurrentStore();
+  if (!store) throw new Error("Loja não encontrada");
+  const own = await db.query.productCarousels.findFirst({
+    where: and(eq(productCarousels.id, carouselId), eq(productCarousels.storeId, store.id)),
+    columns: { id: true },
+  });
+  if (!own) throw new Error("Carrossel não encontrado");
+  const ok = await writeCollectionV2(carouselId, data);
+  if (!ok) throw new Error("A Coleção V2 ainda não está liberada no banco (falta rodar a migration 0047).");
+  revalidatePath("/seller/carousels");
+  revalidatePath(`/miniapp/${store.slug}`);
+  return { success: true };
+}
