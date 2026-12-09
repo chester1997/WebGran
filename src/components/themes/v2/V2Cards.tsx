@@ -78,7 +78,7 @@ export function V2PosterCard({ storeSlug, product, size = "small", className = "
   const wide = size === "wide";
   const big = size === "large" || wide;
   // grande: capa em pé esticada (2:3); pequeno: 3 por tela; horizontal: 16:9 com a imagem do banner
-  const width = wide ? "w-[80%] max-w-[400px]" : big ? "w-[60%] max-w-[290px]" : "w-[calc((100%-24px)/3.15)] max-w-[170px]";
+  const width = wide ? "w-[80%] max-w-[400px]" : big ? "w-[60%] max-w-[290px]" : "w-[calc((100%-24px)/3.15+2px)] max-w-[172px]";
   const mask = wide
     ? "linear-gradient(to bottom, #000 0%, #000 50%, rgba(0,0,0,0.6) 78%, rgba(0,0,0,0.25) 100%)"
     : "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.55) 66%, transparent 90%)";

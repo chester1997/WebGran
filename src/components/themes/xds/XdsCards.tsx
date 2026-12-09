@@ -163,6 +163,7 @@ function XdsProductCard({
   aspectClass,
   cover,
   variant = "below",
+  radiusClass = "rounded-[8px]",
 }: {
   storeSlug: string;
   product: XdsProduct;
@@ -170,10 +171,12 @@ function XdsProductCard({
   aspectClass: string;
   cover?: React.ReactNode;
   variant?: "below" | "overlay" | "plain";
+  /** Tema Star usa cantos mais leves */
+  radiusClass?: string;
 }) {
   return (
     <div className={`shrink-0 ${widthClass}`}>
-      <div className={`relative w-full ${aspectClass} rounded-[8px] overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06]`}>
+      <div className={`relative w-full ${aspectClass} ${radiusClass} overflow-hidden bg-zinc-900 ring-1 ring-white/[0.06]`}>
         <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block">
           <ProductCoverImage src={product.coverUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
         </Link>
@@ -399,13 +402,13 @@ export function XdsCollection({ storeSlug, title, subtitle, coverUrl, products, 
         </div>
         <div className="relative -mt-16 flex gap-2.5 overflow-x-auto no-scrollbar px-4 overscroll-x-contain xds-row">
           {products.slice(0, COLLECTION_ROW_LIMIT).map((p) => (
-            <XdsProductCard key={p.id} storeSlug={storeSlug} product={p} widthClass="w-[36%] max-w-[180px]" aspectClass="aspect-[2/3]" variant="plain" />
+            <XdsProductCard key={p.id} storeSlug={storeSlug} product={p} widthClass="w-[36%] max-w-[180px]" aspectClass="aspect-[2/3]" variant="plain" radiusClass={boxed ? "rounded-[4px]" : "rounded-[8px]"} />
           ))}
           {products.length > COLLECTION_ROW_LIMIT && (
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="shrink-0 w-[36%] max-w-[180px] aspect-[2/3] rounded-[8px] border border-white/15 bg-white/[0.04] flex flex-col items-center justify-center gap-1.5 text-white"
+              className={`shrink-0 w-[36%] max-w-[180px] aspect-[2/3] ${boxed ? "rounded-[4px]" : "rounded-[8px]"} border border-white/15 bg-white/[0.04] flex flex-col items-center justify-center gap-1.5 text-white`}
             >
               <span className="text-[13px] font-semibold uppercase tracking-[0.12em]">Ver mais</span>
               <span className="text-[11.5px] text-zinc-400">+{products.length - COLLECTION_ROW_LIMIT} {products.length - COLLECTION_ROW_LIMIT === 1 ? "título" : "títulos"}</span>
