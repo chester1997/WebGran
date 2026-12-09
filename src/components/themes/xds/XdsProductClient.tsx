@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Share2, Film, Plus, Check, Play, Lock, Loader2, X, Send, Heart, ShoppingCart } from "lucide-react";
+import { ArrowLeft, Share2, Film, Plus, Check, Play, Lock, Loader2, X, Send, Heart, ShoppingCart, Banknote } from "lucide-react";
 import { useCart } from "@/components/miniapp/CartProvider";
 import { getProductBadge } from "@/lib/product-badge";
 import { CardBuyButton } from "@/components/payments/CardPaymentSheet";
@@ -282,7 +282,7 @@ export function XdsProductClient({
                 <div key={c.label} className="px-2 text-center">
                   <span className="block text-[12px] text-zinc-500">{c.label}</span>
                   {"highlight" in c && c.highlight ? (
-                    <span className="xds-accent-text block mt-0.5 text-[18px] leading-[21px] font-extrabold tracking-tight text-[#3b82f6] truncate">{c.value}</span>
+                    <span className="block mt-0.5 text-[18px] leading-[21px] font-extrabold tracking-tight text-[#22c55e] truncate">{c.value}</span>
                   ) : (
                     <span className="block mt-0.5 text-[14px] leading-[21px] font-semibold text-white truncate">{c.value}</span>
                   )}
@@ -297,9 +297,9 @@ export function XdsProductClient({
                   {isVideo ? "Assistir" : "Acessar"}
                 </button>
               ) : (
-                <button type="button" onClick={buy} disabled={busy} className="xds-accent w-full h-[50px] rounded-[10px] bg-[#3b82f6] text-white flex items-center justify-center gap-2.5 text-[15px] font-bold active:scale-[0.99] disabled:opacity-70">
-                  {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
-                  {pix ? "Ver PIX" : `Comprar via PIX · ${money(product.price)}`}
+                <button type="button" onClick={buy} disabled={busy} className="w-full h-[50px] rounded-[10px] bg-[#16a34a] hover:bg-[#15803d] text-white flex items-center justify-center gap-2.5 text-[15px] font-bold active:scale-[0.99] disabled:opacity-70 transition-colors">
+                  {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Banknote className="w-5 h-5" />}
+                  {pix ? "Ver PIX" : "Pagar via PIX"}
                 </button>
               )}
               {error && <p className="mt-2 text-[12px] text-red-400">{error}</p>}
@@ -353,9 +353,9 @@ export function XdsProductClient({
               {isVideo ? "Assistir" : "Acessar"}
             </button>
           ) : (
-            <button type="button" onClick={buy} disabled={busy} className="xds-accent w-full h-[52px] rounded-[8px] bg-white text-black flex items-center justify-center gap-3 text-[16px] font-bold uppercase tracking-[0.18em] active:scale-[0.99] disabled:opacity-70">
-              {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
-              {pix ? "Ver PIX" : `Comprar via PIX · ${money(product.price)}`}
+            <button type="button" onClick={buy} disabled={busy} className="w-full h-[52px] rounded-[8px] bg-[#16a34a] hover:bg-[#15803d] text-white flex items-center justify-center gap-3 text-[16px] font-bold uppercase tracking-[0.18em] active:scale-[0.99] disabled:opacity-70 transition-colors">
+              {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Banknote className="w-5 h-5" />}
+              {pix ? "Ver PIX" : "Pagar via PIX"}
             </button>
           )}
           {error && <p className="mt-2 text-[12px] text-red-400">{error}</p>}

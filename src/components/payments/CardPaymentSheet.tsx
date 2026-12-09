@@ -237,7 +237,7 @@ export function CardBuyButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`w-full h-11 rounded-[10px] border border-white/15 bg-white/[0.05] hover:bg-white/[0.09] text-white text-[14px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition ${className}`}
+        className={`w-full h-11 rounded-[10px] border border-[#c4b5fd]/40 bg-[#8b5cf6] hover:bg-[#7c4ff0] shadow-[0_0_18px_-4px_rgba(167,139,250,0.6)] text-white text-[14px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition ${className}`}
       >
         <CreditCard className="w-[18px] h-[18px]" /> Pagar com cartão
       </button>

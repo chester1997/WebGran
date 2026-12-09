@@ -927,7 +927,7 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
         amount={displayTotal}
         title="Carrinho"
         couponCode={appliedCoupon?.code}
-        className="-mt-2 mb-4 !border-zinc-300 dark:!border-white/15 !text-zinc-900 dark:!text-white"
+        className="-mt-2 mb-4"
         onPaid={markPaidFromOrder}
       />
 
