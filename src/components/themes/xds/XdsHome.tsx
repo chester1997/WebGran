@@ -151,7 +151,7 @@ export async function XdsHome({
                   <XdsCollection storeSlug={storeSlug} title={c.name} subtitle={c.subtitle} coverUrl={c.coverImageUrl} products={c.list} boxed />
                 </V2RowArrows>
               ) : (
-                <V2PosterRow storeSlug={storeSlug} title={c.name} products={c.list} size={c.displayStyle === "large" ? "large" : c.displayStyle === "glass" ? "glass" : "small"} />
+                <V2PosterRow storeSlug={storeSlug} title={c.name} products={c.list} size={c.displayStyle === "large" ? "large" : c.displayStyle === "glass" ? "glass" : c.displayStyle === "wide" ? "wide" : "small"} />
               )}
             </React.Fragment>
           ))}

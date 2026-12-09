@@ -73,15 +73,38 @@ function V2CartIcon({ product, small }: { product: XdsProduct; small?: boolean }
  * Card de capa do V2 (grande e pequeno): cantos arredondados,
  * título e subtítulo embaixo à esquerda, preço à esquerda e carrinho à direita.
  */
-export function V2PosterCard({ storeSlug, product, size = "small", className = "" }: { storeSlug: string; product: V2Product; size?: "small" | "large" | "glass"; className?: string }) {
+export function V2PosterCard({ storeSlug, product, size = "small", className = "" }: { storeSlug: string; product: V2Product; size?: "small" | "large" | "glass" | "wide"; className?: string }) {
   if (size === "glass") return <V2GlassCard storeSlug={storeSlug} product={product} className={className} />;
-  const big = size === "large";
+  const wide = size === "wide";
+  const big = size === "large" || wide;
+  // grande: capa em pé esticada (2:3); pequeno: 3 por tela; horizontal: 16:9 com a imagem do banner
+  const width = wide ? "w-[80%] max-w-[400px]" : big ? "w-[60%] max-w-[290px]" : "w-[calc((100%-24px)/3.15)] max-w-[170px]";
+  const mask = wide
+    ? "linear-gradient(to bottom, #000 0%, #000 50%, rgba(0,0,0,0.6) 78%, rgba(0,0,0,0.25) 100%)"
+    : "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.55) 66%, transparent 90%)";
   return (
-    <div className={`relative shrink-0 ${className || (big ? "w-[62%] max-w-[300px]" : "w-[40%] max-w-[180px]")} ${big ? "aspect-[3/4]" : "aspect-[2/3]"} rounded-[8px] overflow-hidden bg-[#0b0b0e]`}>
-      <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block" style={{ WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.55) 66%, transparent 90%)", maskImage: "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.55) 66%, transparent 90%)" }}>
-        <ProductCoverImage src={product.coverUrl || product.bannerUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
+    <div className={`relative shrink-0 ${className || width} ${wide ? "aspect-[16/9]" : "aspect-[2/3]"} rounded-[6px] overflow-hidden bg-[#0b0b0e]`}>
+      {wide && product.tag && (
+        <span className="pointer-events-none absolute z-10 top-2 left-2 px-1.5 py-[2px] rounded-[4px] bg-black/55 backdrop-blur-sm text-[10px] font-bold uppercase tracking-wide text-white">
+          {product.tag}
+        </span>
+      )}
+      <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block" style={{ WebkitMaskImage: mask, maskImage: mask }}>
+        <ProductCoverImage src={wide ? product.bannerUrl || product.coverUrl : product.coverUrl || product.bannerUrl} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
       </Link>
       <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-[linear-gradient(to_top,rgba(11,11,14,0.85)_0%,rgba(11,11,14,0.4)_55%,transparent_100%)]" />
+      {wide ? (
+        <div className="absolute inset-x-0 bottom-0 pointer-events-none p-3 flex items-end gap-3">
+          <div className="min-w-0 flex-1">
+            <span className="block text-[14px] font-semibold text-white leading-tight truncate">{product.title}</span>
+            {product.subtitle && <span className="block mt-0.5 text-[11.5px] text-zinc-400 truncate">{product.subtitle}</span>}
+          </div>
+          <span className="shrink-0 text-[15px] font-bold text-white">{money(product.price)}</span>
+          <span className="pointer-events-auto shrink-0 -mr-1">
+            <V2CartIcon product={product} />
+          </span>
+        </div>
+      ) : (
       <div className={`absolute inset-x-0 bottom-0 pointer-events-none ${big ? "p-3" : "p-2.5"}`}>
         <span className={`block font-semibold text-white leading-tight truncate ${big ? "text-[14px]" : "text-[11px]"}`}>{product.title}</span>
         {product.subtitle && <span className={`block mt-0.5 text-zinc-400 truncate ${big ? "text-[11.5px]" : "text-[10px]"}`}>{product.subtitle}</span>}
@@ -92,6 +115,7 @@ export function V2PosterCard({ storeSlug, product, size = "small", className = "
           </span>
         </div>
       </div>
+      )}
     </div>
   );
 }
@@ -105,7 +129,7 @@ const GLASS_TOP = 68; // % da altura onde começa o vidro
 function V2GlassCard({ storeSlug, product, className = "" }: { storeSlug: string; product: V2Product; className?: string }) {
   const src = product.coverUrl || product.bannerUrl;
   return (
-    <div className={`relative shrink-0 ${className || "w-[46%] max-w-[210px]"} aspect-[5/7] rounded-[8px] overflow-hidden bg-[#141417] isolate`}>
+    <div className={`relative shrink-0 ${className || "w-[46%] max-w-[210px]"} aspect-[5/7] rounded-[6px] overflow-hidden bg-[#141417] isolate`}>
       <Link href={href(storeSlug, product)} aria-label={product.title} className="absolute inset-0 block">
         <ProductCoverImage src={src} alt={product.title} aspectRatioClass="" className="w-full h-full object-cover" />
       </Link>
@@ -142,7 +166,7 @@ function V2GlassCard({ storeSlug, product, className = "" }: { storeSlug: string
 }
 
 /** Fileira de capas do V2 (cards pequenos, grandes ou com vidro) */
-export function V2PosterRow({ storeSlug, title, products, size = "small" }: { storeSlug: string; title: string; products: V2Product[]; size?: "small" | "large" | "glass" }) {
+export function V2PosterRow({ storeSlug, title, products, size = "small" }: { storeSlug: string; title: string; products: V2Product[]; size?: "small" | "large" | "glass" | "wide" }) {
   if (products.length === 0) return null;
   return (
     <V2RowArrows>
@@ -198,7 +222,7 @@ export function V2Featured({ storeSlug, products, seconds = 5 }: { storeSlug: st
           touchX.current = null;
           window.setTimeout(() => (paused.current = false), 2500);
         }}
-        className="relative w-full h-[280px] rounded-[8px] overflow-hidden bg-[#0b0b0e]"
+        className="relative w-full h-[280px] rounded-[6px] overflow-hidden bg-[#0b0b0e]"
       >
         {/* Imagens empilhadas: a do produto atual aparece, as outras somem (troca suave) */}
         {products.map((it, i) => (
@@ -255,7 +279,7 @@ export function V2Top15({ storeSlug, title, products }: { storeSlug: string; tit
             key={p.id}
             href={href(storeSlug, p)}
             aria-label={`${i + 1}. ${p.title}`}
-            className="relative shrink-0 w-[72%] max-w-[320px] aspect-[4/5] rounded-[10px] overflow-hidden bg-[#0b0b0e]"
+            className="relative shrink-0 w-[72%] max-w-[320px] aspect-[4/5] rounded-[6px] overflow-hidden bg-[#0b0b0e]"
           >
             <span className="absolute inset-0 block" style={{ WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.55) 66%, transparent 90%)", maskImage: "linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0.55) 66%, transparent 90%)" }}>
               <ProductCoverImage src={p.coverUrl || p.bannerUrl} alt={p.title} aspectRatioClass="" priority={i < 2} className="w-full h-full object-cover" />

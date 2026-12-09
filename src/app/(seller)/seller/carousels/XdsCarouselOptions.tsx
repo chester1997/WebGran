@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 
-export type CarouselDisplayStyle = "small" | "large" | "featured" | "collection" | "glass";
+export type CarouselDisplayStyle = "small" | "large" | "featured" | "collection" | "glass" | "wide";
 
 export interface XdsCarouselValues {
   displayStyle: CarouselDisplayStyle;
@@ -18,7 +18,7 @@ export const xdsDefaults = (c?: {
   coverImageUrl?: string | null;
   subtitle?: string | null;
 } | null): XdsCarouselValues => ({
-  displayStyle: (["small", "large", "featured", "collection", "glass"].includes(String(c?.displayStyle)) ? c?.displayStyle : "small") as CarouselDisplayStyle,
+  displayStyle: (["small", "large", "featured", "collection", "glass", "wide"].includes(String(c?.displayStyle)) ? c?.displayStyle : "small") as CarouselDisplayStyle,
   autoplaySeconds: c?.autoplaySeconds || 5,
   coverImageUrl: c?.coverImageUrl || "",
   subtitle: c?.subtitle || "",
@@ -30,6 +30,7 @@ const STYLES: { id: CarouselDisplayStyle; label: string; hint: string }[] = [
   { id: "featured", label: "Destaque", hint: "Cards grandes no topo, passando sozinhos." },
   { id: "collection", label: "Coleção", hint: "Imagem de fundo com título e os produtos abaixo." },
   { id: "glass", label: "Cards com vidro", hint: "Só no Tema Star: preço grande numa faixa de vidro embaixo da capa." },
+  { id: "wide", label: "Cards horizontais", hint: "Só no Tema Star: cards deitados (16:9) com a imagem do banner." },
 ];
 
 /** Mini desenho de cada estilo */
@@ -50,6 +51,13 @@ function StyleIcon({ id }: { id: CarouselDisplayStyle }) {
             <span className="absolute inset-x-0 bottom-0 h-2.5 bg-[#3b82f6]/70" />
           </span>
         ))}
+      </span>
+    );
+  if (id === "wide")
+    return (
+      <span className="flex gap-0.5 h-7 w-10 items-center">
+        <span className="flex-1 h-[18px] rounded-[2px] bg-white/50" />
+        <span className="w-1.5 h-[18px] rounded-[2px] bg-white/25" />
       </span>
     );
   if (id === "collection")
@@ -103,7 +111,7 @@ export function XdsCarouselOptions({ value, onChange, v2 = false }: { value: Xds
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        {STYLES.filter((s) => v2 || s.id !== "glass").map((s) => {
+        {STYLES.filter((s) => v2 || (s.id !== "glass" && s.id !== "wide")).map((s) => {
           const active = value.displayStyle === s.id;
           return (
             <button

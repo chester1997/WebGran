@@ -33,7 +33,7 @@ export interface CarouselThemeOptions {
   subtitle?: string | null;
 }
 
-const DISPLAY_STYLES = ["small", "large", "featured", "collection", "glass"];
+const DISPLAY_STYLES = ["small", "large", "featured", "collection", "glass", "wide"];
 
 function themeOptionsPayload(opts?: CarouselThemeOptions): Record<string, any> {
   if (!opts) return {};
