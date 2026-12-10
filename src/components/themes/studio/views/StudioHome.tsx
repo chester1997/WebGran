@@ -174,7 +174,7 @@ export async function StudioHome({ storeSlug, originBotId, appearance = null, na
   ) : null;
 
   return (
-    <div className="w-full" data-wg-natal={natal ? "" : undefined}>
+    <div className={natal ? "w-full min-h-[calc(100dvh-76px)] flex flex-col" : "w-full"} data-wg-natal={natal ? "" : undefined}>
       {natal && <NatalDefs />}
       {natal && <NatalSnow />}
       {natal && <NatalNavSnow />}

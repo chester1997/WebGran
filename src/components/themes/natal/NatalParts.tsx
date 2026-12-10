@@ -81,8 +81,8 @@ export function NatalNumber({ n }: { n: number }) {
 /** Fim da página: árvore, presentes e neve */
 export function NatalFooter() {
   return (
-    <div className="relative w-full max-w-[460px] mx-auto -mb-3 pointer-events-none select-none">
-      <img src={`${IMG}floor.webp`} alt="" loading="lazy" width={797} height={572} className="block w-full h-auto" />
+    <div className="relative w-full max-w-[460px] mx-auto mt-auto -mb-3 pointer-events-none select-none">
+      <img src={`${IMG}arvore.webp`} alt="" loading="lazy" width={797} height={567} className="block w-full h-auto" />
       <p className="absolute left-6 bottom-[36%] text-[30px] leading-[1.05] font-extrabold italic pr-3 wg-brand-rest">
         Feliz
         <br />
