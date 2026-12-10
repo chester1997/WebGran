@@ -49,6 +49,12 @@ export async function GET(req: NextRequest) {
     } catch (jobsErr) {
       console.error("[cron/maintenance] processFlowJobs falhou:", (jobsErr as Error)?.message || jobsErr);
     }
+    try {
+      const { cleanupIntegrationEvents } = await import("@/lib/integrations/events");
+      await cleanupIntegrationEvents();
+    } catch (err) {
+      console.warn("[cron/maintenance] Limpeza das integrações:", (err as Error)?.message);
+    }
     const summary = {
       ok: true,
       expiredAccesses: {

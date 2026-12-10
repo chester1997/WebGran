@@ -30,8 +30,19 @@ export interface CreateCheckoutInput {
   card?: CardPaymentInput;
 }
 
+/** Integrações: avisa pixels e webhooks que o pedido foi gerado. Nunca derruba o checkout. */
+async function emitOrderCreated(orderId: string) {
+  try {
+    const { onOrderEvent } = await import("@/lib/integrations/events");
+    await onOrderEvent("order_created", orderId);
+  } catch (err) {
+    console.warn("[CheckoutService] Integrações:", (err as Error)?.message);
+  }
+}
+
 /** Marketing → Recuperação de vendas (fase de testes: só a loja da conta proprietária). Nunca derruba o checkout. */
 async function queueSalesRecovery(ownerId: string | null, orderId: string) {
+  await emitOrderCreated(orderId);
   try {
     const { recoveryAllowedForOwner, scheduleSalesRecovery } = await import("@/lib/marketing/sales-recovery");
     if (!recoveryAllowedForOwner(ownerId)) return;
@@ -701,6 +712,8 @@ export class CheckoutService {
           await failOrder();
           return { success: false, orderId: newOrder.id, error: cardRejectionMessage(card.statusDetail) };
         }
+
+        await emitOrderCreated(newOrder.id);
 
         // Aprovado: confirma e entrega na hora (o webhook do Mercado Pago também confirma, sem duplicar)
         if (card.status === "approved") {

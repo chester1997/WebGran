@@ -181,6 +181,9 @@ export async function createPlanCheckout(input: PlanCheckoutInput): Promise<Plan
       })
       .where(eq(orders.id, order.id));
 
+    const { onOrderEvent } = await import("@/lib/integrations/events");
+    await onOrderEvent("order_created", order.id);
+
     return { success: true, orderId: order.id, total, pix: { qrCode: pix.qrCode, qrCodeBase64: pix.qrCodeBase64 || "", expiresAt: pix.expiresAt.toISOString() } };
   } catch (err) {
     if (isMissingTable(err)) return { success: false, error: "As vendas pelo fluxo ainda não foram ativadas nesta loja." };

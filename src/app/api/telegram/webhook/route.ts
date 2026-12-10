@@ -797,7 +797,7 @@ export async function POST(req: NextRequest) {
         try {
           const { BotStartEventService } = await import("@/lib/analytics/bot-start-service");
           const payloadMatch = text.replace(/^\/start/i, "").trim();
-          await BotStartEventService.recordStartEvent({
+          const started = await BotStartEventService.recordStartEvent({
             storeId: store.id,
             botId: resolved.bot?.id,
             telegramUserId: update.message.from?.id || chatId,
@@ -812,6 +812,17 @@ export async function POST(req: NextRequest) {
               messageDate: update.message.date,
             },
           });
+          // Integrações: origem do anúncio e evento "Novo lead"
+          if (started?.recorded && resolved.bot?.id) {
+            const { onBotStart } = await import("@/lib/integrations/events");
+            await onBotStart({
+              storeId: store.id,
+              bot: { id: resolved.bot.id, username: resolved.bot.username },
+              user: update.message.from || { id: chatId },
+              startPayload: payloadMatch,
+              isFirstStart: Boolean(started.isFirstStart),
+            });
+          }
         } catch (startErr: any) {
           console.error("[TELEGRAM WEBHOOK] Error recording start event:", startErr?.message);
         }

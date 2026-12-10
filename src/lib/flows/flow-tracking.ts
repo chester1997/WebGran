@@ -63,6 +63,15 @@ export function parseStartTracking(payload: string | null | undefined): Record<s
   return out;
 }
 
+/** Quem veio de um Link de Traqueamento tem as UTMs guardadas no clique; os demais, no próprio ?start=. */
+async function startTracking(storeId: string, telegramUserId: string, payload: string | null) {
+  const { trackingParamsFor } = await import("@/lib/integrations/events");
+  const t = await trackingParamsFor(storeId, telegramUserId);
+  const base = parseStartTracking(payload?.startsWith("tk_") ? null : payload);
+  if (t) for (const k of Object.keys(base)) base[k] = t[k as keyof typeof t] || null;
+  return base;
+}
+
 const utcStamp = (d: Date) => d.toISOString().slice(0, 19).replace("T", " ");
 
 /** Envia o evento para as integrações configuradas. Não lança erro. */
@@ -144,7 +153,7 @@ export async function trackFlowEvent(input: TrackInput): Promise<void> {
             country: "BR",
           },
           products: [{ id: input.itemId || "plano", name: input.itemName || "Plano", planId: input.itemId || null, planName: input.itemName || null, quantity: 1, priceInCents: cents }],
-          trackingParameters: parseStartTracking(startPayload),
+          trackingParameters: await startTracking(input.storeId, String(input.telegramUserId), startPayload),
           commission: { totalPriceInCents: cents, gatewayFeeInCents: 0, userCommissionInCents: cents },
           isTest: false,
         }, { "x-api-token": r.utmToken })

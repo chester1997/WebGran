@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { ChevronDown, ChevronUp, Megaphone, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Crosshair, Link2, Megaphone, Webhook, X } from "lucide-react";
 import SidebarNavItem from "@/components/layout/SidebarNavItem";
 import { canUseWebStore, isOwnerUser, hasPlatformV2 } from "@/lib/bots/owner-guard";
 import SalesVolumeCardV2 from "./SalesVolumeCardV2";
@@ -82,6 +82,13 @@ export default function SellerSidebar({
     { name: "Pedidos", href: "/seller/orders", icon: SolarSellerOrdersIcon },
     { name: "Financeiro", href: "/seller/financeiro", icon: SolarSellerFinanceIcon },
     { name: "Clientes", href: "/seller/customers", icon: SolarSellerCustomersIcon },
+  ];
+
+  // Integrações (em teste: só a conta proprietária)
+  const integrationItems = [
+    { name: "Traqueamento", href: "/seller/integracoes/traqueamento", icon: Crosshair },
+    { name: "Links de Traqueamento", href: "/seller/integracoes/links", icon: Link2 },
+    { name: "Webhooks", href: "/seller/integracoes/webhooks", icon: Webhook },
   ];
 
   // Subitens de Conta
@@ -373,6 +380,31 @@ export default function SellerSidebar({
                 icon={Megaphone}
                 accent="blue"
               />
+            </div>
+          </div>
+        )}
+
+        {/* INTEGRAÇÕES (EXCLUSIVO PROPRIETÁRIO — fase de testes) */}
+        {canUseFlows && (
+          <div className="mt-[var(--section-label-margin-top,28px)]">
+            <div className="px-1 pb-2 flex items-center gap-2.5 select-none">
+              <span className="text-[10px] font-medium uppercase tracking-[0.05em] text-slate-400 shrink-0">
+                INTEGRAÇÕES
+              </span>
+              <div className="h-px flex-1 bg-white/[0.08]" />
+            </div>
+            <div className="space-y-[var(--nav-item-gap,4px)] mt-1">
+              {integrationItems.map((item) => (
+                <SidebarNavItem
+                  key={item.href}
+                  href={item.href}
+                  label={item.name}
+                  isActive={pathname === item.href}
+                  onClick={(e) => handleLinkClick(e, item.href)}
+                  icon={item.icon}
+                  accent="blue"
+                />
+              ))}
             </div>
           </div>
         )}

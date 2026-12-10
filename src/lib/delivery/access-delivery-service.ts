@@ -205,6 +205,14 @@ export class AccessDeliveryService {
       return [];
     }
 
+    // Integrações: pagamento aprovado (uma vez por pedido). Todo pedido pago, de qualquer origem, passa por aqui.
+    try {
+      const { onOrderEvent } = await import("@/lib/integrations/events");
+      await onOrderEvent("payment_approved", order.id);
+    } catch (err) {
+      console.warn("[AccessDeliveryService] Integrações:", (err as Error)?.message);
+    }
+
     const store = await db.query.stores.findFirst({
       where: eq(stores.id, order.storeId)
     });

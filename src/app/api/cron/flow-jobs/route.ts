@@ -20,7 +20,14 @@ export async function GET(req: NextRequest) {
 
   try {
     const { processFlowJobs } = await import("@/lib/flows/flow-jobs");
-    const result = await processFlowJobs({ budgetMs: 50_000 });
+    // Integrações: entregas pendentes (webhooks e pixels). Falha aqui não para a fila dos fluxos.
+    try {
+      const { processDeliveries } = await import("@/lib/integrations/events");
+      await processDeliveries({ limit: 50 });
+    } catch (err) {
+      console.warn("[cron/flow-jobs] Integrações:", (err as Error)?.message);
+    }
+    const result = await processFlowJobs({ budgetMs: 40_000 });
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
     console.error("[cron/flow-jobs] Falhou:", (err as Error)?.message);
