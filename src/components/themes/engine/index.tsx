@@ -55,7 +55,7 @@ export async function ThemeEngineHome({ storeSlug, originBotId }: { storeSlug: s
   return (
     <>
       {marker}
-      <StudioHome storeSlug={storeSlug} originBotId={originBotId} appearance={appearance} />
+      <StudioHome storeSlug={storeSlug} originBotId={originBotId} appearance={appearance} natal={botTheme === "natal"} />
     </>
   );
 }

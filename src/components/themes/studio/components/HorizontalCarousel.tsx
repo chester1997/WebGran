@@ -2,6 +2,7 @@
 
 import React, { ReactNode, useRef, useState, useCallback } from "react";
 import { CarouselIconRenderer } from "@/lib/carousel-icons";
+import { NatalSectionTitle } from "../../natal/NatalParts";
 
 interface HorizontalCarouselProps {
   title?: ReactNode;
@@ -12,6 +13,8 @@ interface HorizontalCarouselProps {
   children: ReactNode;
   className?: string;
   trackClassName?: string;
+  /** Tema Natal: título com azevinho */
+  natal?: boolean;
 }
 
 export function HorizontalCarousel({
@@ -23,6 +26,7 @@ export function HorizontalCarousel({
   children,
   className = "",
   trackClassName = "",
+  natal = false,
 }: HorizontalCarouselProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isMouseDown, setIsMouseDown] = useState(false);
@@ -75,8 +79,10 @@ export function HorizontalCarousel({
   return (
     <section className={`py-2 w-full overflow-hidden ${className}`}>
       {title && (
-        <div className="flex items-center justify-between px-[var(--miniapp-content-padding-x)] mb-3">
-          {typeof title === "string" ? (
+        <div className={`flex items-center justify-between px-[var(--miniapp-content-padding-x)] ${natal ? "mb-1" : "mb-3"}`}>
+          {natal && typeof title === "string" ? (
+            <NatalSectionTitle title={title} subtitle={subtitle} iconName={indicatorType === "ICON" ? iconName || "Flame" : null} iconColor={iconColor} />
+          ) : typeof title === "string" ? (
             <div className="flex items-center gap-2">
               {indicatorType === "ICON" && (
                 <CarouselIconRenderer 

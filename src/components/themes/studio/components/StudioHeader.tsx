@@ -44,9 +44,9 @@ export function StudioHeader({ storeSlug, storeName: _storeName, headerLogoUrl: 
         {/* Left: User Profile */}
         <Link href={`/miniapp/${storeSlug}/profile`} className="flex items-center gap-3 group select-none min-w-0">
           {userPhoto ? (
-            <img src={userPhoto} alt="Perfil" className="w-10 h-10 aspect-square rounded-xl object-cover border border-zinc-200 dark:border-white/20 shadow-sm shrink-0" />
+            <img src={userPhoto} alt="Perfil" className="wg-logo w-10 h-10 aspect-square rounded-xl object-cover border border-zinc-200 dark:border-white/20 shadow-sm shrink-0" />
           ) : (
-            <div className="w-10 h-10 aspect-square rounded-xl bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-800 dark:text-white border border-zinc-300 dark:border-white/20 shrink-0">
+            <div className="wg-logo w-10 h-10 aspect-square rounded-xl bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-800 dark:text-white border border-zinc-300 dark:border-white/20 shrink-0">
               {userInitial}
             </div>
           )}

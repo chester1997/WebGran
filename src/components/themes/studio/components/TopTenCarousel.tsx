@@ -5,6 +5,7 @@ import { CarouselIconRenderer } from "@/lib/carousel-icons";
 import { AddToCartButton } from "./AddToCartButton";
 import { getProductBadge } from "@/lib/product-badge";
 import { ProductCoverImage } from "./ProductCoverImage";
+import { NatalNumber, NatalRibbon } from "../../natal/NatalParts";
 
 interface Product {
   id: string;
@@ -24,6 +25,8 @@ interface TopTenCarouselProps {
   indicatorType?: "BAR" | "ICON" | "NONE";
   iconName?: string | null;
   iconColor?: string | null;
+  /** Tema Natal: faixa no título e número na base vermelha */
+  natal?: boolean;
 }
 
 export function TopTenCarousel({
@@ -33,6 +36,7 @@ export function TopTenCarousel({
   indicatorType = "ICON",
   iconName = "Trophy",
   iconColor = "#FFD700",
+  natal = false,
 }: TopTenCarouselProps) {
   // Top 15 max limit
   const displayProducts = products.slice(0, 15);
@@ -58,8 +62,9 @@ export function TopTenCarousel({
 
   return (
     <HorizontalCarousel
-      trackClassName="pt-2 pb-8 sm:pb-10"
-      title={
+      trackClassName={natal ? "pt-2 pb-2" : "pt-2 pb-8 sm:pb-10"}
+      natal={natal}
+      title={natal ? <NatalRibbon title={title} /> : (
         <div className="flex items-center gap-2">
           {indicatorType === "ICON" && (
             <CarouselIconRenderer
@@ -76,7 +81,7 @@ export function TopTenCarousel({
             {title}
           </h2>
         </div>
-      }
+      )}
     >
       {displayProducts.map((product, index) => {
         const style = getPositionStyle(index);
@@ -87,7 +92,7 @@ export function TopTenCarousel({
         return (
           <div key={product.id} className="snap-start shrink-0 relative flex flex-col justify-end group">
             {/* Crisp outline position number with soft subtle glow */}
-            <span
+            {natal ? <NatalNumber n={index + 1} /> : <span
               className="absolute left-0 -bottom-3 sm:-bottom-4 md:-bottom-5 text-[104px] sm:text-[118px] md:text-[128px] font-black text-transparent select-none pointer-events-none z-20 leading-none transition-all duration-300"
               style={{
                 WebkitTextStroke: `3.5px ${style.stroke}`,
@@ -97,7 +102,7 @@ export function TopTenCarousel({
               }}
             >
               {displayPosition}
-            </span>
+            </span>}
 
             {/* Vertical 2:3 Image Card Container */}
             <div
@@ -107,7 +112,7 @@ export function TopTenCarousel({
                   : "pl-8 sm:pl-9 md:pl-10"
               }`}
             >
-              <div className="relative z-10 w-32 sm:w-36 md:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-zinc-900 border border-white/10 shadow-md transition-transform duration-300 group-hover:scale-105 shrink-0">
+              <div className="wg-top-card relative z-10 w-32 sm:w-36 md:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-zinc-900 border border-white/10 shadow-md transition-transform duration-300 group-hover:scale-105 shrink-0">
                 <Link
                   href={`/miniapp/${storeSlug}/product/${product.slug}`}
                   className="block w-full h-full"
@@ -129,7 +134,7 @@ export function TopTenCarousel({
                 </Link>
 
                 {/* Red Cart Button OVER BOTTOM-RIGHT of image */}
-                <div className="absolute bottom-2 right-2 z-30">
+                <div className="wg-top-cart absolute bottom-2 right-2 z-30">
                   <AddToCartButton product={product} storeSlug={storeSlug} variant="icon" />
                 </div>
               </div>
@@ -142,7 +147,7 @@ export function TopTenCarousel({
                 : "ml-8 sm:ml-9 md:ml-10"
             }`}>
               {product.price !== undefined && (
-                <span className="text-emerald-400 font-bold text-xs sm:text-sm tracking-tight">
+                <span className="wg-top-price text-emerald-400 font-bold text-xs sm:text-sm tracking-tight">
                   R$ {Number(product.price).toFixed(2).replace(".", ",")}
                 </span>
               )}

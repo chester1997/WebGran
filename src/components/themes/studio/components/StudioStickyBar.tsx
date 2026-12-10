@@ -24,7 +24,8 @@ export function StudioStickyBar({ children }: { children: React.ReactNode }) {
   return (
     <header
       ref={ref}
-      className={`shrink-0 sticky top-0 z-40 w-full select-none transition-[background-color,box-shadow,backdrop-filter] duration-200 ${
+      data-scrolled={scrolled}
+      className={`wg-topbar shrink-0 sticky top-0 z-40 w-full select-none transition-[background-color,box-shadow,backdrop-filter] duration-200 ${
         scrolled
           ? "bg-[#f4f5f7]/80 dark:bg-[#0d0e10]/80 backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.45)] border-b border-black/5 dark:border-white/[0.06]"
           : "bg-transparent border-b border-transparent"

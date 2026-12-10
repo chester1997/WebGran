@@ -21,6 +21,8 @@ import { CategoryIconCard } from "../components/CategoryIconCard";
 import { ComboService } from "@/lib/combos/combo-service";
 import { CombosCarousel } from "../components/CombosCarousel";
 
+import { NatalDefs, NatalFooter, NatalNavSnow } from "../../natal/NatalParts";
+import { NatalSnow } from "../../natal/NatalSnow";
 import { getStoreBySlug } from "@/lib/store-cache";
 import { CatalogResolverService } from "@/lib/products/catalog-resolver";
 
@@ -30,7 +32,7 @@ export interface HomeAppearance {
   accentColor: string | null;
 }
 
-export async function StudioHome({ storeSlug, originBotId, appearance = null }: { storeSlug: string; originBotId?: string | null; appearance?: HomeAppearance | null }) {
+export async function StudioHome({ storeSlug, originBotId, appearance = null, natal = false }: { storeSlug: string; originBotId?: string | null; appearance?: HomeAppearance | null; /** Tema Natal (Bot → Temas) */ natal?: boolean }) {
   "use cache";
   cacheLife("minutes");
   cacheTag(`store-home-${storeSlug}-${originBotId || "web"}`);
@@ -167,11 +169,15 @@ export async function StudioHome({ storeSlug, originBotId, appearance = null }: 
             indicatorType={rankingCarousel?.indicatorType as "BAR" | "ICON" | "NONE" || "ICON"}
             iconName={rankingCarousel?.iconName || "Trophy"}
             iconColor={rankingCarousel?.iconColor || "#FFD700"}
+            natal={natal}
           />
   ) : null;
 
   return (
-    <div className="w-full">
+    <div className="w-full" data-wg-natal={natal ? "" : undefined}>
+      {natal && <NatalDefs />}
+      {natal && <NatalSnow />}
+      {natal && <NatalNavSnow />}
       {/* Search Header */}
       {appearance && <MiniAppAccent storeSlug={storeSlug} color={appearance.accentColor} />}
       {appearance ? (
@@ -245,6 +251,7 @@ export async function StudioHome({ storeSlug, originBotId, appearance = null }: 
                 indicatorType={carousel.indicatorType as "BAR" | "ICON" | "NONE" || "BAR"}
                 iconName={carousel.iconName}
                 iconColor={carousel.iconColor}
+                natal={natal}
               />
               </React.Fragment>
             );
@@ -252,14 +259,15 @@ export async function StudioHome({ storeSlug, originBotId, appearance = null }: 
         ) : (
           /* Default Fallback Carousels if no custom carousel created */
           <>
-            <ProductCarousel title="Mais Recentes" storeSlug={storeSlug} products={recents} indicatorType="BAR" />
-            <ProductCarousel title="Mais Vendidos" storeSlug={storeSlug} products={bestSellers} indicatorType="BAR" />
+            <ProductCarousel title="Mais Recentes" storeSlug={storeSlug} products={recents} indicatorType="BAR" natal={natal} />
+            <ProductCarousel title="Mais Vendidos" storeSlug={storeSlug} products={bestSellers} indicatorType="BAR" natal={natal} />
           </>
         )}
 
         {/* Top 15 depois do último carrossel */}
         {rankAt > 0 && filteredStandardCarousels.length > 0 && rankAt >= filteredStandardCarousels.length && rankingNode}
       </div>
+      {natal && <NatalFooter />}
     </div>
   );
 }

@@ -67,7 +67,7 @@ function ProductCardBase({
 
   return (
     <div className={`flex flex-col gap-1.5 h-full ${className}`}>
-      <Link href={`/miniapp/${storeSlug}/product/${product.slug}`} className="block relative rounded-xl overflow-hidden bg-zinc-900 group shadow-lg aspect-[2/3] shrink-0">
+      <Link href={`/miniapp/${storeSlug}/product/${product.slug}`} className="wg-pcard-cover block relative rounded-xl overflow-hidden bg-zinc-900 group shadow-lg aspect-[2/3] shrink-0">
         {badgeConfig && (
           <div className="absolute top-1 left-1 z-20 pointer-events-none">
             <span className={badgeConfig.className}>
@@ -95,7 +95,7 @@ function ProductCardBase({
         {/* Single Row: Price + Views + Fire Indicator (All 3 on the same horizontal line) */}
         <div className="flex items-center justify-between w-full min-w-0 flex-nowrap gap-0.5 text-[10px] sm:text-xs select-none py-0.5">
           {/* 1. Price */}
-          <span className="text-emerald-400 font-bold text-[10px] sm:text-xs tracking-tight shrink-0 whitespace-nowrap">
+          <span className="wg-pcard-price text-emerald-400 font-bold text-[10px] sm:text-xs tracking-tight shrink-0 whitespace-nowrap">
             R$ {Number(product.price).toFixed(2).replace('.', ',')}
           </span>
 
@@ -134,7 +134,7 @@ function ProductCardBase({
               <div className="flex gap-1 w-full">
                 <Link
                   href={`/miniapp/${storeSlug}/product/${product.slug}`}
-                  className="wg-accent flex-1 bg-red-600 hover:bg-red-700 text-white text-[10px] font-semibold py-1.5 rounded-md text-center transition-colors flex items-center justify-center"
+                  className="wg-accent wg-pcard-more flex-1 bg-red-600 hover:bg-red-700 text-white text-[10px] font-semibold py-1.5 rounded-md text-center transition-colors flex items-center justify-center"
                 >
                   Ver mais
                 </Link>

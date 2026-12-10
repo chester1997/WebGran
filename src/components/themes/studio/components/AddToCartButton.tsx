@@ -74,7 +74,7 @@ export const AddToCartButton = React.memo(function AddToCartButton({
       <button 
         type="button"
         onClick={handleClick}
-        className="flex-1 bg-[#1A1A1E] border border-white/10 hover:bg-white/10 text-zinc-300 hover:text-white text-[10px] font-semibold py-1.5 rounded-md text-center transition-colors flex items-center justify-center gap-1 cursor-pointer active:scale-95 z-30"
+        className="wg-pcard-cart flex-1 bg-[#1A1A1E] border border-white/10 hover:bg-white/10 text-zinc-300 hover:text-white text-[10px] font-semibold py-1.5 rounded-md text-center transition-colors flex items-center justify-center gap-1 cursor-pointer active:scale-95 z-30"
       >
         {justAdded ? <Check className="w-3 h-3 text-emerald-400" /> : "+ Carrinho"}
       </button>

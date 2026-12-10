@@ -8,7 +8,7 @@ import { saveBotThemeAction } from "../actions";
 const SURFACE =
   "relative rounded-[14px] border border-white/[0.08] bg-[#171717] shadow-[inset_0_1px_0_rgba(255,255,255,0.055),0_1px_2px_rgba(0,0,0,0.45),0_14px_30px_-16px_rgba(0,0,0,0.9)]";
 
-type ThemeId = "xds" | "v2" | null;
+type ThemeId = "xds" | "v2" | "natal" | null;
 
 /** Selo "Em uso" */
 function InUse() {
@@ -162,6 +162,24 @@ export default function BotThemesTab({ botId, botUsername, currentTheme, ready, 
             )}
           </div>
         </article>
+
+        {/* Tema Natal (em teste: só a conta proprietária) */}
+        {canUseV2 && (
+          <article className={`rounded-[12px] border overflow-hidden ${theme === "natal" ? "border-[#3b82f6]/60 bg-[#3b82f6]/[0.06]" : "border-white/[0.08] bg-[#171717]"}`}>
+            <div className="relative aspect-[9/14] bg-[#0b0d12] border-b border-white/[0.06]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/miniapp-themes/natal.webp" alt="Prévia do Tema Natal do Mini App" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover object-top" />
+              {theme === "natal" && <InUse />}
+            </div>
+            <div className="p-3.5 flex flex-wrap items-center gap-2">
+              <div className="mr-auto min-w-0">
+                <p className="text-[14px] font-semibold">Natal</p>
+                <p className="text-[12px] text-zinc-500 mt-0.5">O tema Padrão enfeitado para o Natal. Por enquanto, só na sua conta.</p>
+              </div>
+              <ApplyButton id="natal" />
+            </div>
+          </article>
+        )}
       </div>
     </section>
   );

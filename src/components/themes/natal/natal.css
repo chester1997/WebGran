@@ -1,0 +1,94 @@
+/* Tema Natal do Mini App (Bot → Temas). O :has evita piscar o tema normal antes de o marcador rodar. */
+html:is([data-wg-theme="natal"], :has([data-wg-natal])) {
+  --wg-accent: #cf1a21 !important;
+  --wgn-gold: linear-gradient(160deg, #fff0b5, #e9a93a 22%, #8d5210 48%, #f4c75a 72%, #fff0b5);
+}
+
+html:is([data-wg-theme="natal"], :has([data-wg-natal])) {
+  .studio-layout-root { background: #420406; }
+  .studio-ambient-bg {
+    background:
+      radial-gradient(90% 26% at 50% 22%, #7a070b99, transparent),
+      radial-gradient(80% 30% at 50% 58%, #7a070b99, transparent),
+      radial-gradient(90% 24% at 50% 100%, #8d0a0f99, transparent),
+      #420406;
+  }
+
+  /* Topo: galhos com luzes */
+  .wg-topbar > div { padding-top: 24px; }
+  .wg-topbar::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 40px;
+    background: url(/miniapp-natal/galhos.webp) top center / 100% auto no-repeat;
+    pointer-events: none;
+  }
+  .wg-topbar[data-scrolled="true"] { background: #3a0305e8; border-color: #ff6a4a33; }
+  .wg-logo {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    background: linear-gradient(#150203, #150203) padding-box, var(--wgn-gold) border-box;
+    box-shadow: 0 0 9px #ffb34766, 0 0 2px #ffdf8f;
+  }
+  .wg-brand-name { font-size: 17px; font-weight: 800; text-shadow: 0 2px 4px #0009; }
+  .wg-brand-rest {
+    background: linear-gradient(#fff3a8, #f5c228 55%, #c88a12);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: none;
+  }
+
+  /* Borda dourada */
+  .wg-hero, .wg-top-card, .wg-pcard-cover {
+    border: 2px solid transparent;
+    background: linear-gradient(#150203, #150203) padding-box, var(--wgn-gold) border-box;
+    box-shadow: 0 0 9px #ffb34755, 0 0 2px #ffdf8f;
+  }
+
+  /* Top 15 */
+  .wg-top-cart button {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1.5px solid transparent;
+    background: linear-gradient(#c4161c, #6d0509) padding-box, var(--wgn-gold) border-box;
+    box-shadow: 0 0 6px #ffb34755;
+  }
+  .wg-top-price { font-size: 14px; font-weight: 800; color: #2ee07f; text-shadow: 0 0 8px #0c8f4a88, 0 1px 2px #000; }
+
+  /* Cards dos outros carrosséis */
+  .wg-pcard-price { background: #0b4a1f; color: #eafff1; border-radius: 4px; padding: 2px 5px; }
+  .wg-pcard-more { border-radius: 8px; border: 1px solid #ff6a5c88; background: linear-gradient(#dd2027, #8c070c); color: #fff; }
+  .wg-pcard-cart { border-radius: 8px; border: 1.5px solid transparent; background: linear-gradient(#1c0a05, #1c0a05) padding-box, var(--wgn-gold) border-box; color: #fff; }
+
+  /* Menu de baixo */
+  .wg-nav {
+    --color-red-500: #ffd23f !important;
+    background: linear-gradient(#7d090d, #3c0305 60%, #230102);
+    border-top-color: #ff5a4a;
+    box-shadow: 0 -3px 14px #ff3a2a44;
+  }
+  .wg-nav :is(svg, span).text-zinc-400 { color: #fff3ee; }
+
+  .wgn-line { height: 1.5px; background: linear-gradient(90deg, transparent, #ffdc9a 18%, #e0702f 45%, transparent); }
+  .wgn-title {
+    background: linear-gradient(#fff 35%, #ffd9c9);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 2px 2px #0009);
+  }
+  .wgn-ribbon {
+    background: linear-gradient(90deg, #4d0406, #7b080c 30%, #a50f14 75%, #5a0507) padding-box,
+      linear-gradient(90deg, #6b2a0a, #f2b04a 35%, #ffe6a0 60%, #e09a36) border-box;
+    border: 1.5px solid transparent;
+    border-left: 0;
+    border-radius: 0 14px 20px 0 / 0 14px 24px 0;
+    box-shadow: 0 0 10px #ff9d2e55;
+  }
+}

@@ -18,6 +18,7 @@ interface ProductCarouselProps {
   indicatorType?: "BAR" | "ICON" | "NONE";
   iconName?: string | null;
   iconColor?: string | null;
+  natal?: boolean;
 }
 
 export function ProductCarousel({
@@ -27,6 +28,7 @@ export function ProductCarousel({
   indicatorType = "BAR",
   iconName,
   iconColor,
+  natal = false,
 }: ProductCarouselProps) {
   if (products.length === 0) return null;
 
@@ -39,6 +41,7 @@ export function ProductCarousel({
       indicatorType={indicatorType}
       iconName={iconName}
       iconColor={iconColor}
+      natal={natal}
     >
       {products.map(product => (
         <div key={product.id} className="snap-start shrink-0">

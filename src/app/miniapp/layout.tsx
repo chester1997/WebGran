@@ -1,5 +1,6 @@
 import { ReactNode, Suspense } from "react";
 import { MiniAppThemeProvider } from "@/components/miniapp/theme-provider";
+import "@/components/themes/natal/natal.css";
 
 export default function MiniAppLayout({ children }: { children: ReactNode }) {
   return (
