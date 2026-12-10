@@ -1,5 +1,5 @@
 import React, { ReactNode } from "react";
-import { usesXdsScreens } from "@/lib/miniapp/theme-ids";
+import { NATAL_ON, themeMark, usesXdsScreens } from "@/lib/miniapp/theme-ids";
 import { db } from "@/db";
 import { stores } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -43,7 +43,7 @@ export async function ThemeEngineHome({ storeSlug, originBotId }: { storeSlug: s
   const appearance = look && (look.displayName || look.logoUrl || look.accentColor) ? { displayName: look.displayName, logoUrl: look.logoUrl, accentColor: look.accentColor } : null;
   // Tema do Mini App escolhido em Bot → Temas (em teste: só bots da conta proprietária; demais = null)
   const botTheme = look?.theme || null;
-  const marker = <MiniAppThemeMarker storeSlug={storeSlug} theme={botTheme} />;
+  const marker = <MiniAppThemeMarker storeSlug={storeSlug} theme={themeMark(botTheme)} />;
   if (usesXdsScreens(botTheme)) {
     return (
       <>
@@ -55,7 +55,7 @@ export async function ThemeEngineHome({ storeSlug, originBotId }: { storeSlug: s
   return (
     <>
       {marker}
-      <StudioHome storeSlug={storeSlug} originBotId={originBotId} appearance={appearance} natal={botTheme === "natal"} />
+      <StudioHome storeSlug={storeSlug} originBotId={originBotId} appearance={appearance} natal={NATAL_ON && !botTheme} />
     </>
   );
 }
@@ -105,7 +105,13 @@ export async function ThemeEngineProduct({ storeSlug, productSlug, originBotId }
   const theme = await getResolvedThemeSlug(storeSlug);
   if (theme === 'studio') {
     const { StudioProduct } = await import("../studio/views/StudioProduct");
-    return <StudioProduct storeSlug={storeSlug} productSlug={productSlug} originBotId={originBotId} />;
+    return (
+      <>
+        {/* Link direto para o produto (sem passar pela Home): aplica o visual do Padrão */}
+        {originBotId && !look?.theme && <MiniAppThemeMarker storeSlug={storeSlug} theme={themeMark(null)} />}
+        <StudioProduct storeSlug={storeSlug} productSlug={productSlug} originBotId={originBotId} />
+      </>
+    );
   }
   const { StudioProduct } = await import("../studio/views/StudioProduct");
   return <StudioProduct storeSlug={storeSlug} productSlug={productSlug} originBotId={originBotId} />;
