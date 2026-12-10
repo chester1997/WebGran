@@ -51,10 +51,10 @@ export function V2Collection({ storeSlug, tabs }: { storeSlug: string; tabs: V2C
           />
         );
       })}
-      {/* Some no fundo da página em cima e embaixo; mais escuro atrás dos produtos */}
+      {/* Película leve e uniforme, só para o texto ficar legível */}
       <span
         aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(to_bottom,#0b0b0e_0%,rgba(11,11,14,0.35)_14%,rgba(11,11,14,0.2)_40%,rgba(11,11,14,0.65)_72%,#0b0b0e_100%)]"
+        className="absolute inset-0 bg-[#0b0b0e]/20"
       />
 
       <div className="relative">
