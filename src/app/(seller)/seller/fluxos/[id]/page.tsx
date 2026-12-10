@@ -5,6 +5,7 @@ import { requireOwnerAccount } from "@/lib/bots/owner-guard";
 import { FlowTablesMissingError, getFlow, listFlowChats, listFlowProducts, listStoreBots } from "@/lib/flows/flow-service";
 import type { BasicFlowConfig } from "@/lib/flows/basic-config";
 import type { FlowGraph } from "@/lib/flows/advanced-graph";
+import { planGate } from "@/lib/plans/plan-page";
 import SetupStoreClient from "../../SetupStoreClient";
 import BasicFlowEditor from "./BasicFlowEditor";
 import AdvancedFlowEditor from "./AdvancedFlowEditor";
@@ -12,7 +13,9 @@ import Link from "next/link";
 
 export default async function FluxoEditorPage({ params }: { params: Promise<{ id: string }> }) {
   await connection();
-  await requireOwnerAccount();
+  const user = await requireOwnerAccount();
+  const locked = await planGate(user.id, "Meus Fluxos");
+  if (locked) return locked;
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const store = await getCurrentStore();

@@ -25,7 +25,8 @@ function SellerLayoutContent({ children }: SellerLayoutProps) {
 
   // Editor de um fluxo (/seller/fluxos/<id>): tela cheia, sem sidebar nem cabeçalho do painel.
   // A volta é pelo "Meus Fluxos" do próprio editor. Rota exclusiva da conta proprietária.
-  const focusMode = /^\/seller\/fluxos\/[0-9a-f-]{36}$/i.test(pathname || "");
+  // Também a escolha de plano de quem acabou de se cadastrar.
+  const focusMode = /^\/seller\/(fluxos\/[0-9a-f-]{36}|assinatura\/escolher)$/i.test(pathname || "");
 
   const hamburgerButtonRef = useRef<HTMLButtonElement | null>(null);
   const mobileSidebarRef = useRef<HTMLElement | null>(null);
@@ -70,6 +71,12 @@ function SellerLayoutContent({ children }: SellerLayoutProps) {
       window.removeEventListener("webgran-revenue-updated", handleUpdate);
     };
   }, []);
+
+  // Conta nova: escolhe o plano antes de usar o painel
+  const mustChoosePlan = !!sellerProfile?.mustChoosePlan;
+  useEffect(() => {
+    if (mustChoosePlan && pathname !== "/seller/assinatura/escolher") router.replace("/seller/assinatura/escolher");
+  }, [mustChoosePlan, pathname, router]);
 
   // Fechar drawer móvel e sincronizar estados ao alterar rota
   useEffect(() => {

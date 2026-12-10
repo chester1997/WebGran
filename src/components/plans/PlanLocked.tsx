@@ -1,0 +1,22 @@
+import Link from "next/link";
+import { Lock } from "lucide-react";
+import { LOCKED_ON_START } from "@/lib/plans/plans";
+
+/** Recurso fora do plano Start. */
+export default function PlanLocked({ feature }: { feature: string }) {
+  return (
+    <div className="mx-auto max-w-[520px] pt-6 sm:pt-14">
+      <div className="relative overflow-hidden rounded-[10px] border border-white/[0.08] bg-[#121316] px-6 py-10 text-center">
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-40" style={{ background: "radial-gradient(60% 100% at 50% 0%, rgba(59,130,246,.28), transparent)" }} />
+        <div className="relative">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-[10px] border border-[#3b82f6]/40 bg-[#3b82f6]/15 text-[#93c5fd]"><Lock className="h-5 w-5" /></span>
+          <h2 className="mt-4 text-[19px] font-semibold text-white">{feature} faz parte do plano Pro</h2>
+          <p className="mx-auto mt-2 max-w-[400px] text-[13.5px] leading-relaxed text-zinc-400">
+            Você está no plano Start. No Pro você libera {LOCKED_ON_START.slice(0, -1).join(", ")} e {LOCKED_ON_START[LOCKED_ON_START.length - 1]}.
+          </p>
+          <Link href="/seller/assinatura" className="mt-6 inline-flex h-11 items-center rounded-[6px] bg-[#3b82f6] px-5 text-[14px] font-semibold text-white hover:bg-[#2563eb]">Ver plano Pro</Link>
+        </div>
+      </div>
+    </div>
+  );
+}

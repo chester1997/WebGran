@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentStore, getCurrentUser } from "@/lib/auth";
 import { videoFoldersAllowed } from "@/lib/videos/folders-access";
+import { LOCKED_MESSAGE } from "@/lib/plans/plans";
+import { planLocks } from "@/lib/plans/plan-service";
 import * as Folders from "@/lib/videos/folder-service";
 import type { LibraryFolders } from "@/lib/videos/folder-service";
 
@@ -12,6 +14,7 @@ async function ctx() {
   const user = await getCurrentUser();
   if (!user) throw new Error("Faça login novamente.");
   if (!videoFoldersAllowed(user)) throw new Error("Recurso indisponível.");
+  if (await planLocks(user.id)) throw new Error(LOCKED_MESSAGE);
   const store = await getCurrentStore();
   if (!store) throw new Error("Loja não encontrada.");
   return store.id;

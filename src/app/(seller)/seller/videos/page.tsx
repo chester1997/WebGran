@@ -6,6 +6,7 @@ import { ProductVideoService } from "@/lib/videos/product-video-service";
 import { videoFoldersAllowed } from "@/lib/videos/folders-access";
 import { listLibraryFolders } from "@/lib/videos/folder-service";
 import { hasFeature } from "@/lib/entitlements/entitlement-service";
+import { planGate } from "@/lib/plans/plan-page";
 import SetupStoreClient from "../SetupStoreClient";
 import VideosClient from "./VideosClient";
 import VideoLibraryClientV2 from "./VideoLibraryClientV2";
@@ -23,6 +24,9 @@ export default async function SellerVideosPage() {
   if (!store) {
     return <SetupStoreClient />;
   }
+
+  const locked = await planGate(seller.id, "Biblioteca de Vídeos");
+  if (locked) return locked;
 
   // Verify entitlement: product_videos_enabled
   const isEnabled = await hasFeature(seller.id, "product_videos_enabled");

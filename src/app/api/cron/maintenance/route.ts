@@ -50,6 +50,12 @@ export async function GET(req: NextRequest) {
       console.error("[cron/maintenance] processFlowJobs falhou:", (jobsErr as Error)?.message || jobsErr);
     }
     try {
+      const { reconcilePlanPayments } = await import("@/lib/plans/plan-service");
+      await reconcilePlanPayments();
+    } catch (err) {
+      console.warn("[cron/maintenance] Assinaturas:", (err as Error)?.message);
+    }
+    try {
       const { cleanupIntegrationEvents } = await import("@/lib/integrations/events");
       await cleanupIntegrationEvents();
     } catch (err) {

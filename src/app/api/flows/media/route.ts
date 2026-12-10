@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { LOCKED_MESSAGE } from "@/lib/plans/plans";
+import { planLocks } from "@/lib/plans/plan-service";
 import { getCurrentStore } from "@/lib/auth";
 import { verifyOwnerActionAccess } from "@/lib/bots/owner-guard";
 import { getStorageProvider, generateMultiTenantStoragePath } from "@/lib/storage/provider";
@@ -55,6 +57,7 @@ function sniff(buf: Buffer): Sniffed | null {
 export async function POST(req: NextRequest) {
   const access = await verifyOwnerActionAccess();
   if (!access.authorized || !access.user) return NextResponse.json({ success: false, error: "Não autorizado." }, { status: 401 });
+  if (await planLocks(access.user.id)) return NextResponse.json({ success: false, error: LOCKED_MESSAGE }, { status: 403 });
   const store = await getCurrentStore();
   if (!store) return NextResponse.json({ success: false, error: "Loja não encontrada." }, { status: 404 });
 

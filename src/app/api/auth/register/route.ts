@@ -71,6 +71,12 @@ export async function POST(req: Request) {
     const sellerId = newUser[0].id;
     await saveSellerContacts(sellerId, String(whatsapp || ""), String(telegram || ""));
 
+    const { PLANS_RELEASED } = await import("@/lib/plans/plans");
+    if (PLANS_RELEASED) {
+      const { markPlanPending } = await import("@/lib/plans/plan-service");
+      await markPlanPending(sellerId).catch((err) => console.error("REGISTER plan failed:", err?.message));
+    }
+
     if (affiliate) {
       try {
         const { attachReferral } = await import("@/lib/affiliates/affiliate-service");
@@ -95,7 +101,7 @@ export async function POST(req: Request) {
       status: 'active'
     });
 
-    return NextResponse.json({ success: true }, { status: 201 });
+    return NextResponse.json({ success: true, choosePlan: PLANS_RELEASED }, { status: 201 });
 
   } catch (error: any) {
     console.error("REGISTER ERROR:", error);

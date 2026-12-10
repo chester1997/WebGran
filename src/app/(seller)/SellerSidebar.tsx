@@ -5,9 +5,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { ChevronDown, ChevronUp, Crosshair, Link2, Megaphone, Webhook, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Crosshair, Crown, Link2, Lock, Megaphone, Webhook, X } from "lucide-react";
 import SidebarNavItem from "@/components/layout/SidebarNavItem";
 import { canUseWebStore, isOwnerUser, hasPlatformV2 } from "@/lib/bots/owner-guard";
+import { plansVisible } from "@/lib/plans/plans";
 import SalesVolumeCardV2 from "./SalesVolumeCardV2";
 import {
   SolarSellerDashboardIcon,
@@ -40,6 +41,10 @@ export interface SellerProfileData {
   email: string;
   avatarUrl: string | null;
   role?: string;
+  /** Plano em vigor (free, start ou pro) */
+  plan?: string;
+  /** Conta nova que ainda não escolheu o plano */
+  mustChoosePlan?: boolean;
 }
 
 interface SellerSidebarProps {
@@ -96,6 +101,8 @@ export default function SellerSidebar({
     { name: "Gateways", href: "/seller/recebimentos", icon: SolarSellerGatewaysIcon },
     // Indique e ganhe: em teste só na conta proprietária
     ...(isOwnerUser(sellerProfile) ? [{ name: "Indique e ganhe", href: "/seller/indicacoes", icon: SolarSellerCouponsIcon }] : []),
+    // Assinatura: em teste só na conta proprietária
+    ...(plansVisible(sellerProfile) ? [{ name: "Assinatura", href: "/seller/assinatura", icon: Crown }] : []),
     { name: "Configurações", href: "/seller/settings", icon: SolarSellerSettingsIcon },
   ];
 
@@ -105,6 +112,8 @@ export default function SellerSidebar({
   const isOwner = hasPlatformV2(sellerProfile);
   const canUseFlows = isOwnerUser(sellerProfile);
   const webStore = canUseWebStore(sellerProfile);
+  // Plano Start: Integrações, Biblioteca de Vídeos e Meus Fluxos ficam com cadeado
+  const lockIcon = sellerProfile?.plan === "start" ? <Lock className="w-3.5 h-3.5 shrink-0 text-zinc-500" aria-label="Disponível no Pro" /> : null;
   const isBotsRouteActive = pathname === "/seller/bots" || pathname.startsWith("/seller/bots/");
 
   const visibleBotSubItems = botTelegramSubItems.filter((item) => {
@@ -321,7 +330,7 @@ export default function SellerSidebar({
                 onClick={(e) => handleLinkClick(e, "/seller/videos")}
                 icon={SolarSellerVideosIcon}
                 accent="blue"
-              />
+              >{lockIcon}</SidebarNavItem>
             </div>
           </div>
         )}
@@ -346,7 +355,7 @@ export default function SellerSidebar({
                   onClick={(e) => handleLinkClick(e, "/seller/fluxos")}
                   icon={SolarSellerFlowsIcon}
                   accent="blue"
-                />
+                >{lockIcon}</SidebarNavItem>
               )}
               <SidebarNavItem
                 href="/seller/loja-web"
@@ -403,7 +412,7 @@ export default function SellerSidebar({
                   onClick={(e) => handleLinkClick(e, item.href)}
                   icon={item.icon}
                   accent="blue"
-                />
+                >{lockIcon}</SidebarNavItem>
               ))}
             </div>
           </div>

@@ -194,7 +194,7 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
         throw new Error("Conta criada com sucesso! Faça login para continuar.");
       }
 
-      router.push("/seller");
+      router.push(data.choosePlan ? "/seller/assinatura/escolher" : "/seller");
       router.refresh();
     } catch (err) {
       setRegError(err instanceof Error ? err.message : "Ocorreu um erro ao criar a conta.");

@@ -13,6 +13,9 @@ export async function GET() {
       where: eq(users.id, seller.id),
     });
 
+    const { currentPlan } = await import("@/lib/plans/plan-service");
+    const plan = await currentPlan(seller.id);
+
     // Faturamento acumulado de pedidos aprovados/pagos da loja do vendedor (Isolamento estrito)
     let totalPaidRevenue = 0;
     if (store?.id) {
@@ -35,6 +38,8 @@ export async function GET() {
           email: seller.email || "",
           avatarUrl: userRecord?.avatarUrl || null,
           role: userRecord?.role || seller.role || "seller",
+          plan: plan.plan,
+          mustChoosePlan: plan.mustChoose,
         },
         store: store ? {
           id: store.id,

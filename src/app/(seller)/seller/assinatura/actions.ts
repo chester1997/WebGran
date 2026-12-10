@@ -1,0 +1,58 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getCurrentUser } from "@/lib/auth";
+import { isOwnerUser } from "@/lib/bots/owner-guard";
+import { isPaidPlan, plansEnabledFor, type PlanId } from "@/lib/plans/plans";
+import * as Plans from "@/lib/plans/plan-service";
+
+type Res<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+async function run<T extends object>(fn: (user: { id: string; name?: string | null; email?: string | null }) => Promise<T | string>): Promise<Res<T>> {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !plansEnabledFor(user.id)) return { ok: false, error: "Assinatura ainda não liberada para esta conta." };
+    const r = await fn(user);
+    return typeof r === "string" ? { ok: false, error: r } : { ok: true, ...r };
+  } catch (e) {
+    console.error("[assinatura]", (e as Error)?.message);
+    return { ok: false, error: "Não foi possível concluir agora. Tente de novo em instantes." };
+  }
+}
+
+export async function chooseFreeAction() {
+  return run(async (user) => {
+    const r = await Plans.chooseFree(user.id);
+    if (!r.ok) return "Seu plano pago ainda está valendo. Quando vencer, a conta volta para o Free sozinha.";
+    revalidatePath("/seller/assinatura");
+    return {};
+  });
+}
+
+export async function createPlanPixAction(plan: unknown) {
+  return run(async (user) => {
+    if (!isPaidPlan(plan)) return "Plano inválido.";
+    if (plan === "start" && (await Plans.currentPlan(user.id)).plan === "pro") return "Você está no Pro. Dá para mudar para o Start quando ele vencer.";
+    return { pix: await Plans.createPlanPix(user, plan) };
+  });
+}
+
+export async function checkPlanPixAction(id: unknown) {
+  return run(async (user) => {
+    if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return "Cobrança inválida.";
+    const status = await Plans.checkPlanPayment(id, user.id);
+    if (status === "paid") revalidatePath("/seller/assinatura");
+    return { paid: status === "paid" };
+  });
+}
+
+/** Só a conta proprietária: experimentar um plano sem pagar. */
+export async function testPlanAction(plan: PlanId) {
+  return run(async (user) => {
+    if (!isOwnerUser({ id: user.id, email: user.email })) return "Sem permissão.";
+    if (plan !== "free" && !isPaidPlan(plan)) return "Plano inválido.";
+    await Plans.setPlanForTest(user.id, plan);
+    revalidatePath("/seller/assinatura");
+    return {};
+  });
+}

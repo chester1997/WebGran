@@ -25,7 +25,7 @@ export interface SellerCommissionSummary {
   effectiveFeeCents: number;
   effectiveFeeReais: number;
   formattedFee: string;
-  source: "PLATFORM_DEFAULT" | "CUSTOM" | "EXEMPTION";
+  source: "PLATFORM_DEFAULT" | "CUSTOM" | "EXEMPTION" | "PLAN";
   ruleLabel: string;
   isExempt: boolean;
   customFeeCents: number | null;

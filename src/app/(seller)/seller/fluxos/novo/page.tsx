@@ -3,12 +3,15 @@ import { getCurrentStore } from "@/lib/auth";
 import { requireOwnerAccount } from "@/lib/bots/owner-guard";
 import { aiAvailableFor } from "@/lib/ai/openrouter";
 import { FLOW_LIMIT, listFlows } from "@/lib/flows/flow-service";
+import { planGate } from "@/lib/plans/plan-page";
 import SetupStoreClient from "../../SetupStoreClient";
 import NewFlowClient from "./NewFlowClient";
 
 export default async function NovoFluxoPage() {
   await connection();
   const user = await requireOwnerAccount();
+  const locked = await planGate(user.id, "Meus Fluxos");
+  if (locked) return locked;
   const store = await getCurrentStore();
   if (!store) return <SetupStoreClient />;
   const [data, aiEnabled] = await Promise.all([

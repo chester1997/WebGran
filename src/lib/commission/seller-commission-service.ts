@@ -5,7 +5,7 @@ import { PlatformCommissionService, PlatformCommissionUnavailableError } from '@
 import { BUSINESS_TIMEZONE } from '@/lib/analytics/timezone-utils';
 
 export type ExemptionStatus = 'NONE' | 'PENDING' | 'ACTIVE' | 'EXPIRED';
-export type FeeResolutionSource = 'PLATFORM_DEFAULT' | 'CUSTOM' | 'EXEMPTION';
+export type FeeResolutionSource = 'PLATFORM_DEFAULT' | 'CUSTOM' | 'EXEMPTION' | 'PLAN';
 
 export interface EffectiveFeeResult {
   sellerId: string;
@@ -196,6 +196,28 @@ export class SellerCommissionService {
       throw new SellerCommissionValidationError('Data de referência inválida para resolução de taxa.');
     }
 
+    // 0. Plano Start/Pro em vigor: venda sem taxa
+    const { isFeeFreeAt } = await import('@/lib/plans/plan-service');
+    if (await isFeeFreeAt(sellerId, ref)) {
+      return {
+        sellerId,
+        effectiveFeeCents: 0,
+        effectiveFeeReais: 0,
+        formattedFee: 'R$ 0,00',
+        source: 'PLAN',
+        isExempt: false,
+        customFeeCents: null,
+        platformDefaultFeeCents: PlatformCommissionService.DEFAULT_FEE_CENTS,
+        exemption: { status: 'NONE', isActive: false, start: null, end: null, reason: null },
+        referenceDate: ref,
+      };
+    }
+
+    return this.resolveBaseFee(sellerId, ref);
+  }
+
+  /** Taxa por venda da conta sem considerar o plano Start/Pro. */
+  static async resolveBaseFee(sellerId: string, ref: Date = new Date()): Promise<EffectiveFeeResult> {
     // 1. Fetch individual seller configuration
     const setting = db.query?.sellerCommissionSettings
       ? await db.query.sellerCommissionSettings.findFirst({

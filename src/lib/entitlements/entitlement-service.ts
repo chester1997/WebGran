@@ -279,6 +279,11 @@ export async function getSellerFeature(sellerId: string, featureKey: string): Pr
 }
 
 export async function hasFeature(sellerId: string, featureKey: string): Promise<boolean> {
+  // Biblioteca de Vídeos: fora do plano Start
+  if (featureKey === 'product_videos_enabled') {
+    const { planLocks } = await import('@/lib/plans/plan-service');
+    if (await planLocks(sellerId)) return false;
+  }
   const res = await getSellerEntitlement(sellerId, featureKey);
   if (res.source === 'ADMIN_EXEMPT') return true;
   if (res.source === 'INACTIVE' || res.source === 'NOT_FOUND') return false;

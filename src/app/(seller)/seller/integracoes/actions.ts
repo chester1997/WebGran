@@ -5,6 +5,8 @@ import { sql } from "drizzle-orm";
 import { getCurrentStore } from "@/lib/auth";
 import { verifyOwnerActionAccess } from "@/lib/bots/owner-guard";
 import { decrypt, encrypt } from "@/lib/encryption";
+import { LOCKED_MESSAGE } from "@/lib/plans/plans";
+import { planLocks } from "@/lib/plans/plan-service";
 import { num, rows, str } from "@/lib/integrations/db-util";
 import { processDeliveries } from "@/lib/integrations/events";
 import { randomCode } from "@/lib/integrations/links";
@@ -22,6 +24,7 @@ async function run<T extends object>(fn: (storeId: string) => Promise<T>): Promi
   try {
     const access = await verifyOwnerActionAccess();
     if (!access.authorized) return { ok: false, error: access.error || "Sem permissão." };
+    if (await planLocks(access.user?.id)) return { ok: false, error: LOCKED_MESSAGE };
     const store = await getCurrentStore();
     if (!store) return { ok: false, error: "Loja não encontrada." };
     return { ok: true, ...(await fn(store.id)) };

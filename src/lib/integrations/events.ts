@@ -1,3 +1,4 @@
+import { planLocksStore } from "@/lib/plans/plan-service";
 import { after } from "next/server";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -89,6 +90,7 @@ export async function onBotStart(input: {
     const uid = String(input.user.id);
     const code = input.startPayload.startsWith(START_PREFIX) ? input.startPayload.slice(START_PREFIX.length) : "";
     if (!code && !input.isFirstStart) return;
+    if (await planLocksStore(storeId)) return;
     if (code) {
       await rows(sql`
         UPDATE tracking_clicks SET telegram_user_id = ${uid}, started_at = now()
@@ -122,6 +124,7 @@ export async function onOrderEvent(kind: "order_created" | "payment_approved", o
     if (kind === "payment_approved" && order.paidAt && Date.now() - order.paidAt.getTime() > 48 * 3600_000) return;
     const use = await inUse(storeId);
     if (!use.targets && !use.links) return;
+    if (await planLocksStore(storeId)) return;
 
     const customer = order.customer;
     const uid = customer?.telegramUserId || "";
