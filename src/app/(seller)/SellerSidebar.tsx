@@ -99,8 +99,7 @@ export default function SellerSidebar({
   // Subitens de Conta
   const accountItems = [
     { name: "Gateways", href: "/seller/recebimentos", icon: SolarSellerGatewaysIcon },
-    // Indique e ganhe: em teste só na conta proprietária
-    ...(isOwnerUser(sellerProfile) ? [{ name: "Indique e ganhe", href: "/seller/indicacoes", icon: SolarSellerCouponsIcon }] : []),
+    { name: "Indique e ganhe", href: "/seller/indicacoes", icon: SolarSellerCouponsIcon },
     // Assinatura: em teste só na conta proprietária
     ...(plansVisible(sellerProfile) ? [{ name: "Assinatura", href: "/seller/assinatura", icon: Crown }] : []),
     { name: "Configurações", href: "/seller/settings", icon: SolarSellerSettingsIcon },

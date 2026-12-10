@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSeller } from "@/lib/auth";
-import { isOwnerUser } from "@/lib/bots/owner-guard";
 import {
   normalizePixKey,
   PIX_KEY_TYPES,
@@ -13,16 +12,9 @@ import {
 
 type Res = { ok: true } | { ok: false; error: string };
 
-async function requireAffiliate() {
-  const user = await requireSeller();
-  // Em teste: só a conta proprietária
-  if (!isOwnerUser(user)) throw new Error("Recurso indisponível.");
-  return user;
-}
-
 export async function savePayoutAccountAction(input: { type: string; key: string; holderName: string }): Promise<Res> {
   try {
-    const user = await requireAffiliate();
+    const user = await requireSeller();
     const type = input.type as PixKeyType;
     if (!PIX_KEY_TYPES.some((t) => t.id === type)) return { ok: false, error: "Escolha o tipo da chave." };
     const holder = String(input.holderName || "").trim().slice(0, 80);
@@ -39,7 +31,7 @@ export async function savePayoutAccountAction(input: { type: string; key: string
 
 export async function requestWithdrawalAction(): Promise<Res> {
   try {
-    const user = await requireAffiliate();
+    const user = await requireSeller();
     await requestWithdrawal(user.id);
     revalidatePath("/seller/indicacoes");
     return { ok: true };
