@@ -6,6 +6,7 @@ import {
   AFFILIATE_CODE_LENGTH,
   AFFILIATE_COMMISSION_CENTS,
   AFFILIATE_MIN_WITHDRAW_CENTS,
+  REFERRED_FEE_CENTS,
   formatCents,
   isAffiliateCodeFormat,
   normalizeAffiliateCode,
@@ -66,19 +67,85 @@ export async function attachReferral(newUserId: string, affiliateUserId: string,
   );
 }
 
-/** O vendedor entrou por indicação? (false se a coluna ainda não existe) */
-export async function isReferredSeller(userId: string): Promise<boolean> {
+export interface AffiliateRates { commissionCents: number; referredFeeCents: number }
+
+/** Taxas deste indicador: quanto ganha por venda e quanto pagam os que ele indicou. */
+export async function getAffiliateRates(userId: string): Promise<AffiliateRates> {
+  const def = { commissionCents: AFFILIATE_COMMISSION_CENTS, referredFeeCents: REFERRED_FEE_CENTS };
   try {
-    if (typeof (db as { execute?: unknown }).execute !== "function") return false;
-    const row = rowsOf(await db.execute(sql`SELECT referred_by FROM users WHERE id = ${userId}`))[0];
-    return Boolean(row?.referred_by);
+    const r = rowsOf(await db.execute(sql`SELECT commission_cents, referred_fee_cents FROM affiliate_rates WHERE user_id = ${userId}`))[0];
+    return { commissionCents: num(r?.commission_cents ?? def.commissionCents), referredFeeCents: num(r?.referred_fee_cents ?? def.referredFeeCents) };
   } catch {
-    return false;
+    return def; // migration 0052 ainda não rodada
   }
 }
 
+/** null: volta ao padrão da plataforma. */
+export async function saveAffiliateRates(userId: string, commissionCents: number | null, referredFeeCents: number | null): Promise<void> {
+  await db.execute(sql`
+    INSERT INTO affiliate_rates (user_id, commission_cents, referred_fee_cents) VALUES (${userId}, ${commissionCents}, ${referredFeeCents})
+    ON CONFLICT (user_id) DO UPDATE SET commission_cents = EXCLUDED.commission_cents, referred_fee_cents = EXCLUDED.referred_fee_cents, updated_at = now()`);
+}
+
+/** Taxa por venda de quem entrou por indicação (null: não foi indicado). */
+export async function getReferredFee(userId: string): Promise<number | null> {
+  try {
+    if (typeof (db as { execute?: unknown }).execute !== "function") return null;
+    const row = rowsOf(await db.execute(sql`SELECT referred_by FROM users WHERE id = ${userId}`))[0];
+    return row?.referred_by ? (await getAffiliateRates(String(row.referred_by))).referredFeeCents : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface AdminAffiliateRow {
+  id: string;
+  name: string;
+  email: string;
+  referred: number;
+  earnedCents: number;
+  /** null: padrão da plataforma */
+  commissionCents: number | null;
+  referredFeeCents: number | null;
+  /** Quem indicou esta conta, e a taxa que ela paga */
+  referredBy: string | null;
+  referrerFeeCents: number | null;
+  customFeeCents: number | null;
+}
+
+/** Contas da plataforma com as taxas de indicação de cada uma. */
+export async function listAffiliatesForAdmin(): Promise<AdminAffiliateRow[]> {
+  const opt = (v: unknown) => (v === null || v === undefined ? null : num(v));
+  const list = rowsOf(
+    await db.execute(sql`
+      SELECT u.id, u.name, u.email, u.referred_by, r.commission_cents, r.referred_fee_cents, ref.name AS ref_name,
+        rr.referred_fee_cents AS ref_fee, s.custom_fee_cents,
+        (SELECT COUNT(*) FROM users x WHERE x.referred_by = u.id) AS referred,
+        (SELECT COALESCE(SUM(amount_cents), 0) FROM affiliate_commissions c WHERE c.affiliate_id = u.id) AS earned
+      FROM users u
+      LEFT JOIN affiliate_rates r ON r.user_id = u.id
+      LEFT JOIN users ref ON ref.id = u.referred_by
+      LEFT JOIN affiliate_rates rr ON rr.user_id = u.referred_by
+      LEFT JOIN seller_commission_settings s ON s.seller_id = u.id
+      WHERE lower(u.role) IN ('seller', 'admin')
+      ORDER BY referred DESC, (r.user_id IS NOT NULL) DESC, u.name`)
+  );
+  return list.map((r) => ({
+    id: String(r.id),
+    name: String(r.name || "Vendedor"),
+    email: String(r.email || ""),
+    referred: num(r.referred),
+    earnedCents: num(r.earned),
+    commissionCents: opt(r.commission_cents),
+    referredFeeCents: opt(r.referred_fee_cents),
+    referredBy: r.referred_by ? String(r.ref_name || "Vendedor") : null,
+    referrerFeeCents: opt(r.ref_fee),
+    customFeeCents: opt(r.custom_fee_cents),
+  }));
+}
+
 /**
- * Credita R$ 0,10 a quem indicou o dono da loja, uma única vez por pedido.
+ * Credita a comissão a quem indicou o dono da loja, uma única vez por pedido.
  * Só vale para venda paga em que a plataforma cobrou taxa (sem isenção).
  */
 export async function creditAffiliateForOrder(orderId: string): Promise<void> {
@@ -97,9 +164,12 @@ export async function creditAffiliateForOrder(orderId: string): Promise<void> {
     if (!paid) return;
     if (row.split_status === "SKIPPED" || num(row.split_amount_cents) <= 0) return;
     if (row.split_error === "ISENCAO_TEMPORARIA" || row.split_error === "COMISSAO_ZERO") return;
+    // Nunca paga mais do que a plataforma recebeu na venda
+    const amount = Math.min((await getAffiliateRates(String(row.referred_by))).commissionCents, num(row.split_amount_cents));
+    if (amount <= 0) return;
     await db.execute(sql`
       INSERT INTO affiliate_commissions (affiliate_id, referred_id, order_id, amount_cents)
-      VALUES (${String(row.referred_by)}, ${String(row.owner_id)}, ${orderId}, ${AFFILIATE_COMMISSION_CENTS})
+      VALUES (${String(row.referred_by)}, ${String(row.owner_id)}, ${orderId}, ${amount})
       ON CONFLICT (order_id) DO NOTHING`);
   } catch (err) {
     console.warn("[affiliates] Crédito de indicação não registrado:", (err as Error)?.message);
@@ -121,6 +191,7 @@ export interface AffiliateWithdrawalDTO {
 
 export interface AffiliateDashboard {
   code: string;
+  rates: AffiliateRates;
   earnedCents: number;
   availableCents: number;
   paidCents: number;
@@ -164,7 +235,7 @@ async function balances(userId: string) {
 
 export async function getAffiliateDashboard(userId: string): Promise<AffiliateDashboard> {
   const code = await getOrCreateAffiliateCode(userId);
-  const b = await balances(userId);
+  const [b, rates] = await Promise.all([balances(userId), getAffiliateRates(userId)]);
 
   const [monthlyEarned, monthlyPaid, referrals, account, withdrawals] = await Promise.all([
     db.execute(sql`
@@ -198,6 +269,7 @@ export async function getAffiliateDashboard(userId: string): Promise<AffiliateDa
   const acc = rowsOf(account)[0];
   return {
     code,
+    rates,
     earnedCents: b.earned,
     availableCents: b.available,
     paidCents: b.paid,

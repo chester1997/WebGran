@@ -101,7 +101,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
     { label: "Clientes", href: "/admin/customers", icon: SolarUserIdIcon },
     { label: "Vendedores e Taxas", href: "/admin/sellers", icon: SolarUsersGroupRoundedIcon },
     { label: "Comissão da Plataforma", href: "/admin/commission", icon: SolarHandMoneyIcon },
-    ...(isOwnerUser(user) ? [{ label: "Saques de afiliados", href: "/admin/afiliados", icon: SolarWalletMoneyIcon }] : []),
+    ...(isOwnerUser(user) ? [{ label: "Afiliados", href: "/admin/afiliados", icon: SolarWalletMoneyIcon }] : []),
     { label: "Relatórios", href: "/admin/reports", icon: SolarChart2Icon },
     ...(isOwnerUser(user) ? [{ label: "Mais vendidos", href: "/admin/top-products", icon: SolarRankingIcon }] : []),
     { label: "Premiações", href: "/admin/premiacoes", icon: SolarCupStarIcon },

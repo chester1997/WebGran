@@ -241,10 +241,10 @@ export class SellerCommissionService {
     }
 
     // 2.05 Quem entrou com código de indicação paga a taxa reduzida (no lugar do padrão da plataforma)
-    const { isReferredSeller } = await import('@/lib/affiliates/affiliate-service');
-    const { REFERRED_FEE_CENTS } = await import('@/lib/affiliates/affiliate-shared');
-    const sellerDefaultFeeCents = (await isReferredSeller(sellerId))
-      ? Math.min(platformDefaultFeeCents, REFERRED_FEE_CENTS)
+    const { getReferredFee } = await import('@/lib/affiliates/affiliate-service');
+    const referredFee = await getReferredFee(sellerId);
+    const sellerDefaultFeeCents = referredFee !== null
+      ? Math.min(platformDefaultFeeCents, referredFee)
       : platformDefaultFeeCents;
 
     // 2.1 No individual configuration -> use platform default

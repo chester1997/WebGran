@@ -33,7 +33,7 @@ export async function createPlanPixAction(plan: unknown) {
   return run(async (user) => {
     if (!isPaidPlan(plan)) return "Plano inválido.";
     if (plan === "start" && (await Plans.currentPlan(user.id)).plan === "pro") return "Você está no Pro. Dá para mudar para o Start quando ele vencer.";
-    return { pix: await Plans.createPlanPix(user, plan) };
+    return { pix: await Plans.createPlanPix(user.id, plan) };
   });
 }
 

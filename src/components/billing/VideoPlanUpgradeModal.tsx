@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Film,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 
 export interface VideoPlanItem {
@@ -82,7 +83,11 @@ export function VideoPlanUpgradeModal({
     const interval = setInterval(async () => {
       try {
         setIsVerifying(true);
-        const res = await fetch("/api/seller/video-subscriptions/verify", { method: "POST" });
+        const res = await fetch("/api/seller/video-subscriptions/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paymentId: activeInvoice.paymentId }),
+        });
         const data = await res.json();
         if (data.success && data.status === "ACTIVE") {
           setActiveInvoice((prev: any) => ({ ...prev, status: "PAID" }));
@@ -183,7 +188,7 @@ export function VideoPlanUpgradeModal({
                   <QrCode className="w-5 h-5 text-violet-400" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-white">Pagamento da Assinatura via SyncPay</h4>
+                  <h4 className="text-sm font-bold text-white">Pagamento da Assinatura via Pix</h4>
                   <p className="text-xs text-zinc-400">
                     Valor: <strong className="text-white">R$ {Number(activeInvoice.amount).toFixed(2).replace(".", ",")}</strong>
                   </p>
@@ -199,12 +204,8 @@ export function VideoPlanUpgradeModal({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
               {/* QR Code */}
               <div className="flex flex-col items-center justify-center p-4 bg-white rounded-xl border border-white/10 shadow-inner">
-                {activeInvoice.qrCode ? (
-                  <img
-                    src={activeInvoice.qrCode}
-                    alt="QR Code PIX SyncPay"
-                    className="w-48 h-48 object-contain"
-                  />
+                {activeInvoice.qrCodeText ? (
+                <QRCodeSVG value={activeInvoice.qrCodeText} size={208} />
                 ) : (
                   <div className="w-48 h-48 flex items-center justify-center text-zinc-600 text-xs font-semibold">
                     Gerando QR Code...
@@ -246,7 +247,7 @@ export function VideoPlanUpgradeModal({
                   </p>
                   {isVerifying && (
                     <p className="text-[11px] text-violet-400 font-mono animate-pulse">
-                      Verificando confirmação no SyncPay...
+                      Verificando pagamento...
                     </p>
                   )}
                 </div>
@@ -318,14 +319,6 @@ export function VideoPlanUpgradeModal({
                   </div>
 
                   <div>
-                    {isCurrent ? (
-                      <Button
-                        disabled
-                        className="w-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold text-xs rounded-xl py-2.5"
-                      >
-                        <Check className="w-4 h-4 mr-1.5" /> Plano Ativo
-                      </Button>
-                    ) : (
                       <Button
                         onClick={() => handleSelectPlan(plan)}
                         disabled={isGeneratingPix && selectedPlanId === plan.id}
@@ -338,11 +331,10 @@ export function VideoPlanUpgradeModal({
                           </>
                         ) : (
                           <>
-                            <span>Contratar Plano</span>
+                            <span>{isCurrent ? "Renovar por 30 dias" : "Contratar Plano"}</span>
                           </>
                         )}
                       </Button>
-                    )}
                   </div>
                 </div>
               );

@@ -52,6 +52,8 @@ export async function GET(req: NextRequest) {
     try {
       const { reconcilePlanPayments } = await import("@/lib/plans/plan-service");
       await reconcilePlanPayments();
+      const { reconcileVideoPayments } = await import("@/lib/billing/video-plan-service");
+      await reconcileVideoPayments();
     } catch (err) {
       console.warn("[cron/maintenance] Assinaturas:", (err as Error)?.message);
     }

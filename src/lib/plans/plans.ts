@@ -28,11 +28,23 @@ export function effectivePlan(row: { plan: string; periodEnd: Date | null } | nu
   return row && isPaidPlan(row.plan) && row.periodEnd && row.periodEnd > now ? row.plan : "free";
 }
 
+/** Valor a pagar com os descontos. A sobra do abatimento fica para o mês seguinte (o Pix é de no mínimo R$ 1). */
+export function planQuote(plan: PlanId, off: { referralCents: number; creditCents: number }) {
+  const price = PLAN_PRICE_CENTS[plan];
+  if (plan === "free") return { totalCents: 0, referralCents: 0, creditCents: 0 };
+  const creditCents = Math.min(off.creditCents, price - off.referralCents - 100);
+  return { totalCents: price - off.referralCents - creditCents, referralCents: off.referralCents, creditCents };
+}
+
 export interface PlanPaymentRow { id: string; plan: PaidPlanId; amountCents: number; paidAt: string }
 
 export interface PlanView {
   /** false: a migration 0051 ainda não foi rodada */
   ready: boolean;
+  /** Desconto de indicado no primeiro plano */
+  referralCents: number;
+  /** Abatimento ganho indicando, ainda não usado */
+  creditCents: number;
   plan: PlanId;
   mustChoose: boolean;
   /** Start/Pro em vigor: até quando vale */

@@ -18,6 +18,7 @@ import {
   ArrowRight,
   RefreshCw,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 
 export interface VideoPlanItem {
@@ -81,7 +82,11 @@ export function InlineVideoLibraryOnboarding({
     const interval = setInterval(async () => {
       try {
         setIsVerifying(true);
-        const res = await fetch("/api/seller/video-subscriptions/verify", { method: "POST" });
+        const res = await fetch("/api/seller/video-subscriptions/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paymentId: activeInvoice.paymentId }),
+        });
         const data = await res.json();
         if (data.success && data.status === "ACTIVE") {
           setActiveInvoice((prev: any) => ({ ...prev, status: "PAID" }));
@@ -240,7 +245,7 @@ export function InlineVideoLibraryOnboarding({
                 <QrCode className="w-6 h-6 text-violet-400" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">Pagamento da Assinatura via SyncPay</h3>
+                <h3 className="text-base font-bold text-white">Pagamento da Assinatura via Pix</h3>
                 <p className="text-xs text-zinc-400">
                   Valor da cobrança: <strong className="text-white font-mono text-sm">R$ {Number(activeInvoice.amount).toFixed(2).replace(".", ",")}</strong>
                 </p>
@@ -256,12 +261,8 @@ export function InlineVideoLibraryOnboarding({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
             {/* QR Code */}
             <div className="flex flex-col items-center justify-center p-6 bg-white rounded-2xl border border-white/10 shadow-inner">
-              {activeInvoice.qrCode ? (
-                <img
-                  src={activeInvoice.qrCode}
-                  alt="QR Code PIX SyncPay"
-                  className="w-56 h-56 object-contain"
-                />
+              {activeInvoice.qrCodeText ? (
+                <QRCodeSVG value={activeInvoice.qrCodeText} size={208} />
               ) : (
                 <div className="w-56 h-56 flex items-center justify-center text-zinc-600 text-xs font-semibold">
                   Gerando QR Code...
@@ -303,7 +304,7 @@ export function InlineVideoLibraryOnboarding({
                 </p>
                 {isVerifying && (
                   <p className="text-xs text-violet-400 font-mono animate-pulse flex items-center gap-2">
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Verificando pagamento no SyncPay...
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Verificando pagamento...
                   </p>
                 )}
               </div>

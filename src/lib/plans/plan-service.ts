@@ -1,7 +1,9 @@
 import crypto from "crypto";
 import { sql } from "drizzle-orm";
 import { num, rows } from "@/lib/integrations/db-util";
-import { effectivePlan, isPaidPlan, PLAN_DAYS, PLAN_NAME, PLAN_PRICE_CENTS, plansEnabledFor, type PaidPlanId, type PlanId, type PlanView } from "./plans";
+import { createPlatformPix, isPlatformPixPaid } from "@/lib/billing/platform-pix";
+import { AFFILIATE_PLAN_CREDIT_CENTS, REFERRED_PLAN_DISCOUNT_CENTS } from "@/lib/affiliates/affiliate-shared";
+import { effectivePlan, isPaidPlan, PLAN_DAYS, PLAN_PRICE_CENTS, planQuote, plansEnabledFor, type PaidPlanId, type PlanId, type PlanView } from "./plans";
 
 interface PlanRow { plan: string; periodStart: Date | null; periodEnd: Date | null }
 const date = (v: unknown) => (v ? new Date(v as string) : null);
@@ -75,13 +77,15 @@ export async function setPlanForTest(userId: string, plan: PlanId): Promise<void
 
 export async function getPlanView(userId: string): Promise<PlanView> {
   try {
-    const [row, paid] = await Promise.all([
+    const [row, off, paid] = await Promise.all([
       readRow(userId),
+      planDiscounts(userId).catch(() => ({ referralCents: 0, creditCents: 0 })),
       rows(sql`SELECT id, plan, amount_cents, paid_at FROM seller_plan_payments WHERE user_id = ${userId} AND status = 'paid' ORDER BY paid_at DESC LIMIT 12`),
     ]);
     const plan = effectivePlan(row);
     return {
       ready: true,
+      ...off,
       plan,
       mustChoose: row?.plan === "pending",
       until: plan !== "free" && row?.periodEnd ? row.periodEnd.toISOString() : null,
@@ -90,7 +94,7 @@ export async function getPlanView(userId: string): Promise<PlanView> {
     };
   } catch (e) {
     console.warn("[plans] painel:", (e as Error)?.message);
-    return { ready: false, plan: "free", mustChoose: false, until: null, expired: null, payments: [] };
+    return { ready: false, referralCents: 0, creditCents: 0, plan: "free", mustChoose: false, until: null, expired: null, payments: [] };
   }
 }
 
@@ -102,54 +106,36 @@ export async function salesLast30Days(userId: string): Promise<number> {
   return num(r?.n);
 }
 
-/* ---------------- Cobrança (Pix na conta SyncPay da plataforma) ---------------- */
-
-const BASE = "https://api.syncpayments.com.br/api/partner/v1";
-
-async function credentials() {
-  const { SyncPayPlatformBillingService } = await import("@/lib/billing/syncpay-platform-billing-service");
-  return SyncPayPlatformBillingService.getPlatformCredentials();
+/** R$ 30 no primeiro plano de quem foi indicado + abatimentos de R$ 50 que a conta ganhou indicando e ainda não usou. */
+export async function planDiscounts(userId: string): Promise<{ referralCents: number; creditCents: number }> {
+  const [r] = await rows(sql`
+    SELECT
+      (SELECT referred_by IS NOT NULL FROM users WHERE id = ${userId}) AS referred,
+      EXISTS (SELECT 1 FROM seller_plan_payments WHERE user_id = ${userId} AND status = 'paid') AS paid,
+      (SELECT COALESCE(SUM(amount_cents), 0) FROM affiliate_plan_credits WHERE affiliate_id = ${userId})
+        - (SELECT COALESCE(SUM(credit_cents), 0) FROM seller_plan_payments WHERE user_id = ${userId} AND status = 'paid') AS credit`);
+  return { referralCents: r?.referred && !r.paid ? REFERRED_PLAN_DISCOUNT_CENTS : 0, creditCents: Math.max(0, num(r?.credit)) };
 }
+
+/* ---------------- Cobrança (Pix na PushinPay da plataforma) ---------------- */
 
 export interface PlanPix { id: string; pixCode: string; amountCents: number; expiresAt: string }
 
-export async function createPlanPix(user: { id: string; name?: string | null; email?: string | null }, plan: PaidPlanId): Promise<PlanPix> {
+export async function createPlanPix(userId: string, plan: PaidPlanId): Promise<PlanPix> {
+  const price = planQuote(plan, await planDiscounts(userId));
   const [open] = await rows(sql`
     SELECT id, pix_code, amount_cents, expires_at FROM seller_plan_payments
-    WHERE user_id = ${user.id} AND plan = ${plan} AND status = 'pending' AND amount_cents = ${PLAN_PRICE_CENTS[plan]} AND expires_at > now() + interval '5 minutes'
+    WHERE user_id = ${userId} AND plan = ${plan} AND status = 'pending' AND expires_at > now() + interval '5 minutes'
+      AND amount_cents = ${price.totalCents} AND credit_cents = ${price.creditCents}
     ORDER BY created_at DESC LIMIT 1`);
   if (open) return { id: String(open.id), pixCode: String(open.pix_code), amountCents: num(open.amount_cents), expiresAt: date(open.expires_at)!.toISOString() };
 
-  const { SyncPayAuthService } = await import("@/lib/payments/providers/syncpay");
-  const { clientId, clientSecret } = await credentials();
   const id = crypto.randomUUID();
-  const amountCents = PLAN_PRICE_CENTS[plan];
-  const app = (process.env.NEXT_PUBLIC_APP_URL || "https://www.webgran.online").replace(/\/+$/, "");
-  const send = async (fresh: boolean) =>
-    fetch(`${BASE}/cash-in`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${await SyncPayAuthService.getAccessToken(clientId, clientSecret, fresh)}`, Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({
-        amount: amountCents / 100,
-        description: `WebGran - plano ${PLAN_NAME[plan]} (${PLAN_DAYS} dias)`,
-        webhook_url: `${app}/api/webhooks/syncpay/plans?p=${id}`,
-        client: { name: user.name || "Vendedor WebGran", email: user.email || "vendedor@webgran.online" },
-      }),
-    });
-  let res = await send(false);
-  if (res.status === 401) res = await send(true);
-  const data = await res.json().catch(() => null);
-  const paymentId = data?.identifier || data?.reference_id || data?.id || data?.transaction_id;
-  const pixCode = data?.pix_code || data?.pix_copia_e_cola || data?.qr_code || data?.br_code || data?.emv;
-  if (!res.ok || !paymentId || !pixCode) {
-    console.error("[plans] cash-in recusado:", res.status);
-    throw new Error("PIX_FAILED");
-  }
-  const expiresAt = new Date(Date.now() + 30 * 60_000).toISOString();
+  const pix = await createPlatformPix("plan", id, price.totalCents);
   await rows(sql`
-    INSERT INTO seller_plan_payments (id, user_id, plan, amount_cents, payment_id, pix_code, expires_at)
-    VALUES (${id}, ${user.id}, ${plan}, ${amountCents}, ${String(paymentId)}, ${String(pixCode)}, ${expiresAt})`);
-  return { id, pixCode: String(pixCode), amountCents, expiresAt };
+    INSERT INTO seller_plan_payments (id, user_id, plan, amount_cents, discount_cents, credit_cents, payment_id, pix_code, expires_at)
+    VALUES (${id}, ${userId}, ${plan}, ${price.totalCents}, ${price.referralCents}, ${price.creditCents}, ${pix.paymentId}, ${pix.pixCode}, ${pix.expiresAt})`);
+  return { id, pixCode: pix.pixCode, amountCents: price.totalCents, expiresAt: pix.expiresAt };
 }
 
 /** Marca o Pix como pago e libera o plano, numa única instrução (repetir não soma dias de novo). */
@@ -159,6 +145,11 @@ async function applyPayment(id: string): Promise<void> {
   await rows(sql`
     WITH p AS (
       UPDATE seller_plan_payments SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending' RETURNING user_id, plan
+    ), credit AS (
+      -- primeiro plano de um indicado: R$ 50 de abatimento para quem indicou
+      INSERT INTO affiliate_plan_credits (referred_id, affiliate_id, amount_cents)
+      SELECT p.user_id, u.referred_by, ${AFFILIATE_PLAN_CREDIT_CENTS}::int FROM p JOIN users u ON u.id = p.user_id WHERE u.referred_by IS NOT NULL
+      ON CONFLICT DO NOTHING
     )
     INSERT INTO seller_plans AS s (user_id, plan, period_start, period_end)
     SELECT user_id, plan, now(), now() + ${days} FROM p
@@ -175,20 +166,17 @@ async function applyPayment(id: string): Promise<void> {
       updated_at = now()`);
 }
 
-/** Confere um Pix direto na SyncPay (nunca confia em quem chamou). */
+/** Confere um Pix direto na PushinPay (nunca confia em quem chamou). */
 export async function checkPlanPayment(id: string, userId?: string): Promise<"paid" | "pending" | "unknown"> {
-  const [p] = await rows(sql`SELECT user_id, status, payment_id FROM seller_plan_payments WHERE id = ${id}`);
+  const [p] = await rows(sql`SELECT user_id, status, payment_id, amount_cents FROM seller_plan_payments WHERE id = ${id}`);
   if (!p || (userId && String(p.user_id) !== userId)) return "unknown";
   if (p.status === "paid") return "paid";
-  const { syncPayProvider, isSyncPayPaymentConfirmed } = await import("@/lib/payments/providers/syncpay");
-  const { clientId, clientSecret } = await credentials();
-  const data = await syncPayProvider.getPixPaymentStatus(String(p.payment_id), clientId, clientSecret);
-  if (!data || !isSyncPayPaymentConfirmed("", data)) return "pending";
+  if (!(await isPlatformPixPaid(String(p.payment_id), num(p.amount_cents)))) return "pending";
   await applyPayment(id);
   return "paid";
 }
 
-/** Rede de segurança: Pix pago com a tela fechada e sem aviso da SyncPay. */
+/** Rede de segurança: Pix pago com a tela fechada e sem aviso da PushinPay. */
 export async function reconcilePlanPayments(userId?: string): Promise<void> {
   const list = await rows(sql`
     SELECT id FROM seller_plan_payments

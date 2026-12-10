@@ -72,6 +72,7 @@ export interface VideoStorageUsage {
   hasVideoSubscription?: boolean;
   planName?: string | null;
   planPriceCents?: number | null;
+  planUntil?: string | null;
   isUnlimited?: boolean;
 }
 
@@ -122,6 +123,7 @@ function normalizeUsage(raw: any): VideoStorageUsage {
     hasVideoSubscription,
     planName,
     planPriceCents,
+    planUntil: r.planUntil || null,
     isUnlimited,
   };
 }
@@ -791,7 +793,7 @@ export default function VideosClient({ initialVideos, initialUsage, hideHeader }
                     <span>PLANO: {usage.planName || (isUnlimited ? "ADMIN / ILIMITADO" : "ATIVO")}</span>
                     {usage.planPriceCents && (
                       <span className="text-[10px] text-zinc-400 font-normal">
-                        (R$ {(usage.planPriceCents / 100).toFixed(2).replace(".", ",")} / mês)
+                        (R$ {(usage.planPriceCents / 100).toFixed(2).replace(".", ",")} / mês{usage.planUntil ? ` · vale até ${new Date(usage.planUntil).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : ""})
                       </span>
                     )}
                   </div>

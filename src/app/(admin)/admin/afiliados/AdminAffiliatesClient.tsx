@@ -3,10 +3,11 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CheckCircle2, Clock, Copy, Loader2, Upload, XCircle } from "lucide-react";
-import type { AdminWithdrawalDTO } from "@/lib/affiliates/affiliate-service";
+import type { AdminAffiliateRow, AdminWithdrawalDTO } from "@/lib/affiliates/affiliate-service";
 import { PIX_KEY_TYPES, formatCents } from "@/lib/affiliates/affiliate-shared";
 import { uploadOptimizedImage } from "@/lib/image-optimizer";
 import { markWithdrawalPaidAction, rejectWithdrawalAction } from "./actions";
+import RatesPanel from "./RatesPanel";
 
 const SURFACE = "rounded-[10px] border border-white/[0.07] bg-[#121316]";
 
@@ -154,7 +155,11 @@ function PendingCard({ w }: { w: AdminWithdrawalDTO }) {
   );
 }
 
-export default function AdminAffiliatesClient({ rows, error }: { rows: AdminWithdrawalDTO[]; error: string | null }) {
+const TABS = { referrers: "Indicadores", referred: "Indicados", withdrawals: "Saques" };
+type Tab = keyof typeof TABS;
+
+export default function AdminAffiliatesClient({ rows, error, people }: { rows: AdminWithdrawalDTO[]; error: string | null; people: AdminAffiliateRow[] | null }) {
+  const [tab, setTab] = useState<Tab>("referrers");
   const pending = rows.filter((r) => r.status === "pending");
   const done = rows.filter((r) => r.status !== "pending");
   const pendingTotal = pending.reduce((a, r) => a + r.amountCents, 0);
@@ -162,11 +167,34 @@ export default function AdminAffiliatesClient({ rows, error }: { rows: AdminWith
   return (
     <div className="p-4 sm:p-6 space-y-5 max-w-[1100px]">
       <div>
-        <h1 className="text-[20px] font-bold text-white">Saques de afiliados</h1>
+        <h1 className="text-[20px] font-bold text-white">Afiliados</h1>
         <p className="text-[13px] text-zinc-400 mt-1">
-          Faça o PIX para a chave do afiliado, anexe o comprovante e confirme. Ele recebe o aviso e vê o comprovante no painel.
+          {tab === "referrers"
+            ? "Quanto cada vendedor ganha por venda de quem ele indica, e quanto os indicados dele pagam de taxa."
+            : tab === "referred"
+              ? "A taxa por venda de cada vendedor que entrou por indicação."
+              : "Faça o PIX para a chave do afiliado, anexe o comprovante e confirme. Ele recebe o aviso e vê o comprovante no painel."}
         </p>
       </div>
+
+      <div role="tablist" className="flex gap-1 border-b border-white/[0.08]">
+        {(Object.keys(TABS) as Tab[]).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setTab(t)}
+            className={`-mb-px h-10 border-b-2 px-4 text-[13.5px] font-semibold ${tab === t ? "border-[#3b82f6] text-white" : "border-transparent text-zinc-500 hover:text-zinc-300"}`}
+          >
+            {TABS[t]}
+            {t === "withdrawals" && pending.length > 0 && <span className="ml-2 text-[#93c5fd]">{pending.length}</span>}
+          </button>
+        ))}
+      </div>
+
+      {tab !== "withdrawals" && <RatesPanel key={tab} mode={tab} people={people} />}
+      {tab === "withdrawals" && <>
 
       {error && <div className="rounded-[8px] px-4 py-3 text-[13px] bg-red-500/10 border border-red-500/30 text-red-300">{error}</div>}
 
@@ -217,6 +245,7 @@ export default function AdminAffiliatesClient({ rows, error }: { rows: AdminWith
           </div>
         )}
       </div>
+      </>}
     </div>
   );
 }

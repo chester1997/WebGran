@@ -1,3 +1,4 @@
+import { videoPlanExpired } from '@/lib/billing/video-plan-expiry';
 import { db } from '@/db';
 import { 
   users, 
@@ -155,7 +156,7 @@ export async function getSellerEntitlement<T = any>(
         orderBy: [desc(videoLibrarySubscriptions.createdAt)],
       });
 
-      if (videoSub && videoSub.plan) {
+      if (videoSub && videoSub.plan && !videoPlanExpired(videoSub)) {
         const quotaGb = Number(videoSub.plan.storageQuotaGb ?? (videoSub.plan as any).storage_quota_gb ?? 0);
         const isUnlimited = quotaGb === -1 || quotaGb === Infinity;
         return {

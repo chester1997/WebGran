@@ -4,6 +4,10 @@
 export const AFFILIATE_COMMISSION_CENTS = 10;
 /** Taxa por venda de quem se cadastrou com código de indicação. */
 export const REFERRED_FEE_CENTS = 45;
+/** Desconto do indicado no primeiro plano Start ou Pro. */
+export const REFERRED_PLAN_DISCOUNT_CENTS = 3000;
+/** Abatimento no próximo plano de quem indicou, por indicado que assina. */
+export const AFFILIATE_PLAN_CREDIT_CENTS = 5000;
 /** Saldo mínimo para pedir saque. */
 export const AFFILIATE_MIN_WITHDRAW_CENTS = 10000;
 

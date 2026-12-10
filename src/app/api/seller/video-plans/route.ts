@@ -14,7 +14,7 @@ export async function GET() {
     });
 
     const formatted = plans.map((p) => {
-      const isProvisioned = Boolean(p.syncpayPlanToken && p.syncpayPlanToken.trim());
+      const isProvisioned = true;
       return {
         id: p.id,
         name: p.name,
@@ -26,7 +26,7 @@ export async function GET() {
         storageQuotaGb: p.storageQuotaGb ?? 0,
         isUnlimited: p.storageQuotaGb === -1,
         isProvisioned,
-        syncStatus: p.syncStatus || (isProvisioned ? "SYNCED" : "SYNC_PENDING"),
+        syncStatus: "SYNCED",
       };
     });
 

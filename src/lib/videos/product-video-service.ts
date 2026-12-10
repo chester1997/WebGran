@@ -1192,6 +1192,7 @@ export class ProductVideoService {
         : "ADMIN / ILIMITADO"
       : null;
     let planPriceCents: number | null = null;
+    let planUntil: string | null = null;
 
     if (!isUnlimited) {
       try {
@@ -1206,6 +1207,8 @@ export class ProductVideoService {
         if (videoSub && videoSub.plan) {
           planName = videoSub.plan.name;
           planPriceCents = Math.round(Number(videoSub.plan.price || 0) * 100);
+          // Pix avulso: precisa renovar até esta data (as assinaturas antigas da SyncPay renovam por lá)
+          planUntil = !videoSub.syncpaySubscriptionToken && videoSub.currentPeriodEnd ? new Date(videoSub.currentPeriodEnd).toISOString() : null;
         }
       } catch (subErr) {
         console.warn("Error fetching video plan details:", subErr);
@@ -1226,6 +1229,7 @@ export class ProductVideoService {
       hasVideoSubscription,
       planName,
       planPriceCents,
+      planUntil,
       totalVideosCount,
       readyCount,
       processingCount,

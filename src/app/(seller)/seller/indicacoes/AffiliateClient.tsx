@@ -6,13 +6,12 @@ import { Check, Copy, Gift, Loader2, Receipt, Users, Wallet, KeyRound, ArrowUpRi
 import SellerPageHeader from "@/components/layout/SellerPageHeader";
 import type { AffiliateDashboard } from "@/lib/affiliates/affiliate-service";
 import {
-  AFFILIATE_COMMISSION_CENTS,
   AFFILIATE_MIN_WITHDRAW_CENTS,
   PIX_KEY_TYPES,
-  REFERRED_FEE_CENTS,
   formatCents,
   type PixKeyType,
 } from "@/lib/affiliates/affiliate-shared";
+import { PLANS_RELEASED } from "@/lib/plans/plans";
 import { requestWithdrawalAction, savePayoutAccountAction } from "./actions";
 
 const SURFACE = "rounded-[10px] border border-white/[0.07] bg-[#121316]";
@@ -109,8 +108,8 @@ export default function AffiliateClient({ data }: { data: AffiliateDashboard | n
         title="Indique e ganhe"
         subtitle={
           <>
-            Ganhe <span className="text-white font-semibold">{formatCents(AFFILIATE_COMMISSION_CENTS)}</span> por cada venda dos vendedores que você
-            indicar. Quem entra com o seu código paga só <span className="text-white font-semibold">{formatCents(REFERRED_FEE_CENTS)}</span> de taxa por
+            Ganhe <span className="text-white font-semibold">{formatCents(data.rates.commissionCents)}</span> por cada venda dos vendedores que você
+            indicar. Quem entra com o seu código paga só <span className="text-white font-semibold">{formatCents(data.rates.referredFeeCents)}</span> de taxa por
             venda.
           </>
         }
@@ -147,6 +146,7 @@ export default function AffiliateClient({ data }: { data: AffiliateDashboard | n
             <p className="text-[12px] text-zinc-500">
               A comissão cai no seu saldo a cada venda aprovada do indicado. O saque fica liberado a partir de{" "}
               {formatCents(AFFILIATE_MIN_WITHDRAW_CENTS)}.
+              {PLANS_RELEASED && " Quando um indicado assina o Start ou o Pro, você ganha R$ 50 de desconto no seu próximo plano e ele paga R$ 30 a menos no primeiro mês."}
             </p>
           </div>
         </div>

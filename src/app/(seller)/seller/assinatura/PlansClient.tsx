@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { Bot, Check, Copy, Crosshair, Crown, Film, Link2, Loader2, Lock, Percent, Rocket, Webhook, Workflow, X, type LucideIcon } from "lucide-react";
 import SellerPageHeader from "@/components/layout/SellerPageHeader";
-import { PLAN_NAME, PLAN_PRICE_CENTS, type PaidPlanId, type PlanId, type PlanView } from "@/lib/plans/plans";
+import { PLAN_NAME, PLAN_PRICE_CENTS, planQuote, type PaidPlanId, type PlanId, type PlanView } from "@/lib/plans/plans";
 import { checkPlanPixAction, chooseFreeAction, createPlanPixAction, testPlanAction } from "./actions";
 
 const brl = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -129,6 +129,8 @@ export default function PlansClient({ view, feeCents, sales, isOwner, choosing =
           const b = button(c.id);
           const loading = busy && busyPlan === c.id;
           const Icon = c.icon;
+          const quote = planQuote(c.id, view);
+          const off = quote.referralCents + quote.creditCents;
           return (
             <section
               key={c.id}
@@ -157,10 +159,13 @@ export default function PlansClient({ view, feeCents, sales, isOwner, choosing =
               <p className="mt-1 text-pretty text-[14px] leading-relaxed text-zinc-400 lg:min-h-[46px]">{c.text}</p>
 
               <p className="mt-5 flex items-baseline gap-1.5">
-                <span className="text-[44px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-white">R$ {PLAN_PRICE_CENTS[c.id] / 100}</span>
-                <span className="text-[14px] text-zinc-500">/mês</span>
+                <span className="text-[44px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-white">R$ {(quote.totalCents / 100).toLocaleString("pt-BR")}</span>
+                {off > 0 && <s className="text-[16px] tabular-nums text-zinc-500">{PLAN_PRICE_CENTS[c.id] / 100}</s>}
+                <span className="text-[14px] text-zinc-500">{off > 0 ? "neste mês" : "/mês"}</span>
               </p>
               <p className={`mt-3 text-[13.5px] ${c.id === "free" ? "text-zinc-300" : "font-medium text-[#93c5fd]"}`}>{c.id === "free" ? `+ ${brl(feeCents)} por venda` : "Sem taxa por venda"}</p>
+              {off > 0 && <p className="mt-1 text-[13.5px] text-zinc-300">{brl(off)} de desconto {quote.creditCents ? "por indicar" : "por ter sido indicado"}</p>}
+              {c.id === "free" && view.referralCents + view.creditCents > 0 && <p aria-hidden className="mt-1 hidden text-[13.5px] lg:block">&nbsp;</p>}
 
               <button
                 type="button"
