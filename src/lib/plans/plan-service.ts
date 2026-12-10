@@ -94,6 +94,14 @@ export async function getPlanView(userId: string): Promise<PlanView> {
   }
 }
 
+/** Vendas pagas da conta nos últimos 30 dias (base do simulador). */
+export async function salesLast30Days(userId: string): Promise<number> {
+  const [r] = await rows(sql`
+    SELECT count(*) AS n FROM orders o JOIN stores s ON s.id = o.store_id
+    WHERE s.owner_id = ${userId} AND o.paid_at > now() - interval '30 days'`);
+  return num(r?.n);
+}
+
 /* ---------------- Cobrança (Pix na conta SyncPay da plataforma) ---------------- */
 
 const BASE = "https://api.syncpayments.com.br/api/partner/v1";
