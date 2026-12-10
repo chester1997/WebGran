@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { sql } from "drizzle-orm";
 import { num, rows } from "@/lib/integrations/db-util";
+import { VIDEO_GRACE_DAYS } from "./video-plan-expiry";
 import { createPlatformPix, isPlatformPixPaid } from "./platform-pix";
 
 
@@ -47,6 +48,14 @@ export async function checkVideoPayment(id: string, userId?: string): Promise<"p
   if (!(await isPlatformPixPaid(String(p.payment_id), num(p.amount_cents)))) return "pending";
   await applyVideoPayment(id);
   return "paid";
+}
+
+/** Encerra as assinaturas vencidas. Os vídeos ficam guardados; para voltar, o vendedor paga um novo Pix na PushinPay. */
+export async function expireVideoPlans(): Promise<void> {
+  await rows(sql`
+    UPDATE video_library_subscriptions
+    SET status = 'EXPIRED', syncpay_subscription_token = NULL, updated_at = (now() AT TIME ZONE 'utc')
+    WHERE status = 'ACTIVE' AND current_period_end + make_interval(days => ${VIDEO_GRACE_DAYS}::int) < (now() AT TIME ZONE 'utc')`);
 }
 
 /** Rede de segurança: Pix pago com a tela fechada e sem aviso da PushinPay. */
