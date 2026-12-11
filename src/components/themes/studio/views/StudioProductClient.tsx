@@ -49,6 +49,7 @@ interface StudioProductClientProps {
   hasAccess: boolean;
   accessId?: string | null;
   botUsername: string | null;
+  shareUrl?: string;
   recommendedProducts: Product[];
 }
 
@@ -58,6 +59,7 @@ export function StudioProductClient({
   hasAccess,
   accessId,
   botUsername,
+  shareUrl: sharedUrl,
   recommendedProducts,
 }: StudioProductClientProps) {
   const router = useRouter();
@@ -281,9 +283,11 @@ export function StudioProductClient({
   const handleShare = (e: React.MouseEvent) => {
     e.preventDefault();
 
-    let shareUrl = "";
-    if (botUsername) {
-      shareUrl = `https://t.me/${botUsername}?startapp=p_${product.slug}`;
+    let shareUrl = sharedUrl || "";
+    if (shareUrl) {
+      // link pronto do servidor (abre o produto no Mini App do bot)
+    } else if (botUsername) {
+      shareUrl = `https://t.me/${botUsername}?start=p_${product.slug}`;
     } else {
       const origin = typeof window !== "undefined" ? window.location.origin : "";
       shareUrl = `${origin}/miniapp/${storeSlug}/product/${product.slug}`;

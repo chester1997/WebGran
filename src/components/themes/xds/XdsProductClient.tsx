@@ -60,6 +60,7 @@ export function XdsProductClient({
   hasAccess,
   accessId,
   botUsername,
+  shareUrl: sharedUrl,
   episodes,
   trailer,
   suggestions,
@@ -71,6 +72,7 @@ export function XdsProductClient({
   hasAccess: boolean;
   accessId: string | null;
   botUsername: string | null;
+  shareUrl?: string;
   episodes: XdsEpisode[];
   trailer: { playbackUrl: string; directUrl: string } | null;
   suggestions: XdsSuggestion[];
@@ -194,7 +196,7 @@ export function XdsProductClient({
   };
 
   const share = () => {
-    const url = botUsername ? `https://t.me/${botUsername}?startapp=p_${product.slug}` : `${window.location.origin}/miniapp/${storeSlug}/product/${product.slug}`;
+    const url = (sharedUrl || botUsername) ? sharedUrl || `https://t.me/${botUsername}?start=p_${product.slug}` : `${window.location.origin}/miniapp/${storeSlug}/product/${product.slug}`;
     const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(`Confira ${product.title}!`)}`;
     const tg = (window as any).Telegram?.WebApp;
     if (tg?.openTelegramLink) tg.openTelegramLink(tgUrl);

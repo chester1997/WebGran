@@ -48,6 +48,12 @@ export function StartAppResolver({ storeSlug }: { storeSlug: string }) {
       return;
     }
 
+    // O servidor já abriu direto no produto do link: não navega de novo
+    if (productId && decodeURIComponent(window.location.pathname).endsWith(`/product/${productId}`)) {
+      hasProcessed.current = true;
+      return;
+    }
+
     hasProcessed.current = true;
 
     if (productId) {

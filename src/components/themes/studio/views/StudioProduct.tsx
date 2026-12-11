@@ -13,6 +13,8 @@ import { getStoreBySlug } from "@/lib/store-cache";
 import { getMiniAppSession } from "@/lib/telegram/session";
 import { CatalogResolverService } from "@/lib/products/catalog-resolver";
 import { inArray } from "drizzle-orm";
+import { productShareUrl } from "@/lib/miniapp/product-share";
+import { appBaseUrl } from "@/lib/telegram/platform-bot";
 
 export async function StudioProduct({
   storeSlug,
@@ -172,6 +174,7 @@ export async function StudioProduct({
   }
 
   const botUsername = firstBot?.username || null;
+  const shareUrl = await productShareUrl(firstBot, product, `${appBaseUrl()}/miniapp/${store.slug}/product/${product.slug}`);
   const now = new Date();
   const hasAccess = Boolean(accessRecord && (!accessRecord.expiresAt || new Date(accessRecord.expiresAt) > now));
 
@@ -209,6 +212,7 @@ export async function StudioProduct({
         hasAccess={hasAccess}
         accessId={accessRecord?.id || null}
         botUsername={botUsername}
+        shareUrl={shareUrl}
         episodes={(videoList as any[])
           .filter((v) => v.status === "READY" && v.active)
           .map((v) => ({ id: v.id, title: v.title, durationSeconds: v.durationSeconds ?? null, season: Number(v.season) || 1 }))}
@@ -236,6 +240,7 @@ export async function StudioProduct({
       hasAccess={hasAccess}
       accessId={accessRecord?.id || null}
       botUsername={botUsername}
+        shareUrl={shareUrl}
       recommendedProducts={recommendedProducts.map(p => ({
         ...p,
         price: Number(p.price)

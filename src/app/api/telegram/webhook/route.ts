@@ -924,6 +924,40 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Link de compartilhar produto (/start p_<slug ou id>): manda o produto com o botão que abre o Mini App nele
+      if (/^p_[A-Za-z0-9_-]+$/.test(startParam)) {
+        try {
+          const key = startParam.slice(2);
+          const { db } = await import("@/db");
+          const { products: productsTable } = await import("@/db/schema");
+          const { and: andOp, eq: eqOp, or: orOp } = await import("drizzle-orm");
+          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key);
+          const shared = await db.query.products.findFirst({
+            where: andOp(eqOp(productsTable.storeId, store.id), isUuid ? orOp(eqOp(productsTable.id, key), eqOp(productsTable.slug, key)) : eqOp(productsTable.slug, key)),
+          });
+          if (shared && shared.status === "active" && shared.slug) {
+            const productUrl = `${appUrl}/miniapp/${store.slug}/product/${encodeURIComponent(shared.slug)}${bot?.id ? `?b=${bot.id}` : ""}`;
+            const keyboard = { inline_keyboard: [[{ text: "▶️ Ver no app", web_app: { url: productUrl } }]] };
+            const title = String(shared.title || "").replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c] as string);
+            const caption = `<b>${title}</b>\n\nToque no botão para ver no app.`;
+            const rawCover = shared.coverUrl || "";
+            const cover = rawCover ? (rawCover.startsWith("http") ? rawCover : `${appUrl}${rawCover.startsWith("/") ? "" : "/"}${rawCover}`) : "";
+            let sent = false;
+            if (cover) {
+              try {
+                await botService.sendPhoto(chatId, cover, caption, keyboard, "HTML");
+                sent = true;
+              } catch {}
+            }
+            if (!sent) await botService.sendMessage(chatId, caption, keyboard, "HTML");
+            if (updateCheckpoint) await updateCheckpoint('effects_confirmed');
+            return respondOk();
+          }
+        } catch (shareErr: any) {
+          console.warn("[TELEGRAM WEBHOOK] Link de produto:", shareErr?.message || shareErr);
+        }
+      }
+
       if (startParam.startsWith("v_")) {
         try {
           const { VideoTriggerService } = await import("@/lib/videos/video-trigger-service");

@@ -110,7 +110,13 @@ export async function ThemeEngineProduct({ storeSlug, productSlug, originBotId }
   const look = xdsStore ? await getEffectiveBotAppearance(xdsStore.id, originBotId).catch(() => null) : null;
   if (usesXdsScreens(look?.theme)) {
     const { StudioProduct } = await import("../studio/views/StudioProduct");
-    return <StudioProduct storeSlug={storeSlug} productSlug={productSlug} originBotId={originBotId} xds v2={look?.theme === "v2"} brandName={look?.displayName || null} />;
+    return (
+      <>
+        {/* Link direto para o produto (sem passar pela Home): aplica o tema do bot */}
+        {originBotId && <MiniAppThemeMarker storeSlug={storeSlug} theme={themeMark(look?.theme)} />}
+        <StudioProduct storeSlug={storeSlug} productSlug={productSlug} originBotId={originBotId} xds v2={look?.theme === "v2"} brandName={look?.displayName || null} />
+      </>
+    );
   }
   const theme = await getResolvedThemeSlug(storeSlug);
   if (theme === 'studio') {
