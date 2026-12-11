@@ -26,7 +26,7 @@ const FEATURED = 1;
 
 const INCLUDED: { icon: LucideIcon; name: string }[] = [
   { icon: Zap, name: "Entrega automática" },
-  { icon: Smartphone, name: "Player vertical" },
+  { icon: Smartphone, name: "Player vertical e horizontal" },
   { icon: Fingerprint, name: "Marca-d'água" },
 ];
 
@@ -310,7 +310,7 @@ function PixModal({ invoice, onClose, onPaid }: { invoice: Invoice; onClose: () 
   );
 }
 
-/** Abertura da tela: o que a biblioteca faz, com os vídeos no player vertical. */
+/** Abertura da tela: o que a biblioteca faz, com os vídeos no player vertical e no horizontal. */
 export function VideoLibraryHero({ expired }: { expired?: boolean }) {
   const steps = [
     { icon: Check, title: "Assine um plano" },
@@ -330,13 +330,20 @@ export function VideoLibraryHero({ expired }: { expired?: boolean }) {
         <div className="max-w-[540px] pb-8 sm:pb-10">
           <h2 className="text-balance text-[28px] font-semibold leading-[1.12] tracking-tight text-white sm:text-[38px]">{expired ? "Seu plano venceu. Renove e continue de onde parou." : "Venda seus vídeos e entregue na hora."}</h2>
           <p className="mt-4 max-w-[460px] text-pretty text-[15px] leading-relaxed text-zinc-400">
-            {expired ? "Seus vídeos continuam guardados. Escolha um plano abaixo e a biblioteca volta assim que o Pix cair." : "Guarde seus vídeos aqui. Quando o cliente paga, ele assiste em um player vertical, como no Reels, sem você fazer nada."}
+            {expired ? "Seus vídeos continuam guardados. Escolha um plano abaixo e a biblioteca volta assim que o Pix cair." : "Guarde seus vídeos aqui. Quando o cliente paga, ele assiste na hora, em pé como no Reels ou deitado em tela cheia, sem você fazer nada."}
           </p>
         </div>
-        <div aria-hidden className="relative hidden h-[236px] w-[360px] shrink-0 self-end overflow-hidden lg:block">
-          <Phone className="left-[34px] top-[58px] -rotate-[10deg] opacity-60" tone="from-[#3f3f46] to-[#18181b]" />
-          <Phone className="right-[34px] top-[58px] rotate-[10deg] opacity-60" tone="from-[#1e3a8a] to-[#0b1220]" />
-          <Phone className="left-1/2 top-[6px] -translate-x-1/2" tone="from-[#5b9bff] to-[#1e3a8a]" main />
+        {/* Player horizontal atrás, vertical na frente */}
+        <div aria-hidden className="relative hidden h-[270px] w-[500px] shrink-0 self-end overflow-hidden lg:block 2xl:mr-[6%]">
+          <div className="absolute left-[10px] top-[44px] h-[218px] w-[388px] overflow-hidden rounded-[12px] border border-white/[0.16] bg-gradient-to-br from-[#26345a] to-[#0b1120] shadow-[0_24px_50px_-16px_rgba(0,0,0,.9)]">
+            <div className="absolute inset-0 bg-[radial-gradient(70%_80%_at_30%_0%,rgba(147,197,253,.28),transparent)]" />
+            <span className="absolute left-[134px] top-[72px] grid h-14 w-14 place-items-center rounded-full bg-white/20 text-white"><Play className="ml-0.5 h-5 w-5 fill-current" /></span>
+            <div className="absolute inset-x-4 bottom-[18px] flex items-center gap-3">
+              <div className="h-[3px] flex-1 rounded-[2px] bg-white/25"><div className="h-full w-1/3 rounded-[2px] bg-[#60a5fa]" /></div>
+              <div className="w-[96px]" />
+            </div>
+          </div>
+          <Phone className="right-[14px] top-[8px]" tone="from-[#5b9bff] to-[#1e3a8a]" />
         </div>
       </div>
 
@@ -352,18 +359,16 @@ export function VideoLibraryHero({ expired }: { expired?: boolean }) {
   );
 }
 
-function Phone({ className, tone, main = false }: { className: string; tone: string; main?: boolean }) {
+function Phone({ className, tone }: { className: string; tone: string }) {
   return (
-    <div className={`absolute h-[270px] w-[152px] overflow-hidden rounded-[14px] border border-white/[0.18] bg-gradient-to-b shadow-[0_24px_50px_-16px_rgba(0,0,0,.9)] ${tone} ${className}`}>
+    <div className={`absolute h-[270px] w-[146px] overflow-hidden rounded-[14px] border border-white/[0.2] bg-gradient-to-b shadow-[-18px_20px_44px_-10px_rgba(0,0,0,.85)] ${tone} ${className}`}>
       <div className="absolute inset-0 bg-[radial-gradient(80%_40%_at_50%_0%,rgba(255,255,255,.22),transparent)]" />
-      <span className={`absolute left-1/2 top-[88px] grid -translate-x-1/2 place-items-center rounded-full ${main ? "h-14 w-14 bg-white text-[#1d4ed8]" : "h-11 w-11 bg-white/15 text-white"}`}><Play className="ml-0.5 h-5 w-5 fill-current" /></span>
-      {main && (
-        <div className="absolute inset-x-3.5 top-[176px]">
-          <div className="h-2 w-16 rounded-[2px] bg-white/70" />
-          <div className="mt-1.5 h-2 w-24 rounded-[2px] bg-white/30" />
-          <div className="mt-3 h-[3px] rounded-[2px] bg-white/25"><div className="h-full w-2/5 rounded-[2px] bg-white" /></div>
-        </div>
-      )}
+      <span className="absolute left-1/2 top-[88px] grid h-14 w-14 -translate-x-1/2 place-items-center rounded-full bg-white text-[#1d4ed8]"><Play className="ml-0.5 h-5 w-5 fill-current" /></span>
+      <div className="absolute inset-x-3.5 top-[190px]">
+        <div className="h-2 w-16 rounded-[2px] bg-white/70" />
+        <div className="mt-1.5 h-2 w-24 rounded-[2px] bg-white/30" />
+        <div className="mt-3 h-[3px] rounded-[2px] bg-white/25"><div className="h-full w-2/5 rounded-[2px] bg-white" /></div>
+      </div>
     </div>
   );
 }
