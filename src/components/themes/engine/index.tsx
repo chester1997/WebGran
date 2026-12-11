@@ -66,10 +66,20 @@ export async function ThemeEngineSearch({ storeSlug, q, originBotId }: { storeSl
   return <StudioSearch storeSlug={storeSlug} q={q} originBotId={originBotId} />;
 }
 
-export async function ThemeEngineCart({ storeSlug }: { storeSlug: string }) {
-  const theme = await getResolvedThemeSlug(storeSlug);
-  if (theme === 'studio') return <StudioCart storeSlug={storeSlug} />;
-  return <StudioCart storeSlug={storeSlug} />;
+export async function ThemeEngineCart({ storeSlug, originBotId }: { storeSlug: string; originBotId?: string | null }) {
+  // Aberto direto com o bot no link: marca o tema desse bot (sem bot, mantém o que a Home marcou)
+  let marker: ReactNode = null;
+  if (originBotId) {
+    const store = await getStoreBySlug(storeSlug);
+    const look = store ? await getEffectiveBotAppearance(store.id, originBotId) : null;
+    marker = <MiniAppThemeMarker storeSlug={storeSlug} theme={themeMark(look?.theme || null)} />;
+  }
+  return (
+    <>
+      {marker}
+      <StudioCart storeSlug={storeSlug} />
+    </>
+  );
 }
 
 export async function ThemeEngineAccesses({ storeSlug }: { storeSlug: string }) {
