@@ -73,6 +73,7 @@ export interface VideoStorageUsage {
   planName?: string | null;
   planPriceCents?: number | null;
   planUntil?: string | null;
+  planExpired?: boolean;
   isUnlimited?: boolean;
 }
 
@@ -124,6 +125,7 @@ function normalizeUsage(raw: any): VideoStorageUsage {
     planName,
     planPriceCents,
     planUntil: r.planUntil || null,
+    planExpired: Boolean(r.planExpired),
     isUnlimited,
   };
 }
@@ -773,6 +775,7 @@ export default function VideosClient({ initialVideos, initialUsage, hideHeader }
       {/* PAYWALL / LOCK SCREEN FOR UN-SUBSCRIBED SELLERS */}
       {!usage.hasVideoSubscription && !usage.isUnlimited ? (
         <InlineVideoLibraryOnboarding
+          expired={usage.planExpired}
           onSubscriptionSuccess={() => refreshData()}
         />
       ) : (

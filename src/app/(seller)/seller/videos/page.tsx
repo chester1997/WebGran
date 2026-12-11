@@ -96,6 +96,7 @@ export default async function SellerVideosPage() {
     percentage: rawUsage.percentUsed,
     hasVideoSubscription: Boolean(rawUsage.hasVideoSubscription),
     planName: rawUsage.planName || null,
+    planExpired: Boolean(rawUsage.planExpired),
     planUntil: rawUsage.planUntil || null,
     planPriceCents: rawUsage.planPriceCents || null,
     isUnlimited: Boolean(rawUsage.isUnlimited),

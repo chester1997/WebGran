@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     const pix = await createVideoPlanPix(seller.id, plan);
     return NextResponse.json({
       success: true,
-      invoice: { paymentId: pix.id, amount: (pix.amountCents / 100).toFixed(2), qrCodeText: pix.pixCode, status: "PENDING" },
+      invoice: { paymentId: pix.id, amount: (pix.amountCents / 100).toFixed(2), qrCodeText: pix.pixCode, expiresAt: pix.expiresAt, status: "PENDING" },
     });
   } catch (error: any) {
     console.error("[POST VIDEO SUBSCRIPTION ERROR]:", error);

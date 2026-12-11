@@ -5,19 +5,19 @@ import { VIDEO_GRACE_DAYS } from "./video-plan-expiry";
 import { createPlatformPix, isPlatformPixPaid } from "./platform-pix";
 
 
-export async function createVideoPlanPix(userId: string, plan: { id: string; price: unknown }): Promise<{ id: string; pixCode: string; amountCents: number }> {
+export async function createVideoPlanPix(userId: string, plan: { id: string; price: unknown }): Promise<{ id: string; pixCode: string; amountCents: number; expiresAt: string }> {
   const amountCents = Math.round(Number(plan.price) * 100);
   const [open] = await rows(sql`
-    SELECT id, pix_code FROM video_plan_payments
+    SELECT id, pix_code, expires_at FROM video_plan_payments
     WHERE user_id = ${userId} AND plan_id = ${plan.id} AND status = 'pending' AND amount_cents = ${amountCents} AND expires_at > now() + interval '5 minutes'
     ORDER BY created_at DESC LIMIT 1`);
-  if (open) return { id: String(open.id), pixCode: String(open.pix_code), amountCents };
+  if (open) return { id: String(open.id), pixCode: String(open.pix_code), amountCents, expiresAt: new Date(open.expires_at as string).toISOString() };
   const id = crypto.randomUUID();
   const pix = await createPlatformPix("video", id, amountCents);
   await rows(sql`
     INSERT INTO video_plan_payments (id, user_id, plan_id, amount_cents, payment_id, pix_code, expires_at)
     VALUES (${id}, ${userId}, ${plan.id}, ${amountCents}, ${pix.paymentId}, ${pix.pixCode}, ${pix.expiresAt})`);
-  return { id, pixCode: pix.pixCode, amountCents };
+  return { id, pixCode: pix.pixCode, amountCents, expiresAt: pix.expiresAt };
 }
 
 /** Marca como pago e libera 30 dias, numa única instrução (repetir não soma de novo). Mesmo plano em dia: soma ao que resta. */

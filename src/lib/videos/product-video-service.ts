@@ -1193,6 +1193,16 @@ export class ProductVideoService {
       : null;
     let planPriceCents: number | null = null;
     let planUntil: string | null = null;
+    let planExpired = false;
+
+    if (!hasVideoSubscription) {
+      try {
+        const last = await db.query.videoLibrarySubscriptions.findFirst({ where: eq(videoLibrarySubscriptions.sellerId, sellerId), orderBy: [desc(videoLibrarySubscriptions.createdAt)] });
+        planExpired = !!last?.currentPeriodEnd && new Date(last.currentPeriodEnd) < new Date();
+      } catch (subErr) {
+        console.warn("Error fetching expired video plan:", subErr);
+      }
+    }
 
     if (!isUnlimited) {
       try {
@@ -1229,6 +1239,7 @@ export class ProductVideoService {
       planName,
       planPriceCents,
       planUntil,
+      planExpired,
       totalVideosCount,
       readyCount,
       processingCount,
