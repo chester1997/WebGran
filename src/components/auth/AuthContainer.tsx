@@ -9,7 +9,7 @@ import { AuthShowcase } from "./AuthShowcase";
 
 // Telas baixas (notebook): campos um pouco mais compactos para caber sem rolar
 const INPUT =
-  "w-full h-11 [@media(max-height:860px)]:h-10 bg-[#0f1116] border border-white/[0.09] rounded-[10px] pl-10 pr-4 text-[14px] text-white placeholder:text-zinc-600 outline-none focus:border-[#3b82f6]/70 focus:ring-[3px] focus:ring-[#3b82f6]/15 transition";
+  "w-full h-11 [@media(max-height:860px)]:h-10 bg-[#0f1116] border border-white/[0.09] rounded-[10px] pl-10 pr-4 text-[14px] text-white placeholder:text-zinc-600 outline-none focus:border-[#3b82f6]/70 focus:ring-[3px] focus:ring-[#3b82f6]/15 transition-[border-color,box-shadow] duration-150";
 const LABEL = "flex items-baseline justify-between gap-2 mb-1.5 text-[12.5px] font-medium text-zinc-300";
 
 function Field({ label, hint, icon: I, children }: { label: string; hint?: string; icon: LucideIcon; children: React.ReactNode }) {
@@ -239,7 +239,7 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
     <button
       type="submit"
       disabled={loading}
-      className="group w-full h-12 [@media(max-height:860px)]:h-11 rounded-[11px] bg-[linear-gradient(180deg,#4b8ef8,#2f6fe6)] hover:brightness-110 text-white font-semibold text-[15px] flex items-center justify-center gap-2 shadow-[0_14px_30px_-12px_rgba(59,130,246,0.9),inset_0_1px_0_rgba(255,255,255,0.25)] transition disabled:opacity-60 cursor-pointer"
+      className="group w-full h-12 [@media(max-height:860px)]:h-11 rounded-[11px] bg-[linear-gradient(180deg,#4b8ef8,#2f6fe6)] hover:brightness-110 text-white font-semibold text-[15px] flex items-center justify-center gap-2 shadow-[0_14px_30px_-12px_rgba(59,130,246,0.9),inset_0_1px_0_rgba(255,255,255,0.25)] transition-[transform,filter] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] disabled:opacity-60 disabled:active:scale-100 cursor-pointer"
     >
       {loading ? (
         <>
@@ -258,44 +258,37 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
     msg ? <p className="rounded-[10px] border border-red-500/25 bg-red-500/[0.07] px-3.5 py-2.5 text-[13px] text-red-300">{msg}</p> : null;
 
   return (
-    <div className="relative min-h-[100dvh] w-full overflow-clip bg-[#05060a] text-zinc-100 font-sans">
-      {/* Fundo: aurora azul, grade em perspectiva e estrelas */}
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-[35%] left-[10%] w-[1000px] h-[800px] bg-[radial-gradient(closest-side,rgba(59,130,246,0.22),transparent)]" />
-        <div className="absolute -bottom-[40%] right-[-10%] w-[900px] h-[800px] bg-[radial-gradient(closest-side,rgba(37,99,235,0.16),transparent)]" />
-        <div className="absolute inset-x-0 bottom-0 h-[55%] [perspective:700px] [mask-image:linear-gradient(to_top,black_10%,transparent)]">
-          <div className="absolute inset-x-[-50%] bottom-0 h-[160%] origin-bottom [transform:rotateX(62deg)] bg-[linear-gradient(rgba(59,130,246,0.14)_1px,transparent_1px),linear-gradient(90deg,rgba(59,130,246,0.14)_1px,transparent_1px)] bg-[size:56px_56px]" />
-        </div>
-        <div className="absolute inset-0 opacity-60 bg-[radial-gradient(1px_1px_at_12%_18%,#fff,transparent),radial-gradient(1px_1px_at_68%_9%,#9cc2ff,transparent),radial-gradient(1px_1px_at_85%_34%,#fff,transparent),radial-gradient(1px_1px_at_32%_44%,#9cc2ff,transparent),radial-gradient(1px_1px_at_52%_22%,#fff,transparent),radial-gradient(1px_1px_at_92%_12%,#fff,transparent),radial-gradient(1px_1px_at_6%_52%,#9cc2ff,transparent)]" />
-      </div>
+    <div className="relative min-h-[100dvh] w-full bg-[#06070a] text-zinc-100 font-sans">
+      <div className="mx-auto grid min-h-[100dvh] w-full max-w-[1600px] lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-3 lg:p-3">
+        <AuthShowcase />
 
-      <div className="relative z-10 flex min-h-[100dvh] flex-col">
-        <header className="lg:absolute lg:inset-x-0 lg:top-0 lg:z-10 flex items-center justify-between gap-3 px-4 sm:px-8 h-16 lg:h-[68px] [@media(max-height:860px)]:lg:h-[52px]">
-          {/* A raiz é a landing page estática: navegação comum, não a do Next */}
-          <a href="/" className="flex items-center gap-2.5">
-            <Image src="/logo-webgran-icon.png" alt="WebGran" width={34} height={34} priority className="w-[34px] h-[34px] object-contain" />
-            <span className="text-[18px] font-extrabold tracking-tight">WebGran</span>
-          </a>
-          <div className="flex items-center gap-4">
-            <span className="hidden md:inline-flex items-center gap-1.5 text-[12px] text-zinc-500">
-              <ShieldCheck className="w-4 h-4 text-[#3b82f6]" /> Ambiente seguro
-            </span>
+        <div className="relative flex min-h-[100dvh] lg:min-h-0 flex-col">
+          {/* Celular: brilho azul discreto atrás do formulário */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[320px] bg-[radial-gradient(70%_100%_at_50%_0%,rgba(59,130,246,0.16),transparent)] lg:hidden" />
+          <header className="relative flex h-16 items-center justify-between gap-3 px-5 sm:px-8 lg:justify-end">
+            {/* A raiz é a landing page estática: navegação comum, não a do Next */}
+            <a href="/" className="flex items-center gap-2.5 lg:hidden">
+              <Image src="/logo-webgran-icon.png" alt="WebGran" width={30} height={30} priority className="w-[30px] h-[30px] object-contain" />
+              <span className="text-[17px] font-extrabold tracking-tight">WebGran</span>
+            </a>
             <a
               href="/"
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[8px] border border-white/10 bg-white/[0.04] text-[13px] font-medium text-zinc-200 hover:text-white hover:bg-white/[0.08] hover:border-white/20 transition-colors"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[8px] text-[13px] font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
             >
               <ArrowLeft className="w-4 h-4" />
               Voltar ao site
             </a>
-          </div>
-        </header>
+          </header>
 
-        <main className="flex-1 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] items-center gap-10 xl:gap-16 w-full max-w-[1180px] mx-auto px-4 sm:px-8 py-4 sm:py-8 lg:py-[60px] [@media(max-height:860px)]:lg:py-[50px]">
-          <AuthShowcase />
-
-          <div className="mx-auto w-full max-w-[460px]">
-            <div className="relative rounded-[22px] p-px bg-[linear-gradient(160deg,rgba(59,130,246,0.55),rgba(255,255,255,0.06)_35%,rgba(255,255,255,0.04)_70%,rgba(59,130,246,0.35))] shadow-[0_40px_100px_-40px_rgba(0,0,0,0.95),0_0_80px_-30px_rgba(59,130,246,0.45)]">
-              <div className="rounded-[21px] bg-[#0b0d12]/95 backdrop-blur-md p-6 sm:p-7 [@media(max-height:860px)]:p-5 [@media(max-height:860px)]:sm:p-6">
+          <main className="relative flex flex-1 items-center justify-center px-5 sm:px-8 py-6">
+            <div className="wg-auth-in w-full max-w-[420px]" style={{ "--d": "40ms" } as React.CSSProperties}>
+              <p className="mb-6 text-center text-[26px] font-bold leading-[1.1] tracking-[-0.02em] text-white lg:hidden">
+                Seu bot vende.
+                <br />
+                <span className="text-zinc-500">Você só acompanha.</span>
+              </p>
+              <div className="rounded-[14px] border border-white/[0.08] bg-[#0b0d12] shadow-[0_30px_80px_-40px_rgba(0,0,0,.9)] lg:border-transparent lg:bg-transparent lg:shadow-none">
+              <div className="p-5 sm:p-7 lg:p-0">
                 {/* Abas com indicador que desliza (na recuperação de senha, só o "voltar") */}
                 {isRecovery ? (
                   <button
@@ -309,7 +302,7 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
                 <div role="tablist" className="relative grid grid-cols-2 p-1 rounded-[12px] bg-black/40 border border-white/[0.07]">
                   <span
                     aria-hidden
-                    className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-[9px] bg-[linear-gradient(180deg,#4b8ef8,#2f6fe6)] shadow-[0_8px_20px_-8px_rgba(59,130,246,0.9)] transition-transform duration-300 ease-out ${isLogin ? "translate-x-0" : "translate-x-full"}`}
+                    className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-[9px] bg-[linear-gradient(180deg,#4b8ef8,#2f6fe6)] shadow-[0_8px_20px_-8px_rgba(59,130,246,0.9)] transition-transform duration-[250ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${isLogin ? "translate-x-0" : "translate-x-full"}`}
                   />
                   {(["login", "register"] as const).map((m) => (
                     <button
@@ -318,7 +311,7 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
                       role="tab"
                       aria-selected={mode === m}
                       onClick={() => switchTo(m)}
-                      className={`relative z-10 h-9 rounded-[9px] text-[13px] font-semibold transition-colors ${mode === m ? "text-white" : "text-zinc-400 hover:text-zinc-200"}`}
+                      className={`relative z-10 h-9 rounded-[9px] text-[13px] font-semibold transition-colors duration-150 ${mode === m ? "text-white" : "text-zinc-400 hover:text-zinc-200"}`}
                     >
                       {m === "login" ? "Entrar" : "Criar conta"}
                     </button>
@@ -336,7 +329,7 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
                   </div>
                 </div>
 
-                <div key={mode} className="animate-[wg-fade_.25s_ease-out]">
+                <div key={mode} className="animate-[wg-fade_.2s_ease-out]">
                   {isLogin ? (
                     <form onSubmit={handleLoginSubmit} className="mt-5 space-y-4">
                       {errorBox(loginError)}
@@ -367,7 +360,7 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
                             setLoginPassword("");
                             switchTo("login");
                           }}
-                          className="w-full h-12 rounded-[11px] bg-[linear-gradient(180deg,#4b8ef8,#2f6fe6)] hover:brightness-110 text-white font-semibold text-[15px] flex items-center justify-center gap-2"
+                          className="w-full h-12 rounded-[11px] bg-[linear-gradient(180deg,#4b8ef8,#2f6fe6)] hover:brightness-110 active:scale-[0.97] transition-[transform,filter] duration-150 text-white font-semibold text-[15px] flex items-center justify-center gap-2"
                         >
                           Ir para o login <ArrowRight className="w-4 h-4" />
                         </button>
@@ -458,11 +451,12 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
               </div>
             </div>
           </div>
-        </main>
+          </main>
 
-        <footer className="lg:absolute lg:inset-x-0 lg:bottom-0 px-4 sm:px-8 py-5 lg:py-3 text-center text-[12px] text-zinc-600">
-          © {new Date().getFullYear()} WebGran · Feito para criadores e vendedores
-        </footer>
+          <footer className="relative flex items-center justify-center gap-1.5 px-5 py-5 text-[12px] text-zinc-600">
+            <ShieldCheck className="w-3.5 h-3.5" /> Ambiente seguro · © {new Date().getFullYear()} WebGran
+          </footer>
+        </div>
       </div>
     </div>
   );

@@ -1,105 +1,100 @@
-"use client";
-
 import Image from "next/image";
-import { useEffect, useState } from "react";
-import { Bot, CheckCircle2, Crown, QrCode, Send, Users, Wallet, Zap, type LucideIcon } from "lucide-react";
+import { CheckCircle2, Lock, RefreshCw, Zap, type LucideIcon } from "lucide-react";
 
-/** Satélites das órbitas: ângulo inicial em graus. */
-const INNER: { I: LucideIcon; a: number }[] = [
-  { I: Send, a: 20 },
-  { I: QrCode, a: 200 },
-];
-const OUTER: { I: LucideIcon; a: number }[] = [
-  { I: Bot, a: 0 },
-  { I: Users, a: 90 },
-  { I: Wallet, a: 180 },
-  { I: Crown, a: 270 },
+/**
+ * Lado esquerdo do login/cadastro: uma venda acontecendo no Telegram, contada uma vez ao abrir a página
+ * (produto → Pix aprovado → acesso liberado → venda no painel). Tudo ilustrativo e só decoração.
+ */
+const POINTS: { icon: LucideIcon; t: string; s: string }[] = [
+  { icon: Zap, t: "Pix aprovado na hora", s: "Confirmação automática" },
+  { icon: Lock, t: "Entrega sozinha", s: "Grupo, vídeo ou arquivo" },
+  { icon: RefreshCw, t: "Renovação automática", s: "Assinaturas em dia" },
 ];
 
-/** Notificações ilustrativas que vão chegando (só decoração da tela de login). */
-const FEED = [
-  { t: "Venda aprovada", s: "Plano Mensal · via PIX", v: "R$ 29,90" },
-  { t: "Acesso liberado", s: "Cliente entrou no grupo VIP", v: "agora" },
-  { t: "Venda aprovada", s: "Combo 3 títulos · via PIX", v: "R$ 49,90" },
-  { t: "Renovação automática", s: "Assinatura renovada", v: "R$ 19,90" },
-  { t: "Venda aprovada", s: "Plano Vitalício · via PIX", v: "R$ 97,00" },
-];
+const step = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
 
-function Orbit({ size, duration, items, dashed }: { size: number; duration: number; items: { I: LucideIcon; a: number }[]; dashed?: boolean }) {
-  const r = size / 2;
-  return (
-    <div
-      className={`absolute left-1/2 top-1/2 rounded-full border ${dashed ? "border-dashed border-[#3b82f6]/25" : "border-white/[0.07]"}`}
-      style={{ width: size, height: size, marginLeft: -r, marginTop: -r }}
-    >
-      <div className="absolute inset-0 animate-[wg-orbit_linear_infinite]" style={{ animationDuration: `${duration}s` }}>
-        {items.map(({ I, a }) => (
-          <span key={a} className="absolute left-1/2 top-1/2" style={{ transform: `rotate(${a}deg) translateX(${r}px) rotate(${-a}deg)` }}>
-            <span
-              className="-ml-[22px] -mt-[22px] w-11 h-11 rounded-[13px] flex items-center justify-center bg-[linear-gradient(160deg,#1b2433,#0e121a)] border border-[#3b82f6]/30 text-[#7fb0ff] shadow-[0_10px_30px_-10px_rgba(59,130,246,0.7)] animate-[wg-orbit-rev_linear_infinite]"
-              style={{ animationDuration: `${duration}s`, display: "flex" }}
-            >
-              <I className="w-5 h-5" />
-            </span>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** Lado esquerdo do login/cadastro da plataforma: órbita animada + feed de vendas chegando. */
 export function AuthShowcase() {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => setTick((t) => t + 1), 2800);
-    return () => window.clearInterval(id);
-  }, []);
-  const feed = [0, 1, 2].map((k) => ({ ...FEED[(tick + k) % FEED.length], key: tick + k }));
-
   return (
-    <section className="hidden lg:flex flex-col justify-center min-w-0">
-      <span className="self-start inline-flex items-center gap-2 h-8 px-3 rounded-full bg-[#3b82f6]/10 border border-[#3b82f6]/25 text-[12.5px] font-semibold text-[#9cc2ff]">
-        <Zap className="w-3.5 h-3.5" /> SaaS de vendas no Telegram
-      </span>
-      <h2 className="mt-5 text-[42px] xl:text-[50px] leading-[1.04] font-extrabold tracking-tight">
-        Venda no Telegram
-        <br />
-        no <span className="text-[#3b82f6]">piloto automático</span>.
-      </h2>
-      <p className="mt-4 max-w-[460px] text-[15px] text-zinc-400 leading-relaxed">PIX aprovado, acesso liberado e assinatura renovada sozinhos. Você só acompanha as vendas chegando.</p>
+    <section className="relative isolate hidden lg:flex flex-col overflow-hidden rounded-[16px] border border-white/[0.07] bg-[#0a0d14] px-10 xl:px-14 pt-10 pb-9 [@media(max-height:820px)]:pt-8 [@media(max-height:820px)]:pb-7 lg:sticky lg:top-3 lg:h-[calc(100dvh-24px)]">
+      {/* Fundo: um único brilho azul e pontos que somem nas bordas */}
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute inset-0 bg-[radial-gradient(70%_55%_at_70%_58%,rgba(59,130,246,0.26),transparent_70%)]" />
+        <div className="absolute inset-0 opacity-50 [background-image:radial-gradient(rgba(255,255,255,.22)_.8px,transparent_1px)] [background-size:9px_9px] [mask-image:radial-gradient(60%_55%_at_70%_58%,#000,transparent)]" />
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#93c5fd]/60 to-transparent" />
+      </div>
 
-      {/* Sistema orbital + feed */}
-      <div className="relative mt-6 h-[360px] [@media(max-height:860px)]:h-[300px] [@media(max-height:860px)]:mt-4">
-        <div className="absolute left-[160px] top-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] [@media(max-height:860px)]:scale-[0.8]">
-          <div className="absolute inset-[22%] rounded-full bg-[radial-gradient(closest-side,rgba(59,130,246,0.35),transparent)] animate-[wg-glow_5s_ease-in-out_infinite]" />
-          <Orbit size={210} duration={26} items={INNER} dashed />
-          <Orbit size={360} duration={48} items={OUTER} />
-          <div className="absolute left-1/2 top-1/2 -ml-[38px] -mt-[38px] w-[76px] h-[76px] rounded-[22px] bg-[linear-gradient(160deg,#1d2a40,#0c111b)] border border-[#3b82f6]/40 flex items-center justify-center shadow-[0_0_0_8px_rgba(59,130,246,0.06),0_20px_50px_-12px_rgba(59,130,246,0.8)]">
-            <Image src="/logo-webgran-icon.png" alt="" width={44} height={44} className="w-11 h-11 object-contain" />
+      <a href="/" className="flex items-center gap-2.5 self-start">
+        <Image src="/logo-webgran-icon.png" alt="" width={32} height={32} priority className="w-8 h-8 object-contain" />
+        <span className="text-[18px] font-extrabold tracking-tight text-white">WebGran</span>
+      </a>
+
+      <div className="mt-[clamp(28px,6vh,64px)] max-w-[520px]">
+        <h2 className="wg-auth-in text-balance text-[40px] xl:text-[46px] [@media(max-height:820px)]:text-[34px] leading-[1.05] font-bold tracking-[-0.025em] text-white" style={step(0)}>
+          Seu bot vende.
+          <br />
+          <span className="text-zinc-500">Você só acompanha.</span>
+        </h2>
+        <p className="wg-auth-in mt-4 max-w-[420px] text-[15px] leading-relaxed text-zinc-400" style={step(60)}>
+          Pix aprovado, acesso liberado e assinatura renovada sozinhos, direto no Telegram.
+        </p>
+      </div>
+
+      {/* A venda acontecendo (só ilustração) */}
+      <div aria-hidden className="relative flex-1 min-h-[390px] mt-8 origin-top-left [@media(max-height:820px)]:mt-5 [@media(max-height:820px)]:min-h-[330px] [@media(max-height:820px)]:scale-[0.82] [@media(min-height:1000px)]:scale-[1.12]">
+        <div className="wg-auth-in absolute left-[4%] top-0 w-[310px] rounded-[16px] border border-white/[0.1] bg-[#0e1220] shadow-[0_40px_80px_-30px_rgba(0,0,0,.95)] overflow-hidden" style={step(120)}>
+          <div className="flex items-center gap-2.5 border-b border-white/[0.07] px-4 py-3">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-[#60a5fa] to-[#1d4ed8] text-[12px] font-bold text-white">L</span>
+            <span className="leading-tight">
+              <span className="block text-[13px] font-semibold text-white">Sua Loja</span>
+              <span className="block text-[11px] text-[#7fb0ff]">bot</span>
+            </span>
+          </div>
+          <div className="space-y-2 p-3 text-[12.5px]">
+            <div className="wg-auth-in max-w-[86%] overflow-hidden rounded-[12px] rounded-tl-[4px] bg-[#182033]" style={step(320)}>
+              <div className="h-[74px] bg-[linear-gradient(135deg,#1e3a8a,#3b82f6_60%,#93c5fd)]" />
+              <div className="px-3 py-2.5">
+                <p className="font-semibold text-white">Pacote VIP · 30 dias</p>
+                <p className="mt-0.5 text-zinc-400">R$ 29,90 no Pix</p>
+              </div>
+              <div className="border-t border-white/[0.06] py-2 text-center font-semibold text-[#7fb0ff]">Pagar via Pix</div>
+            </div>
+            <div className="wg-auth-in ml-auto w-fit rounded-[12px] rounded-tr-[4px] bg-[#2563eb] px-3 py-2 text-white" style={step(900)}>
+              Paguei ✅
+            </div>
+            <div className="wg-auth-in max-w-[86%] rounded-[12px] rounded-tl-[4px] bg-[#182033] px-3 py-2.5 text-zinc-200" style={step(1350)}>
+              <p className="flex items-center gap-1.5 font-semibold text-white"><CheckCircle2 className="h-4 w-4 text-[#60a5fa]" /> Pagamento aprovado</p>
+              <p className="mt-0.5 text-zinc-400">Seu acesso já está liberado.</p>
+              <div className="mt-2 rounded-[7px] bg-white/[0.06] py-1.5 text-center font-semibold text-[#7fb0ff]">Entrar no grupo VIP</div>
+            </div>
           </div>
         </div>
 
-        <ul className="absolute z-10 right-0 xl:right-4 top-1/2 -translate-y-1/2 w-[260px] space-y-2.5" aria-hidden>
-          {feed.map((n, i) => (
-            <li
-              key={n.key}
-              className={`flex items-center gap-3 rounded-[14px] border border-white/[0.08] bg-[#0d1017] px-3.5 py-3 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.9)] animate-[wg-rise_.5s_ease-out] transition-opacity duration-500 ${
-                i === 0 ? "opacity-100" : i === 1 ? "opacity-[0.88]" : "opacity-[0.72]"
-              }`}
-            >
-              <span className="w-9 h-9 rounded-full bg-[#3b82f6]/15 text-[#3b82f6] flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-[18px] h-[18px]" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold truncate">{n.t}</span>
-                <span className="block text-[11.5px] text-zinc-500 truncate">{n.s}</span>
-              </span>
-              <span className="text-[12px] font-semibold tabular-nums text-zinc-200 shrink-0">{n.v}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="wg-auth-in absolute left-[calc(4%+272px)] top-[268px] w-[244px] rounded-[14px] border border-white/[0.1] bg-[#0f131c]/95 p-4 backdrop-blur-md shadow-[0_30px_70px_-24px_rgba(0,0,0,.95),0_0_0_1px_rgba(59,130,246,.08)]" style={step(1750)}>
+          <p className="text-[12px] text-zinc-500">Vendas hoje</p>
+          <p className="mt-1 text-[26px] font-semibold leading-none tracking-tight tabular-nums text-white">R$ 1.278,80</p>
+          <div className="mt-3 flex h-[42px] items-end gap-[5px]">
+            {[38, 52, 30, 64, 48, 72, 58, 86, 100].map((h, i) => (
+              <span key={i} className={`flex-1 rounded-[2px] ${i === 8 ? "bg-[#3b82f6]" : "bg-white/[0.1]"}`} style={{ height: `${h}%` }} />
+            ))}
+          </div>
+          <p className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-2.5 text-[12px]">
+            <span className="text-zinc-400">Pacote VIP</span>
+            <span className="font-semibold tabular-nums text-[#93c5fd]">+ R$ 29,90</span>
+          </p>
+        </div>
       </div>
+
+      <ul aria-label="O que o WebGran faz" className="mt-6 [@media(max-height:820px)]:mt-3 [@media(max-height:820px)]:pt-4 grid grid-cols-3 gap-6 border-t border-white/[0.07] pt-6">
+        {POINTS.map(({ icon: I, t, s }) => (
+          <li key={t} className="flex items-start gap-3">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] border border-[#3b82f6]/25 bg-[#3b82f6]/10 text-[#7fb0ff]"><I className="h-4 w-4" /></span>
+            <span className="min-w-0">
+              <span className="block text-[13px] font-semibold text-zinc-100">{t}</span>
+              <span className="block text-[12px] text-zinc-500">{s}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
