@@ -1,0 +1,861 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowRight,
+  CheckCircle2,
+  FlaskConical,
+  Info,
+  KeyRound,
+  Link2,
+  Loader2,
+  LogOut,
+  Pencil,
+  Phone,
+  Plus,
+  Radio,
+  RefreshCw,
+  Search,
+  Send,
+  SkipForward,
+  Trash2,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import { Button, Card, ConfirmDialog, Switch, Toast } from "@/components/seller-v2";
+import SellerPageHeader from "@/components/layout/SellerPageHeader";
+import { DEFAULT_OPTIONS, previewRules, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
+import type { RepostRuleView, RepostState } from "@/lib/repost/service";
+import type { ChatOption } from "@/lib/repost/telegram-account";
+import {
+  confirmCodeAction,
+  confirmPasswordAction,
+  deleteRuleAction,
+  disconnectAction,
+  listChatsAction,
+  saveRuleAction,
+  sendCodeAction,
+  toggleRuleAction,
+} from "./actions";
+
+type ToastState = { type: "success" | "error"; message: string } | null;
+
+const field =
+  "h-10 w-full rounded-md border border-white/10 bg-white/[0.04] px-3 text-[13.5px] text-white placeholder:text-zinc-500 outline-none transition-colors focus:border-[#3b82f6]/60";
+const area =
+  "w-full rounded-md border border-white/10 bg-white/[0.04] px-3 py-2.5 text-[13.5px] leading-[1.5] text-white placeholder:text-zinc-500 outline-none transition-colors focus:border-[#3b82f6]/60";
+const label = "mb-1.5 block text-[12.5px] font-medium text-zinc-300";
+const hint = "mt-1.5 text-[12px] leading-[1.45] text-zinc-500";
+
+/** "há 3 min" só depois de montar (evita diferença entre servidor e navegador) */
+function Ago({ iso }: { iso: string | null }) {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    const tick = () => setText(ago(iso));
+    tick();
+    const t = setInterval(tick, 30_000);
+    return () => clearInterval(t);
+  }, [iso]);
+  return <span suppressHydrationWarning>{text}</span>;
+}
+
+function ago(iso: string | null) {
+  if (!iso) return "nunca";
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return "agora";
+  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
+  return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+const linesToList = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
+
+function SectionTitle({ icon, title, desc, right }: { icon: React.ReactNode; title: string; desc?: string; right?: React.ReactNode }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <div className="flex items-start gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#3b82f6]/25 bg-[#3b82f6]/10 text-[#60a5fa]">{icon}</span>
+        <div>
+          <h2 className="text-[15px] font-semibold text-white">{title}</h2>
+          {desc && <p className="mt-0.5 text-[12.5px] leading-[1.45] text-zinc-400">{desc}</p>}
+        </div>
+      </div>
+      {right}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Conta do Telegram
+// ─────────────────────────────────────────────────────────────────────────────
+function AccountCard({ state, onToast }: { state: RepostState; onToast: (t: ToastState) => void }) {
+  const router = useRouter();
+  const acc = state.account;
+  const initialStep = acc?.status === "code_sent" ? "code" : acc?.status === "password" ? "password" : "phone";
+  const [step, setStep] = useState<"phone" | "code" | "password">(initialStep);
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false);
+  const connected = acc?.status === "active";
+
+  const go = async (fn: () => Promise<{ ok: boolean; error?: string; needPassword?: boolean }>) => {
+    setBusy(true);
+    const res = await fn();
+    setBusy(false);
+    return res;
+  };
+
+  const sendCode = async () => {
+    const res = await go(() => sendCodeAction(phone));
+    if (!res.ok) return onToast({ type: "error", message: res.error || "Não foi possível enviar o código." });
+    setStep("code");
+    onToast({ type: "success", message: "Código enviado no seu Telegram." });
+  };
+  const sendConfirm = async () => {
+    const res = await go(() => confirmCodeAction(code));
+    if (res.needPassword) return setStep("password");
+    if (!res.ok) return onToast({ type: "error", message: res.error || "Código errado." });
+    onToast({ type: "success", message: "Conta conectada." });
+    router.refresh();
+  };
+  const sendPassword = async () => {
+    const res = await go(() => confirmPasswordAction(password));
+    if (!res.ok) return onToast({ type: "error", message: res.error || "Senha errada." });
+    setPassword("");
+    onToast({ type: "success", message: "Conta conectada." });
+    router.refresh();
+  };
+
+  return (
+    <Card padding="lg">
+      <SectionTitle
+        icon={<Phone className="h-[18px] w-[18px]" />}
+        title="Conta do Telegram"
+        desc="O repost usa a sua conta pessoal: ela lê o canal de origem (mesmo que não seja seu) e posta nos destinos."
+      />
+
+      {connected ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.08] bg-white/[0.02] p-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-md bg-[#3b82f6]/15 text-[15px] font-bold text-[#60a5fa]">
+              {(acc?.name || "?").slice(0, 1).toUpperCase()}
+            </span>
+            <div>
+              <p className="text-[14px] font-semibold text-white">{acc?.name || "Conta conectada"}</p>
+              <p className="text-[12.5px] text-zinc-400">
+                {acc?.username ? `@${acc.username} · ` : ""}
+                {acc?.phone}
+              </p>
+            </div>
+            <span className="ml-1 inline-flex items-center gap-1.5 rounded-md border border-[#3b82f6]/30 bg-[#3b82f6]/10 px-2 py-0.5 text-[11.5px] font-semibold text-[#60a5fa]">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Conectada
+            </span>
+          </div>
+          <Button variant="ghost" size="sm" leftIcon={<LogOut className="h-4 w-4" />} onClick={() => setConfirmOut(true)}>
+            Desconectar
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {(acc?.status === "expired" || acc?.status === "disconnected") && (
+            <div className="flex gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-[12.5px] text-amber-200">
+              <TriangleAlert className="h-4 w-4 shrink-0" />
+              {acc.status === "expired"
+                ? "A sessão foi encerrada no Telegram. Conecte de novo para as regras voltarem a funcionar."
+                : "Conta desconectada. Suas regras continuam salvas, desligadas."}
+            </div>
+          )}
+
+          <ol className="flex flex-wrap gap-2 text-[12px]">
+            {(["phone", "code", "password"] as const).map((s, i) => (
+              <li
+                key={s}
+                className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 ${
+                  step === s ? "border-[#3b82f6]/40 bg-[#3b82f6]/10 text-[#93c5fd]" : "border-white/[0.08] text-zinc-500"
+                }`}
+              >
+                <b>{i + 1}</b> {s === "phone" ? "Número" : s === "code" ? "Código" : "Senha (se tiver)"}
+              </li>
+            ))}
+          </ol>
+
+          {step === "phone" && (
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,320px)_auto] sm:items-end">
+              <div>
+                <label className={label} htmlFor="rp-phone">Número do Telegram</label>
+                <input id="rp-phone" className={field} inputMode="tel" placeholder="+55 11 99999-9999" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </div>
+              <Button onClick={sendCode} isLoading={busy} disabled={busy || phone.replace(/\D/g, "").length < 10} leftIcon={<Send className="h-4 w-4" />}>
+                Enviar código
+              </Button>
+            </div>
+          )}
+
+          {step === "code" && (
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,320px)_auto_auto] sm:items-end">
+              <div>
+                <label className={label} htmlFor="rp-code">Código que chegou no Telegram</label>
+                <input id="rp-code" className={field} inputMode="numeric" autoComplete="one-time-code" placeholder="12345" value={code} onChange={(e) => setCode(e.target.value)} />
+              </div>
+              <Button onClick={sendConfirm} isLoading={busy} disabled={busy || code.replace(/\D/g, "").length < 5}>
+                Confirmar
+              </Button>
+              <Button variant="ghost" onClick={() => setStep("phone")} disabled={busy}>
+                Trocar número
+              </Button>
+            </div>
+          )}
+
+          {step === "password" && (
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,320px)_auto] sm:items-end">
+              <div>
+                <label className={label} htmlFor="rp-pass">Senha de duas etapas</label>
+                <input id="rp-pass" type="password" autoComplete="current-password" className={field} value={password} onChange={(e) => setPassword(e.target.value)} />
+              </div>
+              <Button onClick={sendPassword} isLoading={busy} disabled={busy || !password} leftIcon={<KeyRound className="h-4 w-4" />}>
+                Entrar
+              </Button>
+            </div>
+          )}
+
+          <p className="flex gap-2 text-[12px] leading-[1.5] text-zinc-500">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            O acesso fica guardado criptografado e você pode desconectar quando quiser (também em Telegram → Configurações → Dispositivos). Prefira uma conta
+            secundária: o Telegram pode limitar contas que repostam muito.
+          </p>
+        </div>
+      )}
+
+      <ConfirmDialog
+        isOpen={confirmOut}
+        onClose={() => setConfirmOut(false)}
+        onConfirm={async () => {
+          const res = await disconnectAction();
+          setConfirmOut(false);
+          if (!res.ok) return onToast({ type: "error", message: res.error || "Não foi possível desconectar." });
+          setStep("phone");
+          onToast({ type: "success", message: "Conta desconectada. As regras ficaram salvas, desligadas." });
+          router.refresh();
+        }}
+        title="Desconectar a conta?"
+        description="O repost para na hora e todas as regras são desligadas (ficam salvas). A sessão também é encerrada no Telegram."
+        confirmLabel="Desconectar"
+        variant="danger"
+      />
+    </Card>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Escolha de canais
+// ─────────────────────────────────────────────────────────────────────────────
+function ChatPicker({
+  chats,
+  mode,
+  selected,
+  onChange,
+  exclude,
+}: {
+  chats: ChatOption[];
+  mode: "one" | "many";
+  selected: RepostChat[];
+  onChange: (v: RepostChat[]) => void;
+  exclude?: string;
+}) {
+  const [q, setQ] = useState("");
+  const ids = new Set(selected.map((s) => s.id));
+  const list = chats
+    .filter((c) => (mode === "many" ? c.canPost : true) && c.id !== exclude)
+    .filter((c) => !q || c.title.toLowerCase().includes(q.toLowerCase()) || (c.username || "").toLowerCase().includes(q.toLowerCase().replace(/^@/, "")));
+  const hidden = mode === "many" ? chats.filter((c) => !c.canPost).length : 0;
+
+  const toggle = (c: ChatOption) => {
+    const plain: RepostChat = { id: c.id, accessHash: c.accessHash, kind: c.kind, title: c.title, username: c.username };
+    if (mode === "one") return onChange([plain]);
+    onChange(ids.has(c.id) ? selected.filter((s) => s.id !== c.id) : [...selected, plain]);
+  };
+
+  return (
+    <div className="rounded-md border border-white/10 bg-black/20">
+      <div className="flex items-center gap-2 border-b border-white/[0.06] px-3">
+        <Search className="h-4 w-4 text-zinc-500" />
+        <input className="h-10 flex-1 bg-transparent text-[13.5px] text-white placeholder:text-zinc-500 outline-none" placeholder="Buscar canal ou grupo" value={q} onChange={(e) => setQ(e.target.value)} />
+        {mode === "many" && <span className="text-[12px] text-zinc-400">{selected.length} escolhido{selected.length === 1 ? "" : "s"}</span>}
+      </div>
+      <ul className="max-h-[260px] overflow-y-auto p-1.5">
+        {list.length === 0 && <li className="px-3 py-6 text-center text-[12.5px] text-zinc-500">Nada encontrado.</li>}
+        {list.map((c) => {
+          const on = ids.has(c.id);
+          return (
+            <li key={c.id}>
+              <button
+                type="button"
+                onClick={() => toggle(c)}
+                className={`flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors ${on ? "bg-[#3b82f6]/12" : "hover:bg-white/[0.04]"}`}
+              >
+                <span
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center border ${mode === "one" ? "rounded-full" : "rounded-[4px]"} ${
+                    on ? "border-[#3b82f6] bg-[#3b82f6]" : "border-white/25"
+                  }`}
+                >
+                  {on && <span className={`${mode === "one" ? "h-1.5 w-1.5 rounded-full" : "h-2 w-2 rounded-[2px]"} bg-white`} />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13.5px] text-white">{c.title}</span>
+                  <span className="block truncate text-[11.5px] text-zinc-500">
+                    {c.type}
+                    {c.username ? ` · @${c.username}` : ""}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {hidden > 0 && <p className="border-t border-white/[0.06] px-3 py-2 text-[11.5px] text-zinc-500">{hidden} canais escondidos: a conta não pode postar neles.</p>}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Editor de regra
+// ─────────────────────────────────────────────────────────────────────────────
+type Draft = { id?: string; name: string; source: RepostChat[]; dests: RepostChat[]; options: RepostOptions; active: boolean };
+
+function RuleEditor({
+  initial,
+  chats,
+  loadingChats,
+  onReloadChats,
+  onClose,
+  onToast,
+}: {
+  initial: Draft;
+  chats: ChatOption[] | null;
+  loadingChats: boolean;
+  onReloadChats: () => void;
+  onClose: () => void;
+  onToast: (t: ToastState) => void;
+}) {
+  const router = useRouter();
+  const [d, setD] = useState<Draft>(initial);
+  const [excl, setExcl] = useState(initial.options.excludeTerms.join("\n"));
+  const [rmLines, setRmLines] = useState(initial.options.removeLines.join("\n"));
+  const [sample, setSample] = useState("");
+  const [saving, setSaving] = useState(false);
+  const o = d.options;
+  const setO = (patch: Partial<RepostOptions>) => setD((p) => ({ ...p, options: { ...p.options, ...patch } }));
+  const fullOptions = useMemo<RepostOptions>(() => ({ ...o, excludeTerms: linesToList(excl), removeLines: linesToList(rmLines) }), [o, excl, rmLines]);
+  const test = useMemo(() => (sample.trim() ? previewRules(fullOptions, sample) : null), [fullOptions, sample]);
+
+  const save = async () => {
+    if (!d.source[0]) return onToast({ type: "error", message: "Escolha o canal de origem." });
+    if (!d.dests.length) return onToast({ type: "error", message: "Escolha pelo menos um destino." });
+    if (!o.photos && !o.videos && !o.documents && !o.text) return onToast({ type: "error", message: "Marque pelo menos um tipo de post." });
+    setSaving(true);
+    const res = await saveRuleAction({ id: d.id, name: d.name, source: d.source[0], dests: d.dests, options: fullOptions, active: d.active });
+    setSaving(false);
+    if (!res.ok) return onToast({ type: "error", message: res.error || "Não foi possível salvar." });
+    onToast({ type: "success", message: d.active ? "Regra salva e ligada. Os próximos posts da origem já saem nos destinos." : "Regra salva." });
+    onClose();
+    router.refresh();
+  };
+
+  const types: { key: keyof RepostOptions; label: string }[] = [
+    { key: "photos", label: "Fotos" },
+    { key: "videos", label: "Vídeos" },
+    { key: "documents", label: "Arquivos" },
+    { key: "text", label: "Só texto" },
+  ];
+
+  return (
+    <Card padding="lg" className="space-y-7 ring-1 ring-[#3b82f6]/30">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[16px] font-semibold text-white">{d.id ? "Editar regra" : "Nova regra de repost"}</h2>
+        <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white">
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div className="max-w-[420px]">
+        <label className={label} htmlFor="rp-name">Nome da regra</label>
+        <input id="rp-name" className={field} placeholder="Ex.: Canal da mentora → meus canais" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
+      </div>
+
+      {/* Rota */}
+      <section>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[14px] font-semibold text-white">Rota</h3>
+          <Button variant="ghost" size="sm" onClick={onReloadChats} disabled={loadingChats} leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${loadingChats ? "animate-spin" : ""}`} />}>
+            Atualizar lista
+          </Button>
+        </div>
+        {!chats ? (
+          <div className="flex items-center gap-2 rounded-md border border-white/[0.08] p-5 text-[13px] text-zinc-400">
+            <Loader2 className="h-4 w-4 animate-spin" /> Buscando os canais e grupos da sua conta…
+          </div>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-start">
+            <div>
+              <p className={label}>De onde pegar (origem)</p>
+              <ChatPicker chats={chats} mode="one" selected={d.source} onChange={(v) => setD({ ...d, source: v, dests: d.dests.filter((x) => x.id !== v[0]?.id) })} />
+              <p className={hint}>Qualquer canal ou grupo que a conta segue.</p>
+            </div>
+            <ArrowRight className="mx-auto hidden h-5 w-5 text-[#60a5fa] lg:mt-24 lg:block" />
+            <div>
+              <p className={label}>Para onde enviar (destinos)</p>
+              <ChatPicker chats={chats} mode="many" selected={d.dests} onChange={(v) => setD({ ...d, dests: v })} exclude={d.source[0]?.id} />
+              <p className={hint}>Quantos quiser. A conta precisa poder postar neles.</p>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Tipos */}
+      <section>
+        <h3 className="mb-3 text-[14px] font-semibold text-white">O que repostar</h3>
+        <div className="flex flex-wrap gap-2">
+          {types.map((t) => {
+            const on = Boolean(o[t.key]);
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setO({ [t.key]: !on } as Partial<RepostOptions>)}
+                className={`h-9 rounded-md border px-3.5 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] ${
+                  on ? "border-[#3b82f6]/50 bg-[#3b82f6]/15 text-[#bfdbfe]" : "border-white/10 text-zinc-400 hover:text-white"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className={hint}>Álbuns (várias fotos ou vídeos juntos) saem agrupados. Nunca aparece &quot;encaminhado de&quot;.</p>
+      </section>
+
+      {/* Filtro e trocas */}
+      <section className="grid gap-6 xl:grid-cols-2">
+        <div className="space-y-5">
+          <h3 className="text-[14px] font-semibold text-white">Filtro e trocas na legenda</h3>
+          <div>
+            <label className={label} htmlFor="rp-excl">Pular posts que contenham</label>
+            <textarea id="rp-excl" rows={3} className={area} placeholder={"PIX\nCOMPRE NO"} value={excl} onChange={(e) => setExcl(e.target.value)} />
+            <div className="mt-2 flex items-center gap-2 text-[12.5px] text-zinc-400">
+              {(["any", "all"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setO({ excludeMode: m })}
+                  className={`h-7 rounded-md border px-2.5 transition-colors ${o.excludeMode === m ? "border-[#3b82f6]/50 bg-[#3b82f6]/15 text-[#bfdbfe]" : "border-white/10 hover:text-white"}`}
+                >
+                  {m === "any" ? "Basta 1 termo" : "Precisa ter todos"}
+                </button>
+              ))}
+              <span>· um por linha</span>
+            </div>
+          </div>
+
+          <div>
+            <p className={label}>Trocar textos</p>
+            <div className="space-y-2">
+              {o.replacements.map((r, i) => (
+                <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-2">
+                  <input
+                    className={field}
+                    placeholder="De (ex.: chave Pix dela)"
+                    value={r.from}
+                    onChange={(e) => setO({ replacements: o.replacements.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)) })}
+                  />
+                  <ArrowRight className="h-4 w-4 text-zinc-500" />
+                  <input
+                    className={field}
+                    placeholder="Para (a sua)"
+                    value={r.to}
+                    onChange={(e) => setO({ replacements: o.replacements.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)) })}
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remover troca"
+                    onClick={() => setO({ replacements: o.replacements.filter((_, j) => j !== i) })}
+                    className="rounded-md p-2 text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-red-300"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+              <Button variant="outline" size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => setO({ replacements: [...o.replacements, { from: "", to: "" }] })}>
+                Adicionar troca
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={label} htmlFor="rp-links">Todo link vira</label>
+              <input id="rp-links" className={field} placeholder="https://t.me/seucanal" value={o.allLinksTo} onChange={(e) => setO({ allLinksTo: e.target.value })} />
+            </div>
+            <div>
+              <label className={label} htmlFor="rp-at">Todo @ vira</label>
+              <input id="rp-at" className={field} placeholder="@seucanal" value={o.allMentionsTo} onChange={(e) => setO({ allMentionsTo: e.target.value })} />
+            </div>
+          </div>
+          <p className={`${hint} -mt-3`}>Vazio = não mexe. Vale também para links escondidos no texto.</p>
+
+          <div>
+            <label className={label} htmlFor="rp-rm">Apagar linhas que tenham</label>
+            <textarea id="rp-rm" rows={2} className={area} placeholder={"suporte\nwhatsapp"} value={rmLines} onChange={(e) => setRmLines(e.target.value)} />
+          </div>
+
+          <div>
+            <p className={label}>Mensagem padrão</p>
+            <div className="mb-2 flex flex-wrap gap-2">
+              {(
+                [
+                  ["off", "Desligada"],
+                  ["append", "No fim"],
+                  ["prepend", "No início"],
+                  ["replace", "Trocar a legenda toda"],
+                ] as const
+              ).map(([m, l]) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setO({ footerMode: m })}
+                  className={`h-8 rounded-md border px-3 text-[12.5px] transition-colors ${o.footerMode === m ? "border-[#3b82f6]/50 bg-[#3b82f6]/15 text-[#bfdbfe]" : "border-white/10 text-zinc-400 hover:text-white"}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+            {o.footerMode !== "off" && (
+              <textarea rows={3} className={area} placeholder="🔥 Entre no meu VIP: t.me/seubot" value={o.footerText} onChange={(e) => setO({ footerText: e.target.value })} />
+            )}
+          </div>
+        </div>
+
+        {/* Testar */}
+        <div className="flex flex-col rounded-md border border-white/[0.08] bg-white/[0.02] p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <FlaskConical className="h-4 w-4 text-[#60a5fa]" />
+            <h3 className="text-[14px] font-semibold text-white">Testar regras</h3>
+          </div>
+          <label className={label} htmlFor="rp-sample">Cole uma legenda da origem</label>
+          <textarea id="rp-sample" rows={6} className={area} placeholder="Cole aqui um texto de post do canal de origem…" value={sample} onChange={(e) => setSample(e.target.value)} />
+          <p className={`${label} mt-4`}>Como sai nos destinos</p>
+          <div className="min-h-[120px] flex-1 rounded-md border border-white/[0.06] bg-black/30 p-3 text-[13.5px] leading-[1.5]">
+            {!test ? (
+              <span className="text-zinc-500">A prévia aparece aqui.</span>
+            ) : test.skipped ? (
+              <span className="flex items-center gap-2 text-amber-300">
+                <SkipForward className="h-4 w-4" /> Este post seria pulado (tem &quot;{test.skipped}&quot;).
+              </span>
+            ) : (
+              <p className="whitespace-pre-wrap break-words text-white">{test.result || <span className="text-zinc-500">(sem legenda)</span>}</p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Ritmo */}
+      <section className="max-w-[420px]">
+        <label className={label} htmlFor="rp-delay">Intervalo entre um destino e outro</label>
+        <div className="flex items-center gap-2 text-[13px] text-zinc-300">
+          <input
+            id="rp-delay"
+            type="number"
+            min={1}
+            max={30}
+            className={`${field} w-24`}
+            value={o.delaySec}
+            onChange={(e) => setO({ delaySec: Math.min(30, Math.max(1, Math.round(Number(e.target.value) || 1))) })}
+          />
+          segundos
+        </div>
+        <p className={hint}>Um respiro entre os envios evita o limite do Telegram. Com muitos destinos, use 2 a 5 s.</p>
+      </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] pt-5">
+        <Switch checked={d.active} onChange={(v) => setD({ ...d, active: v })} label="Ligar ao salvar" description="Começa pelos próximos posts da origem." />
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={onClose} disabled={saving}>
+            Cancelar
+          </Button>
+          <Button onClick={save} isLoading={saving} disabled={saving} leftIcon={<CheckCircle2 className="h-4 w-4" />}>
+            Salvar regra
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Regra salva
+// ─────────────────────────────────────────────────────────────────────────────
+function RuleRow({ rule, canRun, onEdit, onToast }: { rule: RepostRuleView; canRun: boolean; onEdit: () => void; onToast: (t: ToastState) => void }) {
+  const router = useRouter();
+  const [active, setActive] = useState(rule.active);
+  const [confirmDel, setConfirmDel] = useState(false);
+
+  const toggle = async (v: boolean) => {
+    if (v && !canRun) return onToast({ type: "error", message: "Conecte a conta do Telegram primeiro." });
+    setActive(v);
+    const res = await toggleRuleAction(rule.id, v);
+    if (!res.ok) {
+      setActive(!v);
+      return onToast({ type: "error", message: res.error || "Não foi possível mudar." });
+    }
+    router.refresh();
+  };
+
+  return (
+    <div className={`rounded-md border p-4 transition-colors ${active ? "border-[#3b82f6]/25 bg-[#3b82f6]/[0.04]" : "border-white/[0.08] bg-white/[0.02]"}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            {active && (
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#3b82f6] opacity-60 motion-reduce:hidden" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#3b82f6]" />
+              </span>
+            )}
+            <p className="truncate text-[14.5px] font-semibold text-white">{rule.name}</p>
+          </div>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12.5px] text-zinc-400">
+            <span className="text-zinc-200">{rule.source.title}</span>
+            <ArrowRight className="h-3.5 w-3.5 text-[#60a5fa]" />
+            {rule.dests.length === 1 ? rule.dests[0].title : `${rule.dests.length} destinos`}
+          </p>
+        </div>
+        <div className="flex items-center gap-1">
+          <Switch checked={active} onChange={toggle} />
+          <button type="button" aria-label="Editar regra" onClick={onEdit} className="rounded-md p-2 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white">
+            <Pencil className="h-4 w-4" />
+          </button>
+          <button type="button" aria-label="Apagar regra" onClick={() => setConfirmDel(true)} className="rounded-md p-2 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-red-300">
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-zinc-400">
+        <span>
+          <b className="text-white">{rule.sentCount}</b> repostados
+        </span>
+        <span>
+          <b className="text-white">{rule.skippedCount}</b> pulados
+        </span>
+        {rule.errorCount > 0 && (
+          <span>
+            <b className="text-red-300">{rule.errorCount}</b> com erro
+          </span>
+        )}
+        <span>Último: <Ago iso={rule.lastRunAt} /></span>
+      </div>
+      {rule.lastError && (
+        <p className="mt-2 flex gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.07] px-2.5 py-1.5 text-[12px] text-amber-200">
+          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {rule.lastError}
+        </p>
+      )}
+
+      <ConfirmDialog
+        isOpen={confirmDel}
+        onClose={() => setConfirmDel(false)}
+        onConfirm={async () => {
+          const res = await deleteRuleAction(rule.id);
+          setConfirmDel(false);
+          if (!res.ok) return onToast({ type: "error", message: res.error || "Não foi possível apagar." });
+          router.refresh();
+        }}
+        title="Apagar esta regra?"
+        description={`"${rule.name}" para de repostar e o histórico dela é apagado. Os posts que já saíram continuam nos destinos.`}
+        confirmLabel="Apagar"
+        variant="danger"
+      />
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Página
+// ─────────────────────────────────────────────────────────────────────────────
+export default function RepostClient({ state, initialChats = null }: { state: RepostState; initialChats?: ChatOption[] | null }) {
+  const [toast, setToast] = useState<ToastState>(null);
+  const [editing, setEditing] = useState<Draft | null>(null);
+  const [chats, setChats] = useState<ChatOption[] | null>(initialChats);
+  const [loadingChats, setLoadingChats] = useState(false);
+  const connected = state.account?.status === "active";
+  const ruleNames = new Map(state.rules.map((r) => [r.id, r.name]));
+  const activeCount = state.rules.filter((r) => r.active).length;
+
+  const loadChats = async () => {
+    setLoadingChats(true);
+    const res = await listChatsAction();
+    setLoadingChats(false);
+    if (!res.ok) return setToast({ type: "error", message: res.error || "Não foi possível buscar seus canais." });
+    setChats(res.chats || []);
+  };
+
+  const open = (rule?: RepostRuleView) => {
+    if (!connected) return setToast({ type: "error", message: "Conecte a conta do Telegram primeiro." });
+    setEditing(
+      rule
+        ? { id: rule.id, name: rule.name, source: [rule.source], dests: rule.dests, options: rule.options, active: rule.active }
+        : { name: "", source: [], dests: [], options: { ...DEFAULT_OPTIONS }, active: true },
+    );
+    if (!chats && !loadingChats) void loadChats();
+    requestAnimationFrame(() => document.getElementById("rp-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
+  return (
+    <div className="w-full space-y-6 pb-28">
+      <SellerPageHeader
+        title="Repost"
+        subtitle="Pega cada post novo de um canal e reposta na hora nos seus canais e grupos, 24 horas por dia, sem aparecer “encaminhado de”."
+        badge={
+          <span className="inline-flex items-center rounded-md border border-[#3b82f6]/30 bg-[#3b82f6]/10 px-2 py-0.5 text-[11px] font-semibold text-[#60a5fa]">
+            Automações · em teste
+          </span>
+        }
+        actions={
+          <Button onClick={() => open()} disabled={!state.ready} leftIcon={<Plus className="h-4 w-4" />}>
+            Nova regra
+          </Button>
+        }
+      />
+
+      {!state.ready && (
+        <div className="flex gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-[13px] text-amber-200">
+          <Info className="h-5 w-5 shrink-0" />
+          <span>
+            Falta rodar a migração <b>0053_repost.sql</b> no banco para usar o Repost.
+          </span>
+        </div>
+      )}
+      {state.ready && !state.configured && (
+        <div className="flex gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-[13px] text-amber-200">
+          <Info className="h-5 w-5 shrink-0" />
+          <span>
+            Falta configurar o <b>TELEGRAM_API_ID</b> e o <b>TELEGRAM_API_HASH</b> da plataforma (criados em my.telegram.org) para conectar contas.
+          </span>
+        </div>
+      )}
+
+      {/* Status do motor */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="flex items-center gap-3 rounded-md border border-white/[0.08] bg-white/[0.02] p-4">
+          <span className={`flex h-9 w-9 items-center justify-center rounded-md ${state.worker.online ? "bg-[#3b82f6]/15 text-[#60a5fa]" : "bg-white/[0.05] text-zinc-500"}`}>
+            <Radio className="h-[18px] w-[18px]" />
+          </span>
+          <div>
+            <p className="text-[13.5px] font-semibold text-white">{state.worker.online ? "Motor ligado" : "Motor desligado"}</p>
+            <p className="text-[12px] text-zinc-400">{state.worker.online ? "Escutando as origens ao vivo" : state.worker.seenAt ? <>Visto <Ago iso={state.worker.seenAt} /></> : "Ainda não foi iniciado"}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 rounded-md border border-white/[0.08] bg-white/[0.02] p-4">
+          <span className="flex h-9 w-9 items-center justify-center rounded-md bg-[#3b82f6]/15 text-[#60a5fa]">
+            <Link2 className="h-[18px] w-[18px]" />
+          </span>
+          <div>
+            <p className="text-[13.5px] font-semibold text-white">
+              {activeCount} {activeCount === 1 ? "regra ligada" : "regras ligadas"}
+            </p>
+            <p className="text-[12px] text-zinc-400">de {state.rules.length} criadas</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 rounded-md border border-white/[0.08] bg-white/[0.02] p-4">
+          <span className="flex h-9 w-9 items-center justify-center rounded-md bg-[#3b82f6]/15 text-[#60a5fa]">
+            <Send className="h-[18px] w-[18px]" />
+          </span>
+          <div>
+            <p className="text-[13.5px] font-semibold text-white">{state.rules.reduce((n, r) => n + r.sentCount, 0)} posts repostados</p>
+            <p className="text-[12px] text-zinc-400">somando todas as regras</p>
+          </div>
+        </div>
+      </div>
+
+      {state.ready && <AccountCard state={state} onToast={setToast} />}
+
+      {editing && (
+        <div id="rp-editor" className="scroll-mt-24">
+          <RuleEditor
+            key={editing.id || "new"}
+            initial={editing}
+            chats={chats}
+            loadingChats={loadingChats}
+            onReloadChats={loadChats}
+            onClose={() => setEditing(null)}
+            onToast={setToast}
+          />
+        </div>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <Card padding="lg">
+          <SectionTitle
+            icon={<RefreshCw className="h-[18px] w-[18px]" />}
+            title="Regras"
+            desc="Cada regra liga um canal de origem a quantos destinos você quiser."
+          />
+          {state.rules.length === 0 ? (
+            <div className="rounded-md border border-dashed border-white/10 p-8 text-center">
+              <p className="text-[14px] font-medium text-white">Nenhuma regra ainda</p>
+              <p className="mx-auto mt-1 max-w-[360px] text-[12.5px] text-zinc-400">
+                Conecte a conta, escolha o canal de origem e os destinos. Cada post novo sai na hora em todos eles.
+              </p>
+              <Button className="mt-4" size="sm" onClick={() => open()} disabled={!state.ready} leftIcon={<Plus className="h-3.5 w-3.5" />}>
+                Criar a primeira regra
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {state.rules.map((r) => (
+                <RuleRow key={`${r.id}-${r.active}`} rule={r} canRun={connected} onEdit={() => open(r)} onToast={setToast} />
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card padding="lg">
+          <SectionTitle icon={<Send className="h-[18px] w-[18px]" />} title="Últimos envios" />
+          {state.logs.length === 0 ? (
+            <p className="text-[12.5px] text-zinc-500">Os posts repostados aparecem aqui.</p>
+          ) : (
+            <ul className="-mx-1 max-h-[520px] space-y-1 overflow-y-auto">
+              {state.logs.map((l) => (
+                <li key={l.id} className="rounded-md px-1 py-2">
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
+                    <span
+                      className={`inline-flex items-center gap-1 font-semibold ${
+                        l.status === "sent" ? "text-[#60a5fa]" : l.status === "skipped" ? "text-zinc-400" : "text-red-300"
+                      }`}
+                    >
+                      {l.status === "sent" ? <CheckCircle2 className="h-3.5 w-3.5" /> : l.status === "skipped" ? <SkipForward className="h-3.5 w-3.5" /> : <TriangleAlert className="h-3.5 w-3.5" />}
+                      {l.status === "sent" ? `Repostado em ${l.destsOk}/${l.destsTotal}` : l.status === "skipped" ? "Pulado" : "Erro"}
+                    </span>
+                    <span className="text-zinc-500"><Ago iso={l.createdAt} /></span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[12.5px] text-zinc-300">{l.preview || "(sem legenda)"}</p>
+                  <p className="truncate text-[11.5px] text-zinc-500">
+                    {ruleNames.get(l.ruleId) || "Regra"}
+                    {l.detail ? ` · ${l.detail}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50">
+          <Toast type={toast.type} message={toast.message} onClose={() => setToast(null)} />
+        </div>
+      )}
+    </div>
+  );
+}

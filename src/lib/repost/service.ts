@@ -1,0 +1,141 @@
+import "server-only";
+import { and, desc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { repostAccounts, repostLogs, repostRules, repostWorkerHeartbeat } from "@/db/schema";
+import { normalizeOptions, type RepostChat, type RepostOptions } from "./rules";
+import { repostConfigured } from "./telegram-account";
+
+export type RepostAccountView = {
+  phone: string;
+  status: string;
+  name: string | null;
+  username: string | null;
+} | null;
+
+export type RepostRuleView = {
+  id: string;
+  name: string;
+  source: RepostChat;
+  dests: RepostChat[];
+  options: RepostOptions;
+  active: boolean;
+  sentCount: number;
+  skippedCount: number;
+  errorCount: number;
+  lastError: string | null;
+  lastRunAt: string | null;
+};
+
+export type RepostLogView = {
+  id: string;
+  ruleId: string;
+  status: string;
+  detail: string | null;
+  preview: string | null;
+  destsOk: number;
+  destsTotal: number;
+  createdAt: string;
+};
+
+export type RepostState = {
+  ready: boolean; // migração rodada
+  configured: boolean; // API ID/Hash na plataforma
+  worker: { online: boolean; seenAt: string | null };
+  account: RepostAccountView;
+  rules: RepostRuleView[];
+  logs: RepostLogView[];
+};
+
+const maskPhone = (p: string) => (p.length > 6 ? `${p.slice(0, 5)} •••• ${p.slice(-4)}` : p);
+
+export async function getRepostState(storeId: string): Promise<RepostState> {
+  const base: RepostState = { ready: true, configured: repostConfigured(), worker: { online: false, seenAt: null }, account: null, rules: [], logs: [] };
+  try {
+    const [acc, rules, logs, hb] = await Promise.all([
+      db.query.repostAccounts.findFirst({ where: eq(repostAccounts.storeId, storeId) }),
+      db.select().from(repostRules).where(eq(repostRules.storeId, storeId)).orderBy(repostRules.createdAt),
+      db.select().from(repostLogs).where(eq(repostLogs.storeId, storeId)).orderBy(desc(repostLogs.createdAt)).limit(40),
+      db.query.repostWorkerHeartbeat.findFirst({ where: eq(repostWorkerHeartbeat.id, "main") }),
+    ]);
+    return {
+      ...base,
+      worker: { online: !!hb && Date.now() - hb.seenAt.getTime() < 120_000, seenAt: hb?.seenAt.toISOString() ?? null },
+      account: acc ? { phone: maskPhone(acc.phone), status: acc.status, name: acc.tgName, username: acc.tgUsername } : null,
+      rules: rules.map((r) => ({
+        id: r.id,
+        name: r.name,
+        source: r.source as RepostChat,
+        dests: (Array.isArray(r.dests) ? r.dests : []) as RepostChat[],
+        options: normalizeOptions(r.options),
+        active: r.active,
+        sentCount: r.sentCount,
+        skippedCount: r.skippedCount,
+        errorCount: r.errorCount,
+        lastError: r.lastError,
+        lastRunAt: r.lastRunAt?.toISOString() ?? null,
+      })),
+      logs: logs.map((l) => ({
+        id: l.id,
+        ruleId: l.ruleId,
+        status: l.status,
+        detail: l.detail,
+        preview: l.preview,
+        destsOk: l.destsOk,
+        destsTotal: l.destsTotal,
+        createdAt: l.createdAt.toISOString(),
+      })),
+    };
+  } catch (e) {
+    if (/does not exist/i.test(String((e as Error)?.message))) return { ...base, ready: false };
+    throw e;
+  }
+}
+
+const cleanChat = (c: RepostChat): RepostChat => ({
+  id: String(c.id).replace(/\D/g, ""),
+  accessHash: c.accessHash ? String(c.accessHash).replace(/[^\d-]/g, "") : null,
+  kind: c.kind === "chat" ? "chat" : "channel",
+  title: String(c.title || "").slice(0, 200),
+  username: c.username ? String(c.username).slice(0, 64) : null,
+});
+
+export type RuleInput = { id?: string; name: string; source: RepostChat; dests: RepostChat[]; options: unknown; active: boolean };
+
+export async function saveRule(storeId: string, input: RuleInput): Promise<{ ok: boolean; error?: string; id?: string }> {
+  const acc = await db.query.repostAccounts.findFirst({ where: eq(repostAccounts.storeId, storeId) });
+  if (!acc || acc.status !== "active") return { ok: false, error: "Conecte a conta do Telegram primeiro." };
+  if (!input.source?.id) return { ok: false, error: "Escolha o canal de origem." };
+  const source = cleanChat(input.source);
+  const dests = (input.dests || []).map(cleanChat).filter((d) => d.id && d.id !== source.id);
+  const unique = [...new Map(dests.map((d) => [d.id, d])).values()].slice(0, 100);
+  if (!unique.length) return { ok: false, error: "Escolha pelo menos um destino." };
+  const values = {
+    name: (input.name || "").trim().slice(0, 80) || source.title,
+    source,
+    dests: unique,
+    options: normalizeOptions(input.options),
+    active: Boolean(input.active),
+    updatedAt: new Date(),
+  };
+  if (input.id) {
+    const cur = await db.query.repostRules.findFirst({ where: and(eq(repostRules.id, input.id), eq(repostRules.storeId, storeId)) });
+    if (!cur) return { ok: false, error: "Regra não encontrada." };
+    // trocou a origem: recomeça dos posts novos dela
+    const sourceChanged = (cur.source as RepostChat)?.id !== source.id;
+    await db
+      .update(repostRules)
+      .set({ ...values, accountId: acc.id, ...(sourceChanged ? { lastMessageId: 0 } : {}), lastError: null })
+      .where(eq(repostRules.id, cur.id));
+    return { ok: true, id: cur.id };
+  }
+  const [row] = await db.insert(repostRules).values({ storeId, accountId: acc.id, ...values }).returning({ id: repostRules.id });
+  return { ok: true, id: row.id };
+}
+
+export async function setRuleActive(storeId: string, id: string, active: boolean) {
+  await db.update(repostRules).set({ active, updatedAt: new Date(), ...(active ? { lastError: null } : {}) }).where(and(eq(repostRules.id, id), eq(repostRules.storeId, storeId)));
+}
+
+export async function deleteRule(storeId: string, id: string) {
+  await db.delete(repostRules).where(and(eq(repostRules.id, id), eq(repostRules.storeId, storeId)));
+}

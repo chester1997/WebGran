@@ -34,6 +34,7 @@ import {
   SolarSellerFlowsIcon,
   SolarSellerWebStoreIcon,
   SolarSellerRecoveryIcon,
+  SolarSellerRepostIcon,
   SolarSellerTrackingIcon,
   SolarSellerTrackingLinksIcon,
   SolarSellerWebhooksIcon,
@@ -391,6 +392,28 @@ export default function SellerSidebar({
                 isActive={pathname === "/seller/marketing/recuperacao" || pathname.startsWith("/seller/marketing/recuperacao/")}
                 onClick={(e) => handleLinkClick(e, "/seller/marketing/recuperacao")}
                 icon={SolarSellerRecoveryIcon}
+                accent="blue"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* AUTOMAÇÕES (EXCLUSIVO PROPRIETÁRIO — fase de testes) */}
+        {isOwner && (
+          <div className="mt-[var(--section-label-margin-top,28px)]">
+            <div className="px-1 pb-2 flex items-center gap-2.5 select-none">
+              <span className="text-[10px] font-medium uppercase tracking-[0.05em] text-slate-400 shrink-0">
+                AUTOMAÇÕES
+              </span>
+              <div className="h-px flex-1 bg-white/[0.08]" />
+            </div>
+            <div className="space-y-[var(--nav-item-gap,4px)] mt-1">
+              <SidebarNavItem
+                href="/seller/automacoes/repost"
+                label="Repost"
+                isActive={pathname === "/seller/automacoes/repost" || pathname.startsWith("/seller/automacoes/repost/")}
+                onClick={(e) => handleLinkClick(e, "/seller/automacoes/repost")}
+                icon={SolarSellerRepostIcon}
                 accent="blue"
               />
             </div>

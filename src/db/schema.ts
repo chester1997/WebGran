@@ -1989,3 +1989,63 @@ export const managedBotRequests = pgTable('managed_bot_requests', {
   tgUserIdx: index('managed_bot_requests_tg_user_idx').on(t.telegramUserId, t.createdAt),
   storeIdx: index('managed_bot_requests_store_idx').on(t.storeId, t.createdAt),
 }));
+
+// Automações → Repost (migration 0053): conta pessoal do Telegram conectada (uma por loja)
+export const repostAccounts = pgTable('repost_accounts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').notNull().unique().references(() => stores.id, { onDelete: 'cascade' }),
+  phone: text('phone').notNull(),
+  sessionEnc: text('session_enc'),
+  phoneCodeHash: text('phone_code_hash'),
+  status: text('status').notNull().default('pending'), // 'pending' | 'code_sent' | 'password' | 'active' | 'expired'
+  tgUserId: text('tg_user_id'),
+  tgName: text('tg_name'),
+  tgUsername: text('tg_username'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Automações → Repost (migration 0053): regra de uma origem para vários destinos
+export const repostRules = pgTable('repost_rules', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storeId: uuid('store_id').notNull().references(() => stores.id, { onDelete: 'cascade' }),
+  accountId: uuid('account_id').notNull().references(() => repostAccounts.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  source: jsonb('source').notNull(),
+  dests: jsonb('dests').notNull().default([]),
+  options: jsonb('options').notNull().default({}),
+  active: boolean('active').notNull().default(false),
+  lastMessageId: bigint('last_message_id', { mode: 'number' }).notNull().default(0),
+  sentCount: integer('sent_count').notNull().default(0),
+  skippedCount: integer('skipped_count').notNull().default(0),
+  errorCount: integer('error_count').notNull().default(0),
+  lastError: text('last_error'),
+  lastRunAt: timestamp('last_run_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  storeIdx: index('repost_rules_store_idx').on(t.storeId, t.createdAt),
+}));
+
+// Automações → Repost (migration 0053): histórico de posts tratados
+export const repostLogs = pgTable('repost_logs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ruleId: uuid('rule_id').notNull().references(() => repostRules.id, { onDelete: 'cascade' }),
+  storeId: uuid('store_id').notNull().references(() => stores.id, { onDelete: 'cascade' }),
+  sourceMessageId: bigint('source_message_id', { mode: 'number' }),
+  status: text('status').notNull(), // 'sent' | 'skipped' | 'error'
+  detail: text('detail'),
+  preview: text('preview'),
+  destsOk: integer('dests_ok').notNull().default(0),
+  destsTotal: integer('dests_total').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  ruleIdx: index('repost_logs_rule_idx').on(t.ruleId, t.createdAt),
+}));
+
+// Automações → Repost (migration 0053): sinal de vida do motor
+export const repostWorkerHeartbeat = pgTable('repost_worker_heartbeat', {
+  id: text('id').primaryKey(),
+  seenAt: timestamp('seen_at', { withTimezone: true }).defaultNow().notNull(),
+  info: jsonb('info').notNull().default({}),
+});

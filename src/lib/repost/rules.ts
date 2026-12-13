@@ -1,0 +1,156 @@
+/**
+ * Repost automático: regras de um post (sem banco e sem Telegram; usado pelo painel e pelo motor).
+ * A legenda chega em HTML do Telegram (<b>, <a href>…) para manter a formatação e os links escondidos.
+ */
+
+export type RepostChat = { id: string; accessHash?: string | null; kind: "channel" | "chat" | "user"; title: string; username?: string | null };
+
+export type RepostOptions = {
+  photos: boolean;
+  videos: boolean;
+  documents: boolean;
+  text: boolean;
+  /** Pula o post inteiro se a legenda tiver estes termos */
+  excludeTerms: string[];
+  excludeMode: "any" | "all";
+  /** Troca exata de um texto por outro (link, @, chave Pix, nome…) */
+  replacements: { from: string; to: string }[];
+  /** Todo link que sobrar vira este (vazio = não mexe) */
+  allLinksTo: string;
+  /** Todo @ que sobrar vira este (vazio = não mexe) */
+  allMentionsTo: string;
+  /** Apaga as linhas que tiverem estes textos */
+  removeLines: string[];
+  footerMode: "off" | "append" | "prepend" | "replace";
+  footerText: string;
+  /** Respiro entre um destino e outro, em segundos */
+  delaySec: number;
+};
+
+export const DEFAULT_OPTIONS: RepostOptions = {
+  photos: true,
+  videos: true,
+  documents: false,
+  text: false,
+  excludeTerms: [],
+  excludeMode: "any",
+  replacements: [],
+  allLinksTo: "",
+  allMentionsTo: "",
+  removeLines: [],
+  footerMode: "off",
+  footerText: "",
+  delaySec: 2,
+};
+
+const lines = (v: unknown) =>
+  (Array.isArray(v) ? v : [])
+    .map((x) => String(x ?? "").trim())
+    .filter(Boolean)
+    .slice(0, 50);
+
+/** Normaliza o que vem do painel ou do banco */
+export function normalizeOptions(raw: unknown): RepostOptions {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Partial<RepostOptions>;
+  const reps = (Array.isArray(o.replacements) ? o.replacements : [])
+    .map((r) => ({ from: String(r?.from ?? "").slice(0, 500), to: String(r?.to ?? "").slice(0, 500) }))
+    .filter((r) => r.from.trim())
+    .slice(0, 50);
+  return {
+    photos: o.photos ?? DEFAULT_OPTIONS.photos,
+    videos: o.videos ?? DEFAULT_OPTIONS.videos,
+    documents: o.documents ?? DEFAULT_OPTIONS.documents,
+    text: o.text ?? DEFAULT_OPTIONS.text,
+    excludeTerms: lines(o.excludeTerms),
+    excludeMode: o.excludeMode === "all" ? "all" : "any",
+    replacements: reps,
+    allLinksTo: String(o.allLinksTo ?? "").trim().slice(0, 300),
+    allMentionsTo: String(o.allMentionsTo ?? "").trim().replace(/^@+/, "").slice(0, 64),
+    removeLines: lines(o.removeLines),
+    footerMode: (["off", "append", "prepend", "replace"] as const).includes(o.footerMode as never) ? (o.footerMode as RepostOptions["footerMode"]) : "off",
+    footerText: String(o.footerText ?? "").slice(0, 2000),
+    delaySec: Math.min(30, Math.max(1, Number(o.delaySec) || DEFAULT_OPTIONS.delaySec)),
+  };
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Texto visível de um HTML do Telegram (para os filtros) */
+export const plainText = (html: string) =>
+  html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&");
+
+/** O post deve ser pulado pelos termos? */
+export function isExcluded(opts: RepostOptions, html: string): string | null {
+  if (!opts.excludeTerms.length) return null;
+  const text = plainText(html).toLowerCase();
+  const hits = opts.excludeTerms.filter((t) => text.includes(t.toLowerCase()));
+  if (opts.excludeMode === "all" ? hits.length === opts.excludeTerms.length : hits.length > 0) return hits.join(", ");
+  return null;
+}
+
+const LINK_RE = /(?:https?:\/\/|www\.|t\.me\/)[^\s<>"']+/gi;
+const MENTION_RE = /(^|[\s(>])@([A-Za-z][A-Za-z0-9_]{3,31})\b/g;
+
+/** Aplica trocas, links, @, linhas apagadas e a mensagem padrão. Devolve HTML. */
+export function applyCaption(opts: RepostOptions, html: string): string {
+  let out = html || "";
+
+  // 1) linhas apagadas (compara com o texto visível da linha)
+  if (opts.removeLines.length) {
+    out = out
+      .split("\n")
+      .filter((line) => {
+        const t = plainText(line).toLowerCase();
+        return !opts.removeLines.some((r) => t.includes(r.toLowerCase()));
+      })
+      .join("\n");
+  }
+
+  // 2) trocas exatas (no texto e nos links escondidos)
+  for (const r of opts.replacements) {
+    const from = escapeHtml(r.from);
+    out = out.replace(new RegExp(escapeRe(from), "g"), escapeHtml(r.to));
+    if (from !== r.from) out = out.split(r.from).join(r.to);
+  }
+
+  // 3) todo link que sobrar
+  if (opts.allLinksTo) {
+    const to = opts.allLinksTo;
+    out = out.replace(/<a\s+href="[^"]*"/gi, `<a href="${escapeHtml(to)}"`);
+    out = out.replace(/(^|>)([^<]*)/g, (_m, a: string, txt: string) => a + txt.replace(LINK_RE, escapeHtml(to)));
+  }
+
+  // 4) todo @ que sobrar
+  if (opts.allMentionsTo) {
+    const to = opts.allMentionsTo.replace(/^@?/, "@");
+    out = out.replace(/(^|>)([^<]*)/g, (_m, a: string, txt: string) => a + txt.replace(MENTION_RE, (_x, pre: string) => `${pre}${to}`));
+  }
+
+  out = out.replace(/\n{3,}/g, "\n\n").trim();
+
+  // 5) mensagem padrão
+  const footer = escapeHtml(opts.footerText.trim());
+  if (footer && opts.footerMode !== "off") {
+    if (opts.footerMode === "replace") out = footer;
+    else if (opts.footerMode === "append") out = out ? `${out}\n\n${footer}` : footer;
+    else out = out ? `${footer}\n\n${out}` : footer;
+  }
+  return out;
+}
+
+/** Para o "Testar regras" do painel: recebe texto comum e mostra como sai. */
+export function previewRules(opts: RepostOptions, text: string): { skipped: string | null; result: string } {
+  const html = escapeHtml(text || "");
+  const skipped = isExcluded(opts, html);
+  return { skipped, result: skipped ? "" : plainText(applyCaption(opts, html)) };
+}
+
+/** Limites do Telegram: legenda de mídia 1024 caracteres, mensagem 4096 */
+export const CAPTION_LIMIT = 1024;
+export const MESSAGE_LIMIT = 4096;

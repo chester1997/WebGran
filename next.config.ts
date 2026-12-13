@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
   compress: true,
   cacheComponents: true,
+  // Conta do Telegram (Repost): o GramJS usa recursos do Node e não deve ser empacotado
+  serverExternalPackages: ["telegram"],
   images: {
     remotePatterns: [
       {
