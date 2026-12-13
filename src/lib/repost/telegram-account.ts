@@ -4,7 +4,7 @@ import { StringSession } from "telegram/sessions";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { repostAccounts, repostRules } from "@/db/schema";
-import { encrypt, decrypt } from "@/lib/encryption";
+import { repostEncrypt as encrypt, repostDecrypt as decrypt } from "./crypto";
 import type { RepostChat } from "./rules";
 
 /**

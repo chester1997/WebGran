@@ -20,12 +20,25 @@ Opcional: colocar também na Vercel e no motor como reserva para quem ainda não
 | `TELEGRAM_API_ID` | o api_id |
 | `TELEGRAM_API_HASH` | o api_hash |
 
-## 3. Servidor do motor (ex.: Railway)
-1. Novo projeto → **Deploy from GitHub repo** → este repositório.
-2. **Variables**: `DATABASE_URL` e `NEXTAUTH_SECRET` (os mesmos da Vercel).
-3. **Settings → Build**: deixe o comando de build vazio (não precisa do `next build`).
-4. **Settings → Deploy → Start command**: `npm run repost-worker`
-5. Uma instância só (não escale para 2: os posts sairiam duplicados).
+## 3. Segurança: usuário restrito e chave própria
+O motor não usa o acesso total ao banco nem o `NEXTAUTH_SECRET`:
+
+1. **Senha do usuário do banco** e **chave de criptografia**: gere dois valores aleatórios no PowerShell
+   (rode duas vezes, um para cada):
+   ```powershell
+   -join ((48..57)+(65..90)+(97..122) | Get-Random -Count 40 | ForEach-Object {[char]$_})
+   ```
+2. No Neon (SQL Editor), rode `workers/repost/neon-role.sql` trocando `TROQUE_ESTA_SENHA` pela 1ª senha.
+3. Monte a `DATABASE_URL` do motor: copie a da Vercel e troque o usuário e a senha
+   (`postgresql://neondb_owner:SENHA@...` → `postgresql://repost_worker:SENHA_NOVA@...`).
+4. Na **Vercel**, crie `REPOST_ENCRYPTION_KEY` = a 2ª senha e faça **Redeploy**.
+
+## 4. Servidor do motor (Railway)
+1. Novo projeto → **Deploy from GitHub repo** → este repositório (o `railway.json` já diz o que rodar).
+2. **Variables**:
+   - `DATABASE_URL` = a do usuário `repost_worker` (passo 3.3)
+   - `REPOST_ENCRYPTION_KEY` = a mesma da Vercel
+3. Uma réplica só (com 2, os posts sairiam duplicados).
 
 Quando ele sobe, a página **Automações → Repost** mostra **Motor ligado**.
 

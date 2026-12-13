@@ -30,3 +30,16 @@ describe("repost: regras de legenda", () => {
     expect(previewRules(o({ replacements: [{ from: "<velho>", to: "novo" }] }), "a <velho> b").result).toBe("a novo b");
   });
 });
+
+describe("repost: criptografia", () => {
+  it("cifra e decifra, e recusa dado adulterado", async () => {
+    process.env.REPOST_ENCRYPTION_KEY = "teste-chave";
+    const { repostEncrypt, repostDecrypt } = await import("../crypto");
+    const enc = repostEncrypt("0123456789abcdef0123456789abcdef");
+    expect(enc).not.toContain("0123456789abcdef");
+    expect(repostDecrypt(enc)).toBe("0123456789abcdef0123456789abcdef");
+    const parts = enc.split(":");
+    parts[3] = Buffer.from("x" + Buffer.from(parts[3], "base64").toString("latin1"), "latin1").toString("base64");
+    expect(() => repostDecrypt(parts.join(":"))).toThrow();
+  });
+});

@@ -22,7 +22,7 @@ import bigInt from "big-integer";
 import { and, eq, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { repostAccounts, repostLogs, repostRules, repostWorkerHeartbeat } from "@/db/schema";
-import { decrypt } from "@/lib/encryption";
+import { repostDecrypt as decrypt } from "@/lib/repost/crypto";
 import { applyCaption, isExcluded, normalizeOptions, plainText, CAPTION_LIMIT, MESSAGE_LIMIT, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
 
 const API_ID = Number(process.env.TELEGRAM_API_ID || 0);
