@@ -259,7 +259,7 @@ export function AuthContainer({ initialMode = "login" }: AuthContainerProps) {
 
   return (
     <div className="relative min-h-[100dvh] w-full bg-[#06070a] text-zinc-100 font-sans">
-      <div className="mx-auto grid min-h-[100dvh] w-full max-w-[1600px] lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-3 lg:p-3">
+      <div className="grid min-h-[100dvh] w-full lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-3 lg:p-3">
         <AuthShowcase />
 
         <div className="relative flex min-h-[100dvh] lg:min-h-0 flex-col">

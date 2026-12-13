@@ -40,8 +40,9 @@ export function AuthShowcase() {
       </div>
 
       {/* A venda acontecendo (só ilustração) */}
-      <div aria-hidden className="relative flex-1 min-h-[390px] mt-8 origin-top-left [@media(max-height:820px)]:mt-5 [@media(max-height:820px)]:min-h-[330px] [@media(max-height:820px)]:scale-[0.82] [@media(min-height:1000px)]:scale-[1.12]">
-        <div className="wg-auth-in absolute left-[4%] top-0 w-[310px] rounded-[16px] border border-white/[0.1] bg-[#0e1220] shadow-[0_40px_80px_-30px_rgba(0,0,0,.95)] overflow-hidden" style={step(120)}>
+      <div aria-hidden className="relative flex flex-1 items-center justify-center min-h-[400px] mt-6 [@media(max-height:820px)]:mt-3 [@media(max-height:820px)]:min-h-[340px]">
+        <div className="relative h-[430px] w-[600px] shrink-0 [@media(max-height:820px)]:scale-[0.8] [@media(min-height:880px)_and_(min-width:1500px)]:scale-[1.12] [@media(min-height:1000px)_and_(min-width:1700px)]:scale-[1.25]">
+        <div className="wg-auth-in absolute left-[10px] top-0 w-[310px] rounded-[16px] border border-white/[0.1] bg-[#0e1220] shadow-[0_40px_80px_-30px_rgba(0,0,0,.95)] overflow-hidden" style={step(120)}>
           <div className="flex items-center gap-2.5 border-b border-white/[0.07] px-4 py-3">
             <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-[#60a5fa] to-[#1d4ed8] text-[12px] font-bold text-white">L</span>
             <span className="leading-tight">
@@ -69,7 +70,16 @@ export function AuthShowcase() {
           </div>
         </div>
 
-        <div className="wg-auth-in absolute left-[calc(4%+272px)] top-[268px] w-[244px] rounded-[14px] border border-white/[0.1] bg-[#0f131c]/95 p-4 backdrop-blur-md shadow-[0_30px_70px_-24px_rgba(0,0,0,.95),0_0_0_1px_rgba(59,130,246,.08)]" style={step(1750)}>
+        <div className="wg-auth-in absolute left-[350px] top-[56px] flex w-[240px] items-center gap-3 rounded-[12px] border border-white/[0.09] bg-[#0f131c]/90 px-3.5 py-3 backdrop-blur-md shadow-[0_24px_50px_-20px_rgba(0,0,0,.9)]" style={step(1550)}>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#3b82f6]/15 text-[#60a5fa]"><CheckCircle2 className="h-[18px] w-[18px]" /></span>
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block text-[13px] font-semibold text-white">Acesso liberado</span>
+            <span className="block truncate text-[11.5px] text-zinc-500">Cliente entrou no grupo VIP</span>
+          </span>
+          <span className="text-[11px] text-zinc-500">agora</span>
+        </div>
+
+        <div className="wg-auth-in absolute left-[300px] top-[250px] w-[270px] rounded-[14px] border border-white/[0.1] bg-[#0f131c]/95 p-4 backdrop-blur-md shadow-[0_30px_70px_-24px_rgba(0,0,0,.95),0_0_0_1px_rgba(59,130,246,.08)]" style={step(1750)}>
           <p className="text-[12px] text-zinc-500">Vendas hoje</p>
           <p className="mt-1 text-[26px] font-semibold leading-none tracking-tight tabular-nums text-white">R$ 1.278,80</p>
           <div className="mt-3 flex h-[42px] items-end gap-[5px]">
@@ -81,6 +91,7 @@ export function AuthShowcase() {
             <span className="text-zinc-400">Pacote VIP</span>
             <span className="font-semibold tabular-nums text-[#93c5fd]">+ R$ 29,90</span>
           </p>
+        </div>
         </div>
       </div>
 
