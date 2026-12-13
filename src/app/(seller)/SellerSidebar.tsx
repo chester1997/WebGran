@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { ChevronDown, ChevronUp, Crosshair, Crown, Link2, Lock, Megaphone, Webhook, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Lock, X } from "lucide-react";
 import SidebarNavItem from "@/components/layout/SidebarNavItem";
 import { canUseWebStore, isOwnerUser, hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { plansVisible } from "@/lib/plans/plans";
@@ -33,6 +33,11 @@ import {
   SolarSellerSalesVolumeIcon,
   SolarSellerFlowsIcon,
   SolarSellerWebStoreIcon,
+  SolarSellerRecoveryIcon,
+  SolarSellerTrackingIcon,
+  SolarSellerTrackingLinksIcon,
+  SolarSellerWebhooksIcon,
+  SolarSellerSubscriptionIcon,
 } from "@/components/icons/solar/seller-icons";
 
 export interface SellerProfileData {
@@ -91,9 +96,9 @@ export default function SellerSidebar({
 
   // Integrações (em teste: só a conta proprietária)
   const integrationItems = [
-    { name: "Traqueamento", href: "/seller/integracoes/traqueamento", icon: Crosshair },
-    { name: "Links de Traqueamento", href: "/seller/integracoes/links", icon: Link2 },
-    { name: "Webhooks", href: "/seller/integracoes/webhooks", icon: Webhook },
+    { name: "Traqueamento", href: "/seller/integracoes/traqueamento", icon: SolarSellerTrackingIcon },
+    { name: "Links de Traqueamento", href: "/seller/integracoes/links", icon: SolarSellerTrackingLinksIcon },
+    { name: "Webhooks", href: "/seller/integracoes/webhooks", icon: SolarSellerWebhooksIcon },
   ];
 
   // Subitens de Conta
@@ -101,7 +106,7 @@ export default function SellerSidebar({
     { name: "Gateways", href: "/seller/recebimentos", icon: SolarSellerGatewaysIcon },
     { name: "Indique e ganhe", href: "/seller/indicacoes", icon: SolarSellerCouponsIcon },
     // Assinatura: em teste só na conta proprietária
-    ...(plansVisible(sellerProfile) ? [{ name: "Assinatura", href: "/seller/assinatura", icon: Crown }] : []),
+    ...(plansVisible(sellerProfile) ? [{ name: "Assinatura", href: "/seller/assinatura", icon: SolarSellerSubscriptionIcon }] : []),
     { name: "Configurações", href: "/seller/settings", icon: SolarSellerSettingsIcon },
   ];
 
@@ -385,7 +390,7 @@ export default function SellerSidebar({
                 label="Recuperação de vendas"
                 isActive={pathname === "/seller/marketing/recuperacao" || pathname.startsWith("/seller/marketing/recuperacao/")}
                 onClick={(e) => handleLinkClick(e, "/seller/marketing/recuperacao")}
-                icon={Megaphone}
+                icon={SolarSellerRecoveryIcon}
                 accent="blue"
               />
             </div>
