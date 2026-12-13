@@ -10,22 +10,38 @@ import type { RepostChat } from "./rules";
 /**
  * Conta pessoal do Telegram do Repost (GramJS = Telethon em JavaScript).
  * No painel só fazemos o login e listamos os canais; quem fica ligado 24 h é o motor (workers/repost).
- * Precisa de TELEGRAM_API_ID e TELEGRAM_API_HASH (um par da plataforma, criado em my.telegram.org).
+ * Cada vendedor salva o próprio api_id e api_hash (my.telegram.org), guardados criptografados.
+ * Se a plataforma tiver TELEGRAM_API_ID/HASH, eles servem de reserva para quem ainda não salvou.
  */
-export function apiCredentials() {
+export type Creds = { apiId: number; apiHash: string };
+
+function envCreds(): Creds | null {
   const apiId = Number(process.env.TELEGRAM_API_ID || 0);
   const apiHash = process.env.TELEGRAM_API_HASH || "";
-  if (!apiId || !apiHash) throw new Error("O Repost ainda não foi configurado na plataforma (TELEGRAM_API_ID e TELEGRAM_API_HASH).");
-  return { apiId, apiHash };
+  return apiId && apiHash ? { apiId, apiHash } : null;
 }
 
-export function repostConfigured(): boolean {
-  return Boolean(Number(process.env.TELEGRAM_API_ID || 0) && process.env.TELEGRAM_API_HASH);
+export function credsOf(acc?: { apiId: number | null; apiHashEnc: string | null } | null): Creds | null {
+  if (acc?.apiId && acc.apiHashEnc) return { apiId: acc.apiId, apiHash: decrypt(acc.apiHashEnc) };
+  return envCreds();
 }
 
-async function openClient(sessionEnc?: string | null) {
-  const { apiId, apiHash } = apiCredentials();
-  const client = new TelegramClient(new StringSession(sessionEnc ? decrypt(sessionEnc) : ""), apiId, apiHash, {
+const getAcc = (storeId: string) => db.query.repostAccounts.findFirst({ where: eq(repostAccounts.storeId, storeId) });
+const NO_KEYS = "Salve o api_id e o api_hash do seu app do Telegram primeiro.";
+
+/** Salva a chave do app (my.telegram.org). Não mexe na sessão já conectada. */
+export async function saveApiKeys(storeId: string, rawId: string, rawHash: string): Promise<{ ok: boolean; error?: string }> {
+  const apiId = Number(String(rawId).replace(/\D/g, ""));
+  const apiHash = String(rawHash).trim().toLowerCase();
+  if (!apiId || apiId > 2_147_483_647) return { ok: false, error: "O api_id tem só números (ex.: 12345678)." };
+  if (!/^[0-9a-f]{32}$/.test(apiHash)) return { ok: false, error: "O api_hash tem 32 letras e números (ex.: 0123456789abcdef0123456789abcdef)." };
+  const values = { apiId, apiHashEnc: encrypt(apiHash), updatedAt: new Date() };
+  await db.insert(repostAccounts).values({ storeId, status: "pending", ...values }).onConflictDoUpdate({ target: repostAccounts.storeId, set: values });
+  return { ok: true };
+}
+
+async function openClient(creds: Creds, sessionEnc?: string | null) {
+  const client = new TelegramClient(new StringSession(sessionEnc ? decrypt(sessionEnc) : ""), creds.apiId, creds.apiHash, {
     connectionRetries: 2,
     deviceModel: "WebGran Repost",
     appVersion: "1.0",
@@ -52,6 +68,7 @@ function friendly(e: unknown): string {
   if (/PASSWORD_HASH_INVALID/.test(m)) return "Senha de duas etapas errada.";
   if (/FLOOD_WAIT_(\d+)/.test(m)) return `O Telegram pediu para esperar ${Math.ceil(Number(/FLOOD_WAIT_(\d+)/.exec(m)![1]) / 60)} min antes de tentar de novo.`;
   if (/PHONE_NUMBER_BANNED/.test(m)) return "Este número está bloqueado pelo Telegram.";
+  if (/API_ID_INVALID|API_ID_PUBLISHED_FLOOD/.test(m)) return "O api_id ou o api_hash não confere. Copie de novo do my.telegram.org.";
   return "Não foi possível falar com o Telegram agora. Tente de novo.";
 }
 
@@ -75,9 +92,11 @@ async function saveMe(storeId: string, client: TelegramClient) {
 export async function startLogin(storeId: string, rawPhone: string): Promise<{ ok: boolean; error?: string }> {
   const phone = rawPhone.replace(/[^\d+]/g, "").replace(/^(?!\+)/, "+");
   if (phone.length < 11) return { ok: false, error: "Informe o número com DDI e DDD, ex.: +55 11 99999-9999." };
-  const client = await openClient();
+  const creds = credsOf(await getAcc(storeId));
+  if (!creds) return { ok: false, error: NO_KEYS };
+  const client = await openClient(creds);
   try {
-    const { phoneCodeHash } = await client.sendCode(apiCredentials(), phone);
+    const { phoneCodeHash } = await client.sendCode(creds, phone);
     const values = { phone, sessionEnc: encrypt(String(client.session.save())), phoneCodeHash, status: "code_sent", updatedAt: new Date() };
     await db.insert(repostAccounts).values({ storeId, ...values }).onConflictDoUpdate({ target: repostAccounts.storeId, set: values });
     return { ok: true };
@@ -90,11 +109,13 @@ export async function startLogin(storeId: string, rawPhone: string): Promise<{ o
 
 /** 2) Confere o código. Se a conta tiver senha de duas etapas, pede a senha. */
 export async function confirmCode(storeId: string, code: string): Promise<{ ok: boolean; needPassword?: boolean; error?: string }> {
-  const acc = await db.query.repostAccounts.findFirst({ where: eq(repostAccounts.storeId, storeId) });
+  const acc = await getAcc(storeId);
+  const creds = credsOf(acc);
   if (!acc?.sessionEnc || !acc.phoneCodeHash) return { ok: false, error: "Peça o código de novo." };
-  const client = await openClient(acc.sessionEnc);
+  if (!creds) return { ok: false, error: NO_KEYS };
+  const client = await openClient(creds, acc.sessionEnc);
   try {
-    await client.invoke(new Api.auth.SignIn({ phoneNumber: acc.phone, phoneCodeHash: acc.phoneCodeHash, phoneCode: code.replace(/\D/g, "") }));
+    await client.invoke(new Api.auth.SignIn({ phoneNumber: acc.phone || "", phoneCodeHash: acc.phoneCodeHash, phoneCode: code.replace(/\D/g, "") }));
     await saveMe(storeId, client);
     return { ok: true };
   } catch (e) {
@@ -110,12 +131,14 @@ export async function confirmCode(storeId: string, code: string): Promise<{ ok: 
 
 /** 3) Senha de duas etapas */
 export async function confirmPassword(storeId: string, password: string): Promise<{ ok: boolean; error?: string }> {
-  const acc = await db.query.repostAccounts.findFirst({ where: eq(repostAccounts.storeId, storeId) });
+  const acc = await getAcc(storeId);
+  const creds = credsOf(acc);
   if (!acc?.sessionEnc || acc.status !== "password") return { ok: false, error: "Comece o login de novo." };
-  const client = await openClient(acc.sessionEnc);
+  if (!creds) return { ok: false, error: NO_KEYS };
+  const client = await openClient(creds, acc.sessionEnc);
   try {
     let failure: unknown = null;
-    await client.signInWithPassword(apiCredentials(), {
+    await client.signInWithPassword(creds, {
       password: async () => password,
       onError: async (err) => {
         failure = err;
@@ -134,10 +157,11 @@ export async function confirmPassword(storeId: string, password: string): Promis
 
 /** Desconecta: encerra a sessão no Telegram (quando der) e apaga a sessão. As regras ficam guardadas, desligadas. */
 export async function disconnectAccount(storeId: string) {
-  const acc = await db.query.repostAccounts.findFirst({ where: eq(repostAccounts.storeId, storeId) });
-  if (acc?.sessionEnc && acc.status === "active") {
+  const acc = await getAcc(storeId);
+  const creds = credsOf(acc);
+  if (acc?.sessionEnc && acc.status === "active" && creds) {
     try {
-      const client = await openClient(acc.sessionEnc);
+      const client = await openClient(creds, acc.sessionEnc);
       try {
         await client.invoke(new Api.auth.LogOut());
       } finally {
@@ -157,9 +181,11 @@ export type ChatOption = RepostChat & { canPost: boolean; type: "canal" | "grupo
 
 /** Canais e grupos que a conta segue (origem: qualquer um; destino: onde ela pode postar) */
 export async function listChats(storeId: string): Promise<{ ok: boolean; chats?: ChatOption[]; error?: string }> {
-  const acc = await db.query.repostAccounts.findFirst({ where: eq(repostAccounts.storeId, storeId) });
+  const acc = await getAcc(storeId);
+  const creds = credsOf(acc);
   if (!acc?.sessionEnc || acc.status !== "active") return { ok: false, error: "Conecte a conta primeiro." };
-  const client = await openClient(acc.sessionEnc);
+  if (!creds) return { ok: false, error: NO_KEYS };
+  const client = await openClient(creds, acc.sessionEnc);
   try {
     const dialogs = await client.getDialogs({ limit: 500 });
     const out: ChatOption[] = [];

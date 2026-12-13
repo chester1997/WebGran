@@ -1,7 +1,8 @@
 /**
  * Motor do Repost automático (fica ligado 24 h, fora da Vercel).
  *
- * Rodar:  npm run repost-worker   (precisa de DATABASE_URL, NEXTAUTH_SECRET, TELEGRAM_API_ID, TELEGRAM_API_HASH)
+ * Rodar:  npm run repost-worker   (precisa de DATABASE_URL e NEXTAUTH_SECRET; o api_id/api_hash vem de cada conta,
+ *         salvo no painel. TELEGRAM_API_ID/HASH no ambiente são opcionais, só de reserva)
  *
  * Como funciona:
  * - A cada 30 s lê do banco as regras ligadas e as contas conectadas; abre uma conexão por conta.
@@ -39,6 +40,14 @@ type Rule = {
   options: RepostOptions;
   lastMessageId: number;
 };
+
+type Creds = { apiId: number; apiHash: string };
+
+/** Chave do app do vendedor (salva no painel); a da plataforma é a reserva */
+function credsOf(a: { apiId: number | null; apiHashEnc: string | null }): Creds | null {
+  if (a.apiId && a.apiHashEnc) return { apiId: a.apiId, apiHash: decrypt(a.apiHashEnc) };
+  return API_ID && API_HASH ? { apiId: API_ID, apiHash: API_HASH } : null;
+}
 
 type Conn = {
   accountId: string;
@@ -326,8 +335,8 @@ async function closeConn(accountId: string) {
   } catch {}
 }
 
-async function openConn(accountId: string, sessionEnc: string): Promise<Conn | null> {
-  const client = new TelegramClient(new StringSession(decrypt(sessionEnc)), API_ID, API_HASH, {
+async function openConn(accountId: string, sessionEnc: string, creds: Creds): Promise<Conn | null> {
+  const client = new TelegramClient(new StringSession(decrypt(sessionEnc)), creds.apiId, creds.apiHash, {
     connectionRetries: 10,
     autoReconnect: true,
     floodSleepThreshold: 300,
@@ -360,12 +369,14 @@ async function sync() {
     .innerJoin(repostAccounts, eq(repostRules.accountId, repostAccounts.id))
     .where(and(eq(repostRules.active, true), eq(repostAccounts.status, "active")));
 
-  const byAccount = new Map<string, { sessionEnc: string; rules: Rule[] }>();
+  const byAccount = new Map<string, { sessionEnc: string; creds: Creds; rules: Rule[] }>();
   for (const { rule, account } of rows) {
     if (!account.sessionEnc) continue;
+    const creds = credsOf(account);
+    if (!creds) continue;
     const dests = (Array.isArray(rule.dests) ? rule.dests : []) as RepostChat[];
     if (!dests.length) continue;
-    const entry = byAccount.get(account.id) || { sessionEnc: account.sessionEnc, rules: [] };
+    const entry = byAccount.get(account.id) || { sessionEnc: account.sessionEnc, creds, rules: [] };
     entry.rules.push({
       id: rule.id,
       storeId: rule.storeId,
@@ -387,7 +398,7 @@ async function sync() {
   for (const [id, want] of byAccount) {
     let conn = conns.get(id) || null;
     if (!conn) {
-      conn = await openConn(id, want.sessionEnc);
+      conn = await openConn(id, want.sessionEnc, want.creds);
       if (!conn) continue;
       conns.set(id, conn);
     }
@@ -416,7 +427,6 @@ async function cleanupLogs() {
 }
 
 async function main() {
-  if (!API_ID || !API_HASH) throw new Error("Configure TELEGRAM_API_ID e TELEGRAM_API_HASH.");
   log("Motor do Repost iniciado");
   const loop = async (fn: () => Promise<unknown>, ms: number, name: string) => {
     for (;;) {

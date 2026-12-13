@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentStore } from "@/lib/auth";
 import { verifyOwnerActionAccess } from "@/lib/bots/owner-guard";
-import { confirmCode, confirmPassword, disconnectAccount, listChats, startLogin, type ChatOption } from "@/lib/repost/telegram-account";
+import { confirmCode, confirmPassword, disconnectAccount, listChats, saveApiKeys, startLogin, type ChatOption } from "@/lib/repost/telegram-account";
 import { deleteRule, saveRule, setRuleActive, type RuleInput } from "@/lib/repost/service";
 
 type Res<T = object> = { ok: boolean; error?: string } & Partial<T>;
@@ -29,10 +29,13 @@ async function run<T>(fn: (storeId: string) => Promise<Res<T>>): Promise<Res<T>>
   } catch (e) {
     const msg = (e as Error)?.message || "";
     if (/does not exist/i.test(msg)) return fail<T>("Falta rodar a migração 0053 no banco.");
-    if (/TELEGRAM_API_ID/.test(msg)) return fail<T>(msg);
     console.error("[repost]", msg);
     return fail<T>("Não foi possível concluir agora. Tente de novo.");
   }
+}
+
+export async function saveKeysAction(apiId: string, apiHash: string) {
+  return run((storeId) => saveApiKeys(storeId, String(apiId || ""), String(apiHash || "")));
 }
 
 export async function sendCodeAction(phone: string) {

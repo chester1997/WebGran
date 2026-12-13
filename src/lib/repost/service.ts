@@ -3,10 +3,10 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { repostAccounts, repostLogs, repostRules, repostWorkerHeartbeat } from "@/db/schema";
 import { normalizeOptions, type RepostChat, type RepostOptions } from "./rules";
-import { repostConfigured } from "./telegram-account";
+import { credsOf } from "./telegram-account";
 
 export type RepostAccountView = {
-  phone: string;
+  phone: string | null;
   status: string;
   name: string | null;
   username: string | null;
@@ -39,17 +39,18 @@ export type RepostLogView = {
 
 export type RepostState = {
   ready: boolean; // migração rodada
-  configured: boolean; // API ID/Hash na plataforma
+  /** Chave do app salva (api_id + api_hash), ou a reserva da plataforma */
+  keys: { saved: boolean; apiId: number | null; own: boolean };
   worker: { online: boolean; seenAt: string | null };
   account: RepostAccountView;
   rules: RepostRuleView[];
   logs: RepostLogView[];
 };
 
-const maskPhone = (p: string) => (p.length > 6 ? `${p.slice(0, 5)} •••• ${p.slice(-4)}` : p);
+const maskPhone = (p: string | null) => !p ? null : (p.length > 6 ? `${p.slice(0, 5)} •••• ${p.slice(-4)}` : p);
 
 export async function getRepostState(storeId: string): Promise<RepostState> {
-  const base: RepostState = { ready: true, configured: repostConfigured(), worker: { online: false, seenAt: null }, account: null, rules: [], logs: [] };
+  const base: RepostState = { ready: true, keys: { saved: !!credsOf(null), apiId: null, own: false }, worker: { online: false, seenAt: null }, account: null, rules: [], logs: [] };
   try {
     const [acc, rules, logs, hb] = await Promise.all([
       db.query.repostAccounts.findFirst({ where: eq(repostAccounts.storeId, storeId) }),
@@ -59,6 +60,7 @@ export async function getRepostState(storeId: string): Promise<RepostState> {
     ]);
     return {
       ...base,
+      keys: { saved: !!credsOf(acc), apiId: acc?.apiId ?? null, own: !!(acc?.apiId && acc.apiHashEnc) },
       worker: { online: !!hb && Date.now() - hb.seenAt.getTime() < 120_000, seenAt: hb?.seenAt.toISOString() ?? null },
       account: acc ? { phone: maskPhone(acc.phone), status: acc.status, name: acc.tgName, username: acc.tgUsername } : null,
       rules: rules.map((r) => ({

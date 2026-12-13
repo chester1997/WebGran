@@ -35,6 +35,7 @@ import {
   disconnectAction,
   listChatsAction,
   saveRuleAction,
+  saveKeysAction,
   sendCodeAction,
   toggleRuleAction,
 } from "./actions";
@@ -87,13 +88,89 @@ function SectionTitle({ icon, title, desc, right }: { icon: React.ReactNode; tit
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Chave do app (api_id + api_hash do my.telegram.org)
+// ─────────────────────────────────────────────────────────────────────────────
+function KeysForm({ onSaved, onCancel, onToast }: { onSaved: () => void; onCancel?: () => void; onToast: (t: ToastState) => void }) {
+  const [apiId, setApiId] = useState("");
+  const [apiHash, setApiHash] = useState("");
+  const [busy, setBusy] = useState(false);
+  const valid = /^\d{3,10}$/.test(apiId.trim()) && /^[0-9a-fA-F]{32}$/.test(apiHash.trim());
+
+  const save = async () => {
+    setBusy(true);
+    const res = await saveKeysAction(apiId, apiHash);
+    setBusy(false);
+    if (!res.ok) return onToast({ type: "error", message: res.error || "Não foi possível salvar a chave." });
+    setApiHash("");
+    onToast({ type: "success", message: "Chave salva com segurança." });
+    onSaved();
+  };
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
+      <div className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
+          <div>
+            <label className={label} htmlFor="rp-apiid">api_id</label>
+            <input id="rp-apiid" className={field} inputMode="numeric" autoComplete="off" placeholder="12345678" value={apiId} onChange={(e) => setApiId(e.target.value.replace(/\D/g, ""))} />
+          </div>
+          <div>
+            <label className={label} htmlFor="rp-apihash">api_hash</label>
+            <input
+              id="rp-apihash"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              className={`${field} font-mono`}
+              placeholder="32 letras e números"
+              value={apiHash}
+              onChange={(e) => setApiHash(e.target.value.trim())}
+            />
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={save} isLoading={busy} disabled={busy || !valid} leftIcon={<KeyRound className="h-4 w-4" />}>
+            Salvar chave
+          </Button>
+          {onCancel && (
+            <Button variant="ghost" onClick={onCancel} disabled={busy}>
+              Cancelar
+            </Button>
+          )}
+        </div>
+        <p className="flex gap-2 text-[12px] leading-[1.5] text-zinc-500">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />O api_hash fica guardado criptografado e nunca mais aparece na tela. Não compartilhe com ninguém.
+        </p>
+      </div>
+      <div className="rounded-md border border-white/[0.08] bg-white/[0.02] p-4 text-[12.5px] leading-[1.55] text-zinc-300">
+        <p className="mb-2 font-semibold text-white">Como pegar a sua chave</p>
+        <ol className="list-decimal space-y-1 pl-4 marker:text-[#60a5fa]">
+          <li>
+            Abra{" "}
+            <a href="https://my.telegram.org" target="_blank" rel="noreferrer" className="text-[#60a5fa] underline-offset-2 hover:underline">
+              my.telegram.org
+            </a>{" "}
+            e entre com o número da conta (o código chega no Telegram).
+          </li>
+          <li>Clique em <b>API development tools</b>.</li>
+          <li>Preencha App title (ex.: Repost) e Short name (ex.: repost123), plataforma Desktop.</li>
+          <li>Clique em <b>Create application</b> e copie o <b>App api_id</b> e o <b>App api_hash</b> para cá.</li>
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Conta do Telegram
 // ─────────────────────────────────────────────────────────────────────────────
 function AccountCard({ state, onToast }: { state: RepostState; onToast: (t: ToastState) => void }) {
   const router = useRouter();
   const acc = state.account;
-  const initialStep = acc?.status === "code_sent" ? "code" : acc?.status === "password" ? "password" : "phone";
-  const [step, setStep] = useState<"phone" | "code" | "password">(initialStep);
+  const hasKeys = state.keys.saved;
+  const initialStep = !hasKeys ? "keys" : acc?.status === "code_sent" ? "code" : acc?.status === "password" ? "password" : "phone";
+  const [step, setStep] = useState<"keys" | "phone" | "code" | "password">(initialStep);
+  const [changingKeys, setChangingKeys] = useState(false);
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
@@ -137,6 +214,35 @@ function AccountCard({ state, onToast }: { state: RepostState; onToast: (t: Toas
         desc="O repost usa a sua conta pessoal: ela lê o canal de origem (mesmo que não seja seu) e posta nos destinos."
       />
 
+      {hasKeys && step !== "keys" && (
+        <div className="mb-4">
+          {changingKeys ? (
+            <KeysForm
+              onToast={onToast}
+              onCancel={() => setChangingKeys(false)}
+              onSaved={() => {
+                setChangingKeys(false);
+                router.refresh();
+              }}
+            />
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-zinc-400">
+              <KeyRound className="h-3.5 w-3.5 text-[#60a5fa]" />
+              {state.keys.own ? (
+                <>
+                  Chave do app salva <span className="text-zinc-500">· api_id {state.keys.apiId}</span>
+                </>
+              ) : (
+                "Usando a chave da plataforma"
+              )}
+              <button type="button" onClick={() => setChangingKeys(true)} className="text-[#60a5fa] underline-offset-2 hover:underline">
+                {state.keys.own ? "Trocar" : "Usar a minha"}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {connected ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.08] bg-white/[0.02] p-4">
           <div className="flex items-center gap-3">
@@ -170,17 +276,27 @@ function AccountCard({ state, onToast }: { state: RepostState; onToast: (t: Toas
           )}
 
           <ol className="flex flex-wrap gap-2 text-[12px]">
-            {(["phone", "code", "password"] as const).map((s, i) => (
+            {(["keys", "phone", "code", "password"] as const).map((s, i) => (
               <li
                 key={s}
                 className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 ${
                   step === s ? "border-[#3b82f6]/40 bg-[#3b82f6]/10 text-[#93c5fd]" : "border-white/[0.08] text-zinc-500"
                 }`}
               >
-                <b>{i + 1}</b> {s === "phone" ? "Número" : s === "code" ? "Código" : "Senha (se tiver)"}
+                <b>{i + 1}</b> {s === "keys" ? "Chave do app" : s === "phone" ? "Número" : s === "code" ? "Código" : "Senha (se tiver)"}
               </li>
             ))}
           </ol>
+
+          {step === "keys" && (
+            <KeysForm
+              onToast={onToast}
+              onSaved={() => {
+                setStep("phone");
+                router.refresh();
+              }}
+            />
+          )}
 
           {step === "phone" && (
             <div className="grid gap-3 sm:grid-cols-[minmax(0,320px)_auto] sm:items-end">
@@ -732,15 +848,7 @@ export default function RepostClient({ state, initialChats = null }: { state: Re
         <div className="flex gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-[13px] text-amber-200">
           <Info className="h-5 w-5 shrink-0" />
           <span>
-            Falta rodar a migração <b>0053_repost.sql</b> no banco para usar o Repost.
-          </span>
-        </div>
-      )}
-      {state.ready && !state.configured && (
-        <div className="flex gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-[13px] text-amber-200">
-          <Info className="h-5 w-5 shrink-0" />
-          <span>
-            Falta configurar o <b>TELEGRAM_API_ID</b> e o <b>TELEGRAM_API_HASH</b> da plataforma (criados em my.telegram.org) para conectar contas.
+            Falta rodar as migrações <b>0053_repost.sql</b> e <b>0054_repost_api_keys.sql</b> no banco para usar o Repost.
           </span>
         </div>
       )}

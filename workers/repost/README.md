@@ -5,14 +5,15 @@ escutando os canais de origem e repostando, é este motor. Ele precisa rodar num
 não desliga (Railway, Render, Fly.io, uma VPS…).
 
 ## 1. Banco
-Rode `drizzle/0053_repost.sql` no Neon (só cria tabelas novas).
+Rode `drizzle/0053_repost.sql` e `drizzle/0054_repost_api_keys.sql` no Neon.
 
 ## 2. Chave da plataforma no Telegram (uma vez só)
 1. Entre em https://my.telegram.org com um número seu.
 2. **API development tools** → crie um app (nome e descrição quaisquer).
 3. Guarde o **api_id** e o **api_hash**.
 
-Coloque na **Vercel** (Settings → Environment Variables) e no servidor do motor:
+Cada vendedor salva o próprio api_id e api_hash na aba **Automações → Repost** (o api_hash fica criptografado).
+Opcional: colocar também na Vercel e no motor como reserva para quem ainda não salvou:
 
 | Variável | Valor |
 |---|---|
@@ -21,7 +22,7 @@ Coloque na **Vercel** (Settings → Environment Variables) e no servidor do moto
 
 ## 3. Servidor do motor (ex.: Railway)
 1. Novo projeto → **Deploy from GitHub repo** → este repositório.
-2. **Variables**: `DATABASE_URL`, `NEXTAUTH_SECRET` (os mesmos da Vercel), `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`.
+2. **Variables**: `DATABASE_URL` e `NEXTAUTH_SECRET` (os mesmos da Vercel).
 3. **Settings → Build**: deixe o comando de build vazio (não precisa do `next build`).
 4. **Settings → Deploy → Start command**: `npm run repost-worker`
 5. Uma instância só (não escale para 2: os posts sairiam duplicados).

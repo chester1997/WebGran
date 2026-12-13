@@ -1994,7 +1994,9 @@ export const managedBotRequests = pgTable('managed_bot_requests', {
 export const repostAccounts = pgTable('repost_accounts', {
   id: uuid('id').primaryKey().defaultRandom(),
   storeId: uuid('store_id').notNull().unique().references(() => stores.id, { onDelete: 'cascade' }),
-  phone: text('phone').notNull(),
+  phone: text('phone'),
+  apiId: integer('api_id'),
+  apiHashEnc: text('api_hash_enc'), // migration 0054 (criptografado)
   sessionEnc: text('session_enc'),
   phoneCodeHash: text('phone_code_hash'),
   status: text('status').notNull().default('pending'), // 'pending' | 'code_sent' | 'password' | 'active' | 'expired'
