@@ -1,0 +1,10 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "buildCommand": "echo 'Motor do Repost: sem build do Next'"
+  },
+  "deploy": {
+    "startCommand": "npm run repost-worker",
+    "restartPolicyType": "ALWAYS"
+  }
+}
