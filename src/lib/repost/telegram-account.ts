@@ -1,6 +1,5 @@
 import "server-only";
-import { TelegramClient, Api } from "telegram";
-import { StringSession } from "telegram/sessions";
+import { TelegramClient, Api, sessions } from "telegram";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { repostAccounts, repostRules } from "@/db/schema";
@@ -48,7 +47,7 @@ export async function saveApiKeys(storeId: string, rawId: string, rawHash: strin
 }
 
 async function openClient(creds: Creds, sessionEnc?: string | null) {
-  const client = new TelegramClient(new StringSession(sessionEnc ? decrypt(sessionEnc) : ""), creds.apiId, creds.apiHash, {
+  const client = new TelegramClient(new sessions.StringSession(sessionEnc ? decrypt(sessionEnc) : ""), creds.apiId, creds.apiHash, {
     connectionRetries: 2,
     deviceModel: "WebGran Repost",
     appVersion: "1.0",
