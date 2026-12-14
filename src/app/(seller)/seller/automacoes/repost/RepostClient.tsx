@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { Button, Card, ConfirmDialog, Switch, Toast } from "@/components/seller-v2";
 import SellerPageHeader from "@/components/layout/SellerPageHeader";
-import { DEFAULT_OPTIONS, previewRules, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
+import { DEFAULT_OPTIONS, DEFAULT_SALES_TERMS, previewRules, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
 import type { RepostRuleView, RepostState } from "@/lib/repost/service";
 import type { ChatOption } from "@/lib/repost/telegram-account";
 import {
@@ -105,6 +105,11 @@ function SecretInput({ id, value, onChange, placeholder, mono }: { id: string; v
     </div>
   );
 }
+
+const chip = (on: boolean) =>
+  `h-9 rounded-md border px-3.5 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] ${
+    on ? "border-[#3b82f6]/50 bg-[#3b82f6]/15 text-[#bfdbfe]" : "border-white/10 text-zinc-400 hover:text-white"
+  }`;
 
 const linesToList = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
@@ -298,8 +303,8 @@ function AccountCard({ state, onToast }: { state: RepostState; onToast: (t: Toas
             <div className="flex gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-[12.5px] text-amber-200">
               <TriangleAlert className="h-4 w-4 shrink-0" />
               {acc.status === "expired"
-                ? "A sessão foi encerrada no Telegram. Conecte de novo para as regras voltarem a funcionar."
-                : "Conta desconectada. Suas regras continuam salvas, desligadas."}
+                ? "A sessão foi encerrada no Telegram. Conecte de novo para os reposts voltarem a funcionar."
+                : "Conta desconectada. Seus reposts continuam salvos, desligados."}
             </div>
           )}
 
@@ -382,11 +387,11 @@ function AccountCard({ state, onToast }: { state: RepostState; onToast: (t: Toas
           setConfirmOut(false);
           if (!res.ok) return onToast({ type: "error", message: res.error || "Não foi possível desconectar." });
           setStep("phone");
-          onToast({ type: "success", message: "Conta desconectada. As regras ficaram salvas, desligadas." });
+          onToast({ type: "success", message: "Conta desconectada. Os reposts ficaram salvos, desligados." });
           router.refresh();
         }}
         title="Desconectar a conta?"
-        description="O repost para na hora e todas as regras são desligadas (ficam salvas). A sessão também é encerrada no Telegram."
+        description="O repost para na hora e todos os reposts são desligados (ficam salvos). A sessão também é encerrada no Telegram."
         confirmLabel="Desconectar"
         variant="danger"
       />
@@ -489,11 +494,12 @@ function RuleEditor({
   const [d, setD] = useState<Draft>(initial);
   const [excl, setExcl] = useState(initial.options.excludeTerms.join("\n"));
   const [rmLines, setRmLines] = useState(initial.options.removeLines.join("\n"));
+  const [salesTerms, setSalesTerms] = useState(initial.options.salesTerms.join("\n"));
   const [sample, setSample] = useState("");
   const [saving, setSaving] = useState(false);
   const o = d.options;
   const setO = (patch: Partial<RepostOptions>) => setD((p) => ({ ...p, options: { ...p.options, ...patch } }));
-  const fullOptions = useMemo<RepostOptions>(() => ({ ...o, excludeTerms: linesToList(excl), removeLines: linesToList(rmLines) }), [o, excl, rmLines]);
+  const fullOptions = useMemo<RepostOptions>(() => ({ ...o, excludeTerms: linesToList(excl), removeLines: linesToList(rmLines), salesTerms: linesToList(salesTerms) }), [o, excl, rmLines, salesTerms]);
   const test = useMemo(() => (sample.trim() ? previewRules(fullOptions, sample) : null), [fullOptions, sample]);
 
   const save = async () => {
@@ -504,7 +510,7 @@ function RuleEditor({
     const res = await saveRuleAction({ id: d.id, name: d.name, source: d.source[0], dests: d.dests, options: fullOptions, active: d.active });
     setSaving(false);
     if (!res.ok) return onToast({ type: "error", message: res.error || "Não foi possível salvar." });
-    onToast({ type: "success", message: d.active ? "Regra salva e ligada. Os próximos posts da origem já saem nos destinos." : "Regra salva." });
+    onToast({ type: "success", message: d.active ? "Repost salvo e ligado." : "Repost salvo." });
     onClose();
     router.refresh();
   };
@@ -519,14 +525,14 @@ function RuleEditor({
   return (
     <Card padding="lg" className="space-y-7 ring-1 ring-[#3b82f6]/30">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[16px] font-semibold text-white">{d.id ? "Editar regra" : "Nova regra de repost"}</h2>
+        <h2 className="text-[16px] font-semibold text-white">{d.id ? "Editar repost" : "Novo repost"}</h2>
         <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white">
           <X className="h-5 w-5" />
         </button>
       </div>
 
       <div className="max-w-[420px]">
-        <label className={label} htmlFor="rp-name">Nome da regra</label>
+        <label className={label} htmlFor="rp-name">Nome do repost</label>
         <input id="rp-name" className={field} placeholder="Ex.: Canal da mentora → meus canais" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
       </div>
 
@@ -580,6 +586,98 @@ function RuleEditor({
           })}
         </div>
         <p className={hint}>Álbuns (várias fotos ou vídeos juntos) saem agrupados. Nunca aparece &quot;encaminhado de&quot;.</p>
+      </section>
+
+      {/* Por onde começar */}
+      <section>
+        <h3 className="mb-3 text-[14px] font-semibold text-white">Por onde começar</h3>
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ["new", "Só os posts novos"],
+              ["last", "Últimas mídias"],
+              ["all", "Todo o histórico"],
+            ] as const
+          ).map(([m, l]) => (
+            <button key={m} type="button" onClick={() => setO({ historyMode: m })} className={chip(o.historyMode === m)}>
+              {l}
+            </button>
+          ))}
+        </div>
+        {o.historyMode === "last" && (
+          <div className="mt-4 max-w-[420px]">
+            <label className={label} htmlFor="rp-hcount">Quantas mídias antigas trazer</label>
+            <input
+              id="rp-hcount"
+              type="number"
+              min={1}
+              className={`${field} max-w-[140px]`}
+              value={o.historyCount}
+              onChange={(e) => setO({ historyCount: Math.max(1, Math.round(Number(e.target.value) || 1)) })}
+            />
+            <p className={hint}>Pega as últimas {o.historyCount} mídias da origem, da mais antiga para a mais nova, e depois segue ao vivo.</p>
+          </div>
+        )}
+        {o.historyMode === "all" && (
+          <div className="mt-4 max-w-[420px]">
+            <label className={label} htmlFor="rp-skip">Pular as primeiras mídias</label>
+            <input
+              id="rp-skip"
+              type="number"
+              min={0}
+              className={`${field} max-w-[140px]`}
+              value={o.skipFirst}
+              onChange={(e) => setO({ skipFirst: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
+            />
+            <p className={hint}>
+              Envia o histórico desde o primeiro post, pulando as {o.skipFirst || 0} mídias mais antigas. Só vale para o começo; depois segue ao vivo.
+            </p>
+          </div>
+        )}
+        {o.historyMode === "new" && <p className={hint}>Não traz nada antigo: começa pelo próximo post da origem.</p>}
+        {d.id && <p className={`${hint} text-amber-300/80`}>Mudar isso num repost que já está rodando faz ele recomeçar pela nova escolha.</p>}
+      </section>
+
+      {/* Posts de venda */}
+      <section className="grid gap-4 xl:grid-cols-2">
+        <div>
+          <h3 className="mb-1 text-[14px] font-semibold text-white">Posts de venda da origem</h3>
+          <p className="mb-3 text-[12.5px] text-zinc-400">Posts com Pix, preço, &quot;compre&quot;… (os anúncios do dono do canal).</p>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["block", "Bloquear"],
+                ["strip", "Só a mídia, sem a legenda"],
+                ["forward", "Encaminhar normal"],
+              ] as const
+            ).map(([m, l]) => (
+              <button key={m} type="button" onClick={() => setO({ salesMode: m })} className={chip(o.salesMode === m)}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <p className={hint}>
+            {o.salesMode === "block"
+              ? "O post inteiro é ignorado."
+              : o.salesMode === "strip"
+                ? "Fotos e vídeos saem sem o texto de venda (posts só de texto são ignorados)."
+                : "Saem como estão, com as trocas abaixo aplicadas."}
+          </p>
+        </div>
+        {o.salesMode !== "forward" && (
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className={label.replace("mb-1.5 ", "")} htmlFor="rp-sales">
+                É post de venda se tiver
+              </label>
+              <button type="button" onClick={() => setSalesTerms(DEFAULT_SALES_TERMS.join("\n"))} className="text-[12px] text-[#60a5fa] hover:underline">
+                Restaurar padrão
+              </button>
+            </div>
+            <textarea id="rp-sales" rows={4} className={area} value={salesTerms} onChange={(e) => setSalesTerms(e.target.value)} />
+            <p className={hint}>Um por linha. Basta 1 para contar como venda (maiúscula ou minúscula tanto faz).</p>
+          </div>
+        )}
       </section>
 
       {/* Filtro e trocas */}
@@ -686,7 +784,7 @@ function RuleEditor({
         <div className="flex flex-col rounded-md border border-white/[0.08] bg-white/[0.02] p-4">
           <div className="mb-3 flex items-center gap-2">
             <FlaskConical className="h-4 w-4 text-[#60a5fa]" />
-            <h3 className="text-[14px] font-semibold text-white">Testar regras</h3>
+            <h3 className="text-[14px] font-semibold text-white">Testar legenda</h3>
           </div>
           <label className={label} htmlFor="rp-sample">Cole uma legenda da origem</label>
           <textarea id="rp-sample" rows={6} className={area} placeholder="Cole aqui um texto de post do canal de origem…" value={sample} onChange={(e) => setSample(e.target.value)} />
@@ -696,7 +794,7 @@ function RuleEditor({
               <span className="text-zinc-500">A prévia aparece aqui.</span>
             ) : test.skipped ? (
               <span className="flex items-center gap-2 text-amber-300">
-                <SkipForward className="h-4 w-4" /> Este post seria pulado (tem &quot;{test.skipped}&quot;).
+                <SkipForward className="h-4 w-4" /> Este post seria ignorado: {test.skipped}.
               </span>
             ) : (
               <p className="whitespace-pre-wrap break-words text-white">{test.result || <span className="text-zinc-500">(sem legenda)</span>}</p>
@@ -714,7 +812,7 @@ function RuleEditor({
             type="number"
             min={1}
             max={30}
-            className={`${field} w-24`}
+            className={`${field} max-w-[96px]`}
             value={o.delaySec}
             onChange={(e) => setO({ delaySec: Math.min(30, Math.max(1, Math.round(Number(e.target.value) || 1))) })}
           />
@@ -724,13 +822,13 @@ function RuleEditor({
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] pt-5">
-        <Switch checked={d.active} onChange={(v) => setD({ ...d, active: v })} label="Ligar ao salvar" description="Começa pelos próximos posts da origem." />
+        <Switch checked={d.active} onChange={(v) => setD({ ...d, active: v })} label="Ligar ao salvar" description={o.historyMode === "new" ? "Começa pelos próximos posts da origem." : "Começa trazendo as mídias antigas escolhidas."} />
         <div className="flex gap-2">
           <Button variant="ghost" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
           <Button onClick={save} isLoading={saving} disabled={saving} leftIcon={<CheckCircle2 className="h-4 w-4" />}>
-            Salvar regra
+            Salvar repost
           </Button>
         </div>
       </div>
@@ -778,10 +876,10 @@ function RuleRow({ rule, canRun, onEdit, onToast }: { rule: RepostRuleView; canR
         </div>
         <div className="flex items-center gap-1">
           <Switch checked={active} onChange={toggle} />
-          <button type="button" aria-label="Editar regra" onClick={onEdit} className="rounded-md p-2 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white">
+          <button type="button" aria-label="Editar repost" onClick={onEdit} className="rounded-md p-2 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white">
             <Pencil className="h-4 w-4" />
           </button>
-          <button type="button" aria-label="Apagar regra" onClick={() => setConfirmDel(true)} className="rounded-md p-2 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-red-300">
+          <button type="button" aria-label="Apagar repost" onClick={() => setConfirmDel(true)} className="rounded-md p-2 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-red-300">
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
@@ -816,7 +914,7 @@ function RuleRow({ rule, canRun, onEdit, onToast }: { rule: RepostRuleView; canR
           if (!res.ok) return onToast({ type: "error", message: res.error || "Não foi possível apagar." });
           router.refresh();
         }}
-        title="Apagar esta regra?"
+        title="Apagar este repost?"
         description={`"${rule.name}" para de repostar e o histórico dela é apagado. Os posts que já saíram continuam nos destinos.`}
         confirmLabel="Apagar"
         variant="danger"
@@ -868,7 +966,7 @@ export default function RepostClient({ state, initialChats = null }: { state: Re
         }
         actions={
           <Button onClick={() => open()} disabled={!state.ready} leftIcon={<Plus className="h-4 w-4" />}>
-            Nova regra
+            Novo repost
           </Button>
         }
       />
@@ -908,7 +1006,7 @@ export default function RepostClient({ state, initialChats = null }: { state: Re
           </span>
           <div>
             <p className="text-[13.5px] font-semibold text-white">
-              {activeCount} {activeCount === 1 ? "regra ligada" : "regras ligadas"}
+              {activeCount} {activeCount === 1 ? "repost ligado" : "reposts ligados"}
             </p>
             <p className="text-[12px] text-zinc-400">de {state.rules.length} criadas</p>
           </div>
@@ -919,7 +1017,7 @@ export default function RepostClient({ state, initialChats = null }: { state: Re
           </span>
           <div>
             <p className="text-[13.5px] font-semibold text-white">{state.rules.reduce((n, r) => n + r.sentCount, 0)} posts repostados</p>
-            <p className="text-[12px] text-zinc-400">somando todas as regras</p>
+            <p className="text-[12px] text-zinc-400">somando todos os reposts</p>
           </div>
         </div>
       </div>
@@ -944,17 +1042,17 @@ export default function RepostClient({ state, initialChats = null }: { state: Re
         <Card padding="lg">
           <SectionTitle
             icon={<RefreshCw className="h-[18px] w-[18px]" />}
-            title="Regras"
-            desc="Cada regra liga um canal de origem a quantos destinos você quiser."
+            title="Seus reposts"
+            desc="Cada repost liga um canal de origem a quantos destinos você quiser."
           />
           {state.rules.length === 0 ? (
             <div className="rounded-md border border-dashed border-white/10 p-8 text-center">
-              <p className="text-[14px] font-medium text-white">Nenhuma regra ainda</p>
+              <p className="text-[14px] font-medium text-white">Nenhum repost ainda</p>
               <p className="mx-auto mt-1 max-w-[360px] text-[12.5px] text-zinc-400">
                 Conecte a conta, escolha o canal de origem e os destinos. Cada post novo sai na hora em todos eles.
               </p>
               <Button className="mt-4" size="sm" onClick={() => open()} disabled={!state.ready} leftIcon={<Plus className="h-3.5 w-3.5" />}>
-                Criar a primeira regra
+                Criar o primeiro repost
               </Button>
             </div>
           ) : (

@@ -25,7 +25,17 @@ export type RepostOptions = {
   footerText: string;
   /** Respiro entre um destino e outro, em segundos */
   delaySec: number;
+  /** Posts de venda (Pix, preço, "compre"…) da origem */
+  salesMode: "forward" | "block" | "strip";
+  salesTerms: string[];
+  /** Por onde começa: só os novos, todo o histórico ou as últimas N mídias */
+  historyMode: "new" | "all" | "last";
+  historyCount: number;
+  /** No histórico completo: pula as N primeiras mídias (as mais antigas) */
+  skipFirst: number;
 };
+
+export const DEFAULT_SALES_TERMS = ["pix", "r$", "compre", "comprovante", "combo"];
 
 export const DEFAULT_OPTIONS: RepostOptions = {
   photos: true,
@@ -41,6 +51,16 @@ export const DEFAULT_OPTIONS: RepostOptions = {
   footerMode: "off",
   footerText: "",
   delaySec: 2,
+  salesMode: "block",
+  salesTerms: DEFAULT_SALES_TERMS,
+  historyMode: "new",
+  historyCount: 100,
+  skipFirst: 0,
+};
+
+const int = (v: unknown, min: number, max: number, def: number) => {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
 };
 
 const lines = (v: unknown) =>
@@ -70,6 +90,11 @@ export function normalizeOptions(raw: unknown): RepostOptions {
     footerMode: (["off", "append", "prepend", "replace"] as const).includes(o.footerMode as never) ? (o.footerMode as RepostOptions["footerMode"]) : "off",
     footerText: String(o.footerText ?? "").slice(0, 2000),
     delaySec: Math.min(30, Math.max(1, Number(o.delaySec) || DEFAULT_OPTIONS.delaySec)),
+    salesMode: o.salesMode === "forward" || o.salesMode === "strip" ? o.salesMode : "block",
+    salesTerms: Array.isArray(o.salesTerms) ? lines(o.salesTerms) : DEFAULT_SALES_TERMS,
+    historyMode: o.historyMode === "all" || o.historyMode === "last" ? o.historyMode : "new",
+    historyCount: int(o.historyCount, 1, 100_000, DEFAULT_OPTIONS.historyCount),
+    skipFirst: int(o.skipFirst, 0, 1_000_000, 0),
   };
 }
 
@@ -92,6 +117,23 @@ export function isExcluded(opts: RepostOptions, html: string): string | null {
   const hits = opts.excludeTerms.filter((t) => text.includes(t.toLowerCase()));
   if (opts.excludeMode === "all" ? hits.length === opts.excludeTerms.length : hits.length > 0) return hits.join(", ");
   return null;
+}
+
+/** É post de venda? Devolve os termos achados (ou null). */
+export function salesHit(opts: RepostOptions, html: string): string | null {
+  if (!opts.salesTerms.length) return null;
+  const text = plainText(html).toLowerCase();
+  const hits = opts.salesTerms.filter((t) => text.includes(t.toLowerCase()));
+  return hits.length ? hits.join(", ") : null;
+}
+
+/** O que fazer com o post: pular (motivo) ou a legenda final. */
+export function decidePost(opts: RepostOptions, html: string, textOnly: boolean): { skip: string | null; caption: string } {
+  const excluded = isExcluded(opts, html);
+  if (excluded) return { skip: `Pulado: tem "${excluded}"`, caption: "" };
+  const sale = opts.salesMode === "forward" ? null : salesHit(opts, html);
+  if (sale && (opts.salesMode === "block" || textOnly)) return { skip: `Post de venda bloqueado (${sale})`, caption: "" };
+  return { skip: null, caption: applyCaption(opts, sale ? "" : html) };
 }
 
 const LINK_RE = /(?:https?:\/\/|www\.|t\.me\/)[^\s<>"']+/gi;
@@ -147,8 +189,8 @@ export function applyCaption(opts: RepostOptions, html: string): string {
 /** Para o "Testar regras" do painel: recebe texto comum e mostra como sai. */
 export function previewRules(opts: RepostOptions, text: string): { skipped: string | null; result: string } {
   const html = escapeHtml(text || "");
-  const skipped = isExcluded(opts, html);
-  return { skipped, result: skipped ? "" : plainText(applyCaption(opts, html)) };
+  const d = decidePost(opts, html, false);
+  return { skipped: d.skip, result: d.skip ? "" : plainText(d.caption) };
 }
 
 /** Limites do Telegram: legenda de mídia 1024 caracteres, mensagem 4096 */

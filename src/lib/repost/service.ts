@@ -127,9 +127,13 @@ export async function saveRule(storeId: string, input: RuleInput): Promise<{ ok:
     if (!cur) return { ok: false, error: "Regra não encontrada." };
     // trocou a origem: recomeça dos posts novos dela
     const sourceChanged = (cur.source as RepostChat)?.id !== source.id;
+    // mudou o ponto de partida (novos / histórico / últimas N / pular N): recomeça por ele
+    const was = normalizeOptions(cur.options);
+    const now = values.options;
+    const historyChanged = was.historyMode !== now.historyMode || (now.historyMode === "last" && was.historyCount !== now.historyCount) || (now.historyMode === "all" && was.skipFirst !== now.skipFirst);
     await db
       .update(repostRules)
-      .set({ ...values, accountId: acc.id, ...(sourceChanged ? { lastMessageId: 0 } : {}), lastError: null })
+      .set({ ...values, accountId: acc.id, ...(sourceChanged || historyChanged ? { lastMessageId: 0 } : {}), lastError: null })
       .where(eq(repostRules.id, cur.id));
     return { ok: true, id: cur.id };
   }

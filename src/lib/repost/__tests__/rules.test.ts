@@ -26,7 +26,7 @@ describe("repost: regras de legenda", () => {
   });
 
   it("o teste do painel mostra pulado ou o resultado em texto", () => {
-    expect(previewRules(o({ excludeTerms: ["pix"] }), "compre no PIX").skipped).toBe("pix");
+    expect(previewRules(o({ excludeTerms: ["pix"] }), "compre no PIX").skipped).toBe("Pulado: tem \"pix\"");
     expect(previewRules(o({ replacements: [{ from: "<velho>", to: "novo" }] }), "a <velho> b").result).toBe("a novo b");
   });
 });
@@ -41,5 +41,33 @@ describe("repost: criptografia", () => {
     const parts = enc.split(":");
     parts[3] = Buffer.from("x" + Buffer.from(parts[3], "base64").toString("latin1"), "latin1").toString("base64");
     expect(() => repostDecrypt(parts.join(":"))).toThrow();
+  });
+});
+
+import { decidePost, DEFAULT_OPTIONS as D2, normalizeOptions as N2 } from "../rules";
+
+describe("posts de venda", () => {
+  const venda1 = "AMOR ALÉM DAS CICATRIZES\nChegou Dublado!\n1 DORAMA 6,00\nNossos Combos\nCOMPRE NO PIX\nPIX: 85988284159\nENVIAR COMPROVANTE AQUI";
+  const venda2 = "A PROMETIDA DO PRÍNCIPE VAMPIRO\nDublado em Português\nR$5,00 COMPLETA\nPix Tel: 85988284159";
+  const normal = "AMOR ALÉM DAS CICATRIZES - Episódio 12";
+  it("bloqueia por padrão", () => {
+    const o = N2({});
+    expect(decidePost(o, venda1, false).skip).toMatch(/venda/);
+    expect(decidePost(o, venda2, false).skip).toMatch(/venda/);
+    expect(decidePost(o, normal, false).skip).toBeNull();
+  });
+  it("só a mídia: tira a legenda; texto puro é ignorado", () => {
+    const o = N2({ salesMode: "strip" });
+    expect(decidePost(o, venda1, false)).toEqual({ skip: null, caption: "" });
+    expect(decidePost(o, venda1, true).skip).toMatch(/venda/);
+  });
+  it("encaminhar normal mantém", () => {
+    const o = N2({ salesMode: "forward" });
+    expect(decidePost(o, venda2, false).caption).toContain("R$5,00");
+  });
+  it("histórico normaliza", () => {
+    expect(N2({ historyMode: "last", historyCount: "500" }).historyCount).toBe(500);
+    expect(N2({ historyMode: "all", skipFirst: -3 }).skipFirst).toBe(0);
+    expect(D2.historyMode).toBe("new");
   });
 });

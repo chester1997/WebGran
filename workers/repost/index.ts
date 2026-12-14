@@ -23,7 +23,7 @@ import { and, eq, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { repostAccounts, repostLogs, repostRules, repostWorkerHeartbeat } from "@/db/schema";
 import { repostDecrypt as decrypt } from "@/lib/repost/crypto";
-import { applyCaption, isExcluded, normalizeOptions, plainText, CAPTION_LIMIT, MESSAGE_LIMIT, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
+import { decidePost, normalizeOptions, plainText, CAPTION_LIMIT, MESSAGE_LIMIT, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
 
 const API_ID = Number(process.env.TELEGRAM_API_ID || 0);
 const API_HASH = process.env.TELEGRAM_API_HASH || "";
@@ -201,11 +201,11 @@ async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]) {
   };
 
   if (!items.length) return finish("skipped", null);
-  const excluded = isExcluded(o, firstCaption);
-  if (excluded) return finish("skipped", `Pulado: tem "${excluded}"`);
-
-  const caption = applyCaption(o, firstCaption);
   const isText = items.every((m) => kindOf(m) === "text");
+  const decision = decidePost(o, firstCaption, isText);
+  if (decision.skip) return finish("skipped", decision.skip);
+
+  const caption = decision.caption;
   const longCaption = !isText && plainText(caption).length > CAPTION_LIMIT;
   const noWebpage = isText && !(items[0].media instanceof Api.MessageMediaWebPage);
 
@@ -253,19 +253,20 @@ async function checkRule(conn: Conn, rule: Rule) {
   running.add(rule.id);
   try {
     const peer = inputPeer(rule.source);
-    // 1ª vez: começa só dos posts novos
+    // 1ª vez (ou recomeço): escolhe de onde começar
     if (!rule.lastMessageId) {
-      const [latest] = await conn.client.getMessages(peer, { limit: 1 });
-      const id = latest?.id || 1;
+      const id = await startPoint(conn, rule, peer);
       await db.update(repostRules).set({ lastMessageId: id, lastError: null }).where(eq(repostRules.id, rule.id));
       rule.lastMessageId = id;
-      log(`[regra ${rule.id}] começando a partir do post ${id}`);
-      return;
+      log(`[regra ${rule.id}] começando depois do post ${id} (${rule.options.historyMode})`);
+      if (id >= 0 && rule.options.historyMode === "new") return;
     }
-    const msgs = (await conn.client.getMessages(peer, { minId: rule.lastMessageId, limit: 50, reverse: true })).filter(
+    const BATCH = 50;
+    const msgs = (await conn.client.getMessages(peer, { minId: Math.max(0, rule.lastMessageId), limit: BATCH, reverse: true })).filter(
       (m): m is Api.Message => m instanceof Api.Message,
     );
     if (!msgs.length) return;
+    const full = msgs.length >= BATCH;
 
     // agrupa álbuns; o último álbum, se ainda estiver chegando, fica para a próxima volta
     const groups: Api.Message[][] = [];
@@ -276,12 +277,16 @@ async function checkRule(conn: Conn, rule: Rule) {
     }
     const now = Date.now() / 1000;
     const tail = groups[groups.length - 1];
-    if (tail[0].groupedId && now - Math.max(...tail.map((m) => m.date)) < 4) groups.pop();
+    // álbum no fim: pode estar chegando, ou cortado pelo tamanho do lote
+    if (tail[0].groupedId && groups.length > 1 && (full || now - Math.max(...tail.map((m) => m.date)) < 4)) groups.pop();
+    else if (tail[0].groupedId && !full && now - Math.max(...tail.map((m) => m.date)) < 4) groups.pop();
 
     for (const g of groups) {
-      if (!conns.get(conn.accountId)?.rules.has(rule.id)) break; // desligada no meio
+      if (!conns.get(conn.accountId)?.rules.has(rule.id)) return; // desligada no meio
       await processGroup(conn, rule, g);
     }
+    // histórico: ainda tem mais, segue sem esperar a próxima volta
+    if (full && groups.length) setTimeout(() => enqueue(conn, rule), 500);
   } catch (e) {
     const m = errText(e);
     log(`[regra ${rule.id}] erro lendo a origem:`, m);
@@ -294,6 +299,50 @@ async function checkRule(conn: Conn, rule: Rule) {
   } finally {
     running.delete(rule.id);
   }
+}
+
+const isMedia = (m: Api.Message) => {
+  const k = kindOf(m);
+  return k === "photo" || k === "video" || k === "document";
+};
+
+/**
+ * Onde a regra começa (id do último post "já visto"; -1 = desde o primeiro post).
+ * - new: depois do post mais recente
+ * - last: as últimas N mídias (sem cortar álbum)
+ * - all: tudo, pulando as N primeiras mídias se pedido
+ */
+async function startPoint(conn: Conn, rule: Rule, peer: Api.TypeInputPeer): Promise<number> {
+  const o = rule.options;
+  if (o.historyMode === "new") {
+    const [latest] = await conn.client.getMessages(peer, { limit: 1 });
+    return latest?.id || 0;
+  }
+  if (o.historyMode === "last") {
+    let count = 0;
+    let group: string | null = null;
+    for await (const m of conn.client.iterMessages(peer, {})) {
+      if (!(m instanceof Api.Message)) continue;
+      const g = m.groupedId ? String(m.groupedId) : null;
+      if (count >= o.historyCount && (!group || g !== group)) return m.id;
+      if (isMedia(m)) count++;
+      group = g;
+    }
+    return -1;
+  }
+  if (!o.skipFirst) return -1;
+  let count = 0;
+  let group: string | null = null;
+  let lastId = -1;
+  for await (const m of conn.client.iterMessages(peer, { reverse: true })) {
+    if (!(m instanceof Api.Message)) continue;
+    const g = m.groupedId ? String(m.groupedId) : null;
+    if (count >= o.skipFirst && (!group || g !== group)) return lastId;
+    if (isMedia(m)) count++;
+    group = g;
+    lastId = m.id;
+  }
+  return lastId;
 }
 
 function enqueue(conn: Conn, rule: Rule) {
@@ -406,7 +455,8 @@ async function sync() {
     for (const [rid, r] of next) {
       const cur = conn.rules.get(rid);
       // mantém o último post já tratado em memória (o banco pode estar um passo atrás)
-      if (cur) r.lastMessageId = Math.max(r.lastMessageId, cur.lastMessageId);
+      // (0 no banco = recomeço pedido no painel; origem trocada também recomeça)
+      if (cur && r.lastMessageId !== 0 && cur.source.id === r.source.id) r.lastMessageId = Math.max(r.lastMessageId, cur.lastMessageId);
     }
     conn.rules = next;
   }
