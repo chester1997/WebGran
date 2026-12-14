@@ -4,7 +4,7 @@ import { StringSession } from "telegram/sessions";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { repostAccounts, repostRules } from "@/db/schema";
-import { repostEncrypt as encrypt, repostDecrypt as decrypt } from "./crypto";
+import { repostEncrypt as encrypt, repostDecrypt as decrypt, repostKeyConfigured } from "./crypto";
 import type { RepostChat } from "./rules";
 
 /**
@@ -15,14 +15,20 @@ import type { RepostChat } from "./rules";
  */
 export type Creds = { apiId: number; apiHash: string };
 
-function envCreds(): Creds | null {
+export function envCreds(): Creds | null {
   const apiId = Number(process.env.TELEGRAM_API_ID || 0);
   const apiHash = process.env.TELEGRAM_API_HASH || "";
   return apiId && apiHash ? { apiId, apiHash } : null;
 }
 
 export function credsOf(acc?: { apiId: number | null; apiHashEnc: string | null } | null): Creds | null {
-  if (acc?.apiId && acc.apiHashEnc) return { apiId: acc.apiId, apiHash: decrypt(acc.apiHashEnc) };
+  if (acc?.apiId && acc.apiHashEnc) {
+    try {
+      return { apiId: acc.apiId, apiHash: decrypt(acc.apiHashEnc) };
+    } catch {
+      throw new Error("KEY_MISMATCH");
+    }
+  }
   return envCreds();
 }
 
@@ -33,6 +39,7 @@ const NO_KEYS = "Salve o api_id e o api_hash do seu app do Telegram primeiro.";
 export async function saveApiKeys(storeId: string, rawId: string, rawHash: string): Promise<{ ok: boolean; error?: string }> {
   const apiId = Number(String(rawId).replace(/\D/g, ""));
   const apiHash = String(rawHash).trim().toLowerCase();
+  if (!repostKeyConfigured()) return { ok: false, error: "Falta configurar a REPOST_ENCRYPTION_KEY na Vercel (e o Redeploy)." };
   if (!apiId || apiId > 2_147_483_647) return { ok: false, error: "O api_id tem só números (ex.: 12345678)." };
   if (!/^[0-9a-f]{32}$/.test(apiHash)) return { ok: false, error: "O api_hash tem 32 letras e números (ex.: 0123456789abcdef0123456789abcdef)." };
   const values = { apiId, apiHashEnc: encrypt(apiHash), updatedAt: new Date() };
@@ -47,7 +54,11 @@ async function openClient(creds: Creds, sessionEnc?: string | null) {
     appVersion: "1.0",
   });
   client.setLogLevel("error" as never);
-  await client.connect();
+  try {
+    await client.connect();
+  } catch (e) {
+    throw new Error(`TG_CONNECT ${msgOf(e)}`);
+  }
   return client;
 }
 
@@ -60,8 +71,12 @@ async function close(client: TelegramClient) {
 
 const msgOf = (e: unknown) => String((e as { errorMessage?: string })?.errorMessage || (e as Error)?.message || e);
 
-function friendly(e: unknown): string {
+export function friendly(e: unknown): string {
   const m = msgOf(e);
+  if (/KEY_MISMATCH|unable to authenticate data/i.test(m))
+    return "A chave salva não abre com a REPOST_ENCRYPTION_KEY atual. Clique em Trocar e salve o api_id e o api_hash de novo.";
+  if (/REPOST_ENCRYPTION_KEY/.test(m)) return "Falta configurar a REPOST_ENCRYPTION_KEY na Vercel (e o Redeploy).";
+  if (/^TG_CONNECT/.test(m)) return `Não consegui conectar ao Telegram (${m.slice(11, 90)}). Tente de novo em instantes.`;
   if (/PHONE_NUMBER_INVALID/.test(m)) return "Número inválido. Use o formato +55 DDD número.";
   if (/PHONE_CODE_INVALID/.test(m)) return "Código errado. Confira no Telegram e tente de novo.";
   if (/PHONE_CODE_EXPIRED/.test(m)) return "O código expirou. Peça um novo.";
@@ -69,7 +84,7 @@ function friendly(e: unknown): string {
   if (/FLOOD_WAIT_(\d+)/.test(m)) return `O Telegram pediu para esperar ${Math.ceil(Number(/FLOOD_WAIT_(\d+)/.exec(m)![1]) / 60)} min antes de tentar de novo.`;
   if (/PHONE_NUMBER_BANNED/.test(m)) return "Este número está bloqueado pelo Telegram.";
   if (/API_ID_INVALID|API_ID_PUBLISHED_FLOOD/.test(m)) return "O api_id ou o api_hash não confere. Copie de novo do my.telegram.org.";
-  return "Não foi possível falar com o Telegram agora. Tente de novo.";
+  return `Não foi possível falar com o Telegram agora (${m.slice(0, 90)}). Tente de novo.`;
 }
 
 async function saveMe(storeId: string, client: TelegramClient) {

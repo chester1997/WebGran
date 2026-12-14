@@ -2,12 +2,14 @@ import crypto from "crypto";
 
 /**
  * Criptografia do Repost (api_hash e sessão da conta do Telegram).
- * Usa uma chave só dele (REPOST_ENCRYPTION_KEY), para o motor no Railway não precisar do
- * NEXTAUTH_SECRET (que assina os logins do painel). Sem a variável, cai no NEXTAUTH_SECRET.
+ * Usa uma chave só dele (REPOST_ENCRYPTION_KEY), igual na Vercel e no Railway, para o motor
+ * não precisar do NEXTAUTH_SECRET (que assina os logins do painel). Sem ela, nada é salvo.
  */
+export const repostKeyConfigured = () => !!process.env.REPOST_ENCRYPTION_KEY;
+
 function key(): Buffer {
-  const secret = process.env.REPOST_ENCRYPTION_KEY || process.env.NEXTAUTH_SECRET;
-  if (!secret) throw new Error("Configure REPOST_ENCRYPTION_KEY.");
+  const secret = process.env.REPOST_ENCRYPTION_KEY;
+  if (!secret) throw new Error("Configure a variável REPOST_ENCRYPTION_KEY.");
   return crypto.createHash("sha256").update(`repost:${secret}`).digest();
 }
 

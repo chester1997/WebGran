@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   CheckCircle2,
+  Eye,
+  EyeOff,
   FlaskConical,
   Info,
   KeyRound,
@@ -70,6 +72,40 @@ function ago(iso: string | null) {
   return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
+/** Campos de chave/senha: texto mascarado (não é type=password), para o navegador e os gerenciadores
+ *  de senha não oferecerem o login do WebGran nem salvarem o valor. */
+const noFill = { autoComplete: "off", "data-1p-ignore": "true", "data-lpignore": "true", "data-bwignore": "true", "data-form-type": "other" } as const;
+
+function SecretInput({ id, value, onChange, placeholder, mono }: { id: string; value: string; onChange: (v: string) => void; placeholder?: string; mono?: boolean }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        id={id}
+        name={`${id}-x`}
+        type="text"
+        {...noFill}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        className={`${field} pr-10 ${mono ? "font-mono" : ""}`}
+        style={show ? undefined : ({ WebkitTextSecurity: "disc" } as React.CSSProperties)}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <button
+        type="button"
+        onClick={() => setShow((v) => !v)}
+        aria-label={show ? "Esconder" : "Mostrar"}
+        className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-zinc-500 hover:text-zinc-300"
+      >
+        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
+  );
+}
+
 const linesToList = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
 function SectionTitle({ icon, title, desc, right }: { icon: React.ReactNode; title: string; desc?: string; right?: React.ReactNode }) {
@@ -90,7 +126,7 @@ function SectionTitle({ icon, title, desc, right }: { icon: React.ReactNode; tit
 // ─────────────────────────────────────────────────────────────────────────────
 // Chave do app (api_id + api_hash do my.telegram.org)
 // ─────────────────────────────────────────────────────────────────────────────
-function KeysForm({ onSaved, onCancel, onToast }: { onSaved: () => void; onCancel?: () => void; onToast: (t: ToastState) => void }) {
+function KeysForm({ onSaved, onCancel, onToast, locked }: { onSaved: () => void; onCancel?: () => void; onToast: (t: ToastState) => void; locked?: boolean }) {
   const [apiId, setApiId] = useState("");
   const [apiHash, setApiHash] = useState("");
   const [busy, setBusy] = useState(false);
@@ -112,24 +148,15 @@ function KeysForm({ onSaved, onCancel, onToast }: { onSaved: () => void; onCance
         <div className="grid gap-3 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
           <div>
             <label className={label} htmlFor="rp-apiid">api_id</label>
-            <input id="rp-apiid" className={field} inputMode="numeric" autoComplete="off" placeholder="12345678" value={apiId} onChange={(e) => setApiId(e.target.value.replace(/\D/g, ""))} />
+            <input id="rp-apiid" name="rp-apiid-x" type="text" {...noFill} className={field} inputMode="numeric" placeholder="12345678" value={apiId} onChange={(e) => setApiId(e.target.value.replace(/\D/g, ""))} />
           </div>
           <div>
             <label className={label} htmlFor="rp-apihash">api_hash</label>
-            <input
-              id="rp-apihash"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              className={`${field} font-mono`}
-              placeholder="32 letras e números"
-              value={apiHash}
-              onChange={(e) => setApiHash(e.target.value.trim())}
-            />
+            <SecretInput id="rp-apihash" mono placeholder="32 letras e números" value={apiHash} onChange={(v) => setApiHash(v.trim())} />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={save} isLoading={busy} disabled={busy || !valid} leftIcon={<KeyRound className="h-4 w-4" />}>
+          <Button onClick={save} isLoading={busy} disabled={busy || !valid || locked} leftIcon={<KeyRound className="h-4 w-4" />}>
             Salvar chave
           </Button>
           {onCancel && (
@@ -218,6 +245,7 @@ function AccountCard({ state, onToast }: { state: RepostState; onToast: (t: Toas
         <div className="mb-4">
           {changingKeys ? (
             <KeysForm
+              locked={!state.encKey}
               onToast={onToast}
               onCancel={() => setChangingKeys(false)}
               onSaved={() => {
@@ -290,6 +318,7 @@ function AccountCard({ state, onToast }: { state: RepostState; onToast: (t: Toas
 
           {step === "keys" && (
             <KeysForm
+              locked={!state.encKey}
               onToast={onToast}
               onSaved={() => {
                 setStep("phone");
@@ -329,7 +358,7 @@ function AccountCard({ state, onToast }: { state: RepostState; onToast: (t: Toas
             <div className="grid gap-3 sm:grid-cols-[minmax(0,320px)_auto] sm:items-end">
               <div>
                 <label className={label} htmlFor="rp-pass">Senha de duas etapas</label>
-                <input id="rp-pass" type="password" autoComplete="current-password" className={field} value={password} onChange={(e) => setPassword(e.target.value)} />
+                <SecretInput id="rp-pass" value={password} onChange={setPassword} />
               </div>
               <Button onClick={sendPassword} isLoading={busy} disabled={busy || !password} leftIcon={<KeyRound className="h-4 w-4" />}>
                 Entrar
@@ -849,6 +878,15 @@ export default function RepostClient({ state, initialChats = null }: { state: Re
           <Info className="h-5 w-5 shrink-0" />
           <span>
             Falta rodar as migrações <b>0053_repost.sql</b> e <b>0054_repost_api_keys.sql</b> no banco para usar o Repost.
+          </span>
+        </div>
+      )}
+
+      {state.ready && !state.encKey && (
+        <div className="flex gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-[13px] text-amber-200">
+          <TriangleAlert className="h-5 w-5 shrink-0" />
+          <span>
+            Falta a variável <b>REPOST_ENCRYPTION_KEY</b> na Vercel (e o Redeploy). Sem ela a chave e a conta não são salvas. Use o mesmo valor no Railway.
           </span>
         </div>
       )}

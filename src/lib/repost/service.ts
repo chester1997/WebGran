@@ -3,7 +3,8 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { repostAccounts, repostLogs, repostRules, repostWorkerHeartbeat } from "@/db/schema";
 import { normalizeOptions, type RepostChat, type RepostOptions } from "./rules";
-import { credsOf } from "./telegram-account";
+import { envCreds } from "./telegram-account";
+import { repostKeyConfigured } from "./crypto";
 
 export type RepostAccountView = {
   phone: string | null;
@@ -39,6 +40,8 @@ export type RepostLogView = {
 
 export type RepostState = {
   ready: boolean; // migração rodada
+  /** REPOST_ENCRYPTION_KEY configurada (sem ela nada é salvo) */
+  encKey: boolean;
   /** Chave do app salva (api_id + api_hash), ou a reserva da plataforma */
   keys: { saved: boolean; apiId: number | null; own: boolean };
   worker: { online: boolean; seenAt: string | null };
@@ -50,7 +53,7 @@ export type RepostState = {
 const maskPhone = (p: string | null) => !p ? null : (p.length > 6 ? `${p.slice(0, 5)} •••• ${p.slice(-4)}` : p);
 
 export async function getRepostState(storeId: string): Promise<RepostState> {
-  const base: RepostState = { ready: true, keys: { saved: !!credsOf(null), apiId: null, own: false }, worker: { online: false, seenAt: null }, account: null, rules: [], logs: [] };
+  const base: RepostState = { ready: true, encKey: repostKeyConfigured(), keys: { saved: !!envCreds(), apiId: null, own: false }, worker: { online: false, seenAt: null }, account: null, rules: [], logs: [] };
   try {
     const [acc, rules, logs, hb] = await Promise.all([
       db.query.repostAccounts.findFirst({ where: eq(repostAccounts.storeId, storeId) }),
@@ -60,7 +63,7 @@ export async function getRepostState(storeId: string): Promise<RepostState> {
     ]);
     return {
       ...base,
-      keys: { saved: !!credsOf(acc), apiId: acc?.apiId ?? null, own: !!(acc?.apiId && acc.apiHashEnc) },
+      keys: { saved: !!(acc?.apiId && acc.apiHashEnc) || !!envCreds(), apiId: acc?.apiId ?? null, own: !!(acc?.apiId && acc.apiHashEnc) },
       worker: { online: !!hb && Date.now() - hb.seenAt.getTime() < 120_000, seenAt: hb?.seenAt.toISOString() ?? null },
       account: acc ? { phone: maskPhone(acc.phone), status: acc.status, name: acc.tgName, username: acc.tgUsername } : null,
       rules: rules.map((r) => ({
