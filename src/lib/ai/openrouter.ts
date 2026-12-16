@@ -93,9 +93,12 @@ function cleanModelId(v: unknown) {
   return /^[\w.\-/:]{1,120}$/.test(s) ? s : AUTO_MODEL;
 }
 
-/** A IA aparece para qualquer vendedor logado, com a chave cadastrada e ligada no admin. Só usa modelos gratuitos. */
+/** IA bloqueada para os vendedores por enquanto: só a conta proprietária. Para liberar a todos, troque para true. */
+export const AI_RELEASED: boolean = false;
+
+/** A IA aparece para quem está liberado, com a chave cadastrada e ligada no admin. */
 export async function aiAvailableFor(user?: { id?: string; email?: string | null } | null): Promise<boolean> {
-  if (!user?.id) return false;
+  if (!user?.id || !(AI_RELEASED || isOwnerUser(user))) return false;
   const s = await getAiSettings();
   return s.enabled && s.hasKey;
 }
