@@ -14,7 +14,26 @@ export type PaidPlanId = Exclude<PlanId, "free">;
 export const isPaidPlan = (v: unknown): v is PaidPlanId => v === "start" || v === "pro";
 
 export const PLAN_NAME: Record<PlanId, string> = { free: "Free", start: "Start", pro: "Pro" };
-export const PLAN_PRICE_CENTS: Record<PlanId, number> = { free: 0, start: 25000, pro: 35000 };
+export type PlanPrices = Record<PlanId, number>;
+/** Preços padrão. Os que valem são os do admin (Preços Start e Pro): ver getPlanPrices em plan-prices.ts. */
+export const PLAN_PRICE_CENTS: PlanPrices = { free: 0, start: 25000, pro: 35000 };
+const MIN_PRICE = 5000;
+const MAX_PRICE = 500000;
+
+/** Problema nos preços (em centavos), ou null. O mínimo garante que os descontos de indicação nunca zeram o Pix. */
+export function planPriceError(start: number, pro: number): string | null {
+  for (const [name, v] of [["Start", start], ["Pro", pro]] as const) {
+    if (!Number.isInteger(v) || v < MIN_PRICE || v > MAX_PRICE) return `O preço do ${name} precisa ficar entre R$ 50 e R$ 5.000.`;
+  }
+  return pro > start ? null : "O Pro precisa custar mais que o Start.";
+}
+
+/** "1.250,50", "250" ou "R$ 250,00" em centavos; NaN se não for um valor. */
+export function parseBRL(text: string): number {
+  const s = text.replace(/R\$|\s/g, "");
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(s)) return NaN;
+  return Math.round(Number(s.replace(/\./g, "").replace(",", ".")) * 100);
+}
 export const PLAN_DAYS = 30;
 
 /** O que o Start não tem. */
@@ -29,8 +48,8 @@ export function effectivePlan(row: { plan: string; periodEnd: Date | null } | nu
 }
 
 /** Valor a pagar com os descontos. A sobra do abatimento fica para o mês seguinte (o Pix é de no mínimo R$ 1). */
-export function planQuote(plan: PlanId, off: { referralCents: number; creditCents: number }) {
-  const price = PLAN_PRICE_CENTS[plan];
+export function planQuote(plan: PlanId, off: { referralCents: number; creditCents: number }, prices: PlanPrices) {
+  const price = prices[plan];
   if (plan === "free") return { totalCents: 0, referralCents: 0, creditCents: 0 };
   const creditCents = Math.min(off.creditCents, price - off.referralCents - 100);
   return { totalCents: price - off.referralCents - creditCents, referralCents: off.referralCents, creditCents };
@@ -41,6 +60,8 @@ export interface PlanPaymentRow { id: string; plan: PaidPlanId; amountCents: num
 export interface PlanView {
   /** false: a migration 0051 ainda não foi rodada */
   ready: boolean;
+  /** Preços em vigor, em centavos */
+  prices: PlanPrices;
   /** Desconto de indicado no primeiro plano */
   referralCents: number;
   /** Abatimento ganho indicando, ainda não usado */

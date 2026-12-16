@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { Bot, Check, Copy, Crosshair, Crown, Film, Link2, Loader2, Lock, Percent, Rocket, Webhook, Workflow, X, type LucideIcon } from "lucide-react";
 import SellerPageHeader from "@/components/layout/SellerPageHeader";
-import { PLAN_NAME, PLAN_PRICE_CENTS, planQuote, type PaidPlanId, type PlanId, type PlanView } from "@/lib/plans/plans";
+import { PLAN_NAME, planQuote, type PaidPlanId, type PlanId, type PlanPrices, type PlanView } from "@/lib/plans/plans";
 import { checkPlanPixAction, chooseFreeAction, createPlanPixAction, testPlanAction } from "./actions";
 
 const brl = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -129,7 +129,7 @@ export default function PlansClient({ view, feeCents, sales, isOwner, choosing =
           const b = button(c.id);
           const loading = busy && busyPlan === c.id;
           const Icon = c.icon;
-          const quote = planQuote(c.id, view);
+          const quote = planQuote(c.id, view, view.prices);
           const off = quote.referralCents + quote.creditCents;
           return (
             <section
@@ -160,7 +160,7 @@ export default function PlansClient({ view, feeCents, sales, isOwner, choosing =
 
               <p className="mt-5 flex items-baseline gap-1.5">
                 <span className="text-[44px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-white">R$ {(quote.totalCents / 100).toLocaleString("pt-BR")}</span>
-                {off > 0 && <s className="text-[16px] tabular-nums text-zinc-500">{PLAN_PRICE_CENTS[c.id] / 100}</s>}
+                {off > 0 && <s className="text-[16px] tabular-nums text-zinc-500">{(view.prices[c.id] / 100).toLocaleString("pt-BR")}</s>}
                 <span className="text-[14px] text-zinc-500">{off > 0 ? "neste mês" : "/mês"}</span>
               </p>
               <p className={`mt-3 text-[13.5px] ${c.id === "free" ? "text-zinc-300" : "font-medium text-[#93c5fd]"}`}>{c.id === "free" ? `+ ${brl(feeCents)} por venda` : "Sem taxa por venda"}</p>
@@ -201,7 +201,7 @@ export default function PlansClient({ view, feeCents, sales, isOwner, choosing =
         })}
       </div>
 
-      <Simulator feeCents={feeCents} sales={sales} />
+      <Simulator prices={view.prices} feeCents={feeCents} sales={sales} />
 
       {!choosing && view.payments.length > 0 && (
         <section className="mt-5 rounded-[10px] border border-white/[0.08] bg-[#121316]">
@@ -237,9 +237,9 @@ export default function PlansClient({ view, feeCents, sales, isOwner, choosing =
 const MAX_SALES = 1500;
 
 /** Quanto cada plano custa para a quantidade de vendas escolhida. */
-function Simulator({ feeCents, sales }: { feeCents: number; sales: number }) {
+function Simulator({ prices, feeCents, sales }: { prices: PlanPrices; feeCents: number; sales: number }) {
   const [n, setN] = useState(() => Math.min(MAX_SALES, Math.round((sales || 300) / 10) * 10));
-  const cost: Record<PlanId, number> = { free: n * feeCents, start: PLAN_PRICE_CENTS.start, pro: PLAN_PRICE_CENTS.pro };
+  const cost: Record<PlanId, number> = { free: n * feeCents, start: prices.start, pro: prices.pro };
   const max = Math.max(...Object.values(cost));
   const full: PlanId = cost.pro < cost.free ? "pro" : "free";
 

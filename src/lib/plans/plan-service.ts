@@ -4,6 +4,7 @@ import { num, rows } from "@/lib/integrations/db-util";
 import { createPlatformPix, isPlatformPixPaid } from "@/lib/billing/platform-pix";
 import { AFFILIATE_PLAN_CREDIT_CENTS, REFERRED_PLAN_DISCOUNT_CENTS } from "@/lib/affiliates/affiliate-shared";
 import { planNotice, type PlanNotice } from "./plan-notice";
+import { getPlanPrices } from "./plan-prices";
 import { effectivePlan, isPaidPlan, PLAN_DAYS, PLAN_PRICE_CENTS, planQuote, plansEnabledFor, type PaidPlanId, type PlanId, type PlanView } from "./plans";
 
 interface PlanRow { plan: string; periodStart: Date | null; periodEnd: Date | null }
@@ -78,14 +79,16 @@ export async function setPlanForTest(userId: string, plan: PlanId): Promise<void
 
 export async function getPlanView(userId: string): Promise<PlanView> {
   try {
-    const [row, off, paid] = await Promise.all([
+    const [row, off, paid, prices] = await Promise.all([
       readRow(userId),
       planDiscounts(userId).catch(() => ({ referralCents: 0, creditCents: 0 })),
       rows(sql`SELECT id, plan, amount_cents, paid_at FROM seller_plan_payments WHERE user_id = ${userId} AND status = 'paid' ORDER BY paid_at DESC LIMIT 12`),
+      getPlanPrices(),
     ]);
     const plan = effectivePlan(row);
     return {
       ready: true,
+      prices,
       ...off,
       plan,
       mustChoose: row?.plan === "pending",
@@ -95,7 +98,7 @@ export async function getPlanView(userId: string): Promise<PlanView> {
     };
   } catch (e) {
     console.warn("[plans] painel:", (e as Error)?.message);
-    return { ready: false, referralCents: 0, creditCents: 0, plan: "free", mustChoose: false, until: null, expired: null, payments: [] };
+    return { ready: false, prices: PLAN_PRICE_CENTS, referralCents: 0, creditCents: 0, plan: "free", mustChoose: false, until: null, expired: null, payments: [] };
   }
 }
 
@@ -123,7 +126,7 @@ export async function planDiscounts(userId: string): Promise<{ referralCents: nu
 export interface PlanPix { id: string; pixCode: string; amountCents: number; expiresAt: string }
 
 export async function createPlanPix(userId: string, plan: PaidPlanId): Promise<PlanPix> {
-  const price = planQuote(plan, await planDiscounts(userId));
+  const price = planQuote(plan, await planDiscounts(userId), await getPlanPrices());
   const [open] = await rows(sql`
     SELECT id, pix_code, amount_cents, expires_at FROM seller_plan_payments
     WHERE user_id = ${userId} AND plan = ${plan} AND status = 'pending' AND expires_at > now() + interval '5 minutes'
@@ -142,7 +145,8 @@ export async function createPlanPix(userId: string, plan: PaidPlanId): Promise<P
 /** Marca o Pix como pago e libera o plano, numa única instrução (repetir não soma dias de novo). */
 async function applyPayment(id: string): Promise<void> {
   const days = sql`make_interval(days => ${PLAN_DAYS}::int)`;
-  const ratio = sql`${PLAN_PRICE_CENTS.start / PLAN_PRICE_CENTS.pro}::float8`;
+  const prices = await getPlanPrices();
+  const ratio = sql`${prices.start / prices.pro}::float8`;
   await rows(sql`
     WITH p AS (
       UPDATE seller_plan_payments SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending' RETURNING user_id, plan

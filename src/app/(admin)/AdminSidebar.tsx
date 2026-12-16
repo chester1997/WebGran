@@ -41,7 +41,7 @@ import {
   SolarCupStarIcon,
   SolarRankingIcon,
 } from "@/components/icons/solar";
-import { SolarMagicStickBoldDuotone } from "@/components/icons/solar/seller-icons";
+import { SolarMagicStickBoldDuotone, SolarSellerSubscriptionIcon } from "@/components/icons/solar/seller-icons";
 import { isOwnerUser } from "@/lib/bots/owner-guard";
 
 interface AdminUser {
@@ -109,6 +109,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
 
   // Section 3: PLATAFORMA
   const platformItems = [
+    ...(isOwnerUser(user) ? [{ label: "Preços Start e Pro", href: "/admin/precos", icon: SolarSellerSubscriptionIcon }] : []),
     { label: "Planos WebGran", href: "/admin/plans", icon: SolarBoxIcon },
     { label: "Assinaturas WebGran", href: "/admin/subscriptions", icon: SolarCard2Icon },
     { label: "Recursos & Features", href: "/admin/features", icon: SolarTuning4Icon },
