@@ -73,6 +73,8 @@ interface Props {
   storeName: string;
   storeId: string | null;
   transactionFee: TransactionFeeData;
+  /** Start/Pro em vigor: vendas sem taxa */
+  monthlyPlan?: { name: string; until: string } | null;
   sellerProfile: SellerProfile;
 }
 
@@ -99,6 +101,7 @@ export default function SettingsClientV2({
   storeName,
   storeId,
   transactionFee,
+  monthlyPlan,
   sellerProfile
 }: Props) {
   const router = useRouter();
@@ -858,9 +861,9 @@ function urlBase64ToUint8Array(base64String: string) {
 
       {/* ================= PLANO E TAXAS ================= */}
       <section className={CARD}>
-        <SectionHeader title="Plano e taxas" subtitle="Sem mensalidade: você só paga quando vende." />
+        <SectionHeader title="Plano e taxas" subtitle={monthlyPlan ? "Plano mensal: suas vendas não têm taxa da plataforma." : "Sem mensalidade: você só paga quando vende."} />
         <div className="px-6 sm:px-7 divide-y divide-white/[0.07]">
-          <Row icon={<Percent className="w-[18px] h-[18px]" />} title="Taxa por venda" description="Cobrada só em vendas aprovadas.">
+          <Row icon={<Percent className="w-[18px] h-[18px]" />} title="Taxa por venda" description={monthlyPlan ? `Sem taxa enquanto o ${monthlyPlan.name} estiver ativo.` : "Cobrada só em vendas aprovadas."}>
             {transactionFee.isAvailable ? (
               <span className="text-[15px] font-semibold text-white tabular-nums">
                 {transactionFee.formattedFee}
@@ -870,11 +873,15 @@ function urlBase64ToUint8Array(base64String: string) {
               <span className="text-[13px] text-amber-400">Indisponível no momento</span>
             )}
           </Row>
-          <Row icon={<Wallet className="w-[18px] h-[18px]" />} title="Mensalidade" description="Sem adesão e sem assinatura.">
-            <span className="text-[15px] font-semibold text-emerald-400 tabular-nums">R$ 0,00</span>
+          <Row icon={<Wallet className="w-[18px] h-[18px]" />} title="Mensalidade" description={monthlyPlan ? `Vale até ${formatDateRecife(monthlyPlan.until)}.` : "Sem adesão e sem assinatura."}>
+            {monthlyPlan ? (
+              <span className="text-[15px] font-semibold text-white">Plano {monthlyPlan.name}</span>
+            ) : (
+              <span className="text-[15px] font-semibold text-emerald-400 tabular-nums">R$ 0,00</span>
+            )}
           </Row>
-          <Row icon={<Receipt className="w-[18px] h-[18px]" />} title="Como a taxa é cobrada" description="Descontada automaticamente no split do Pix.">
-            <span className="text-[13.5px] font-medium text-zinc-200">Automática</span>
+          <Row icon={<Receipt className="w-[18px] h-[18px]" />} title="Como a taxa é cobrada" description={monthlyPlan ? "Nada é descontado: o valor vai inteiro para o seu banco." : "Descontada automaticamente no split do Pix."}>
+            <span className="text-[13.5px] font-medium text-zinc-200">{monthlyPlan ? "Sem desconto" : "Automática"}</span>
           </Row>
           <Row icon={<Ban className="w-[18px] h-[18px]" />} title="Vendas não concluídas" description="Pix expirado ou cancelado.">
             <span className="text-[13.5px] font-medium text-zinc-200">Sem taxa</span>

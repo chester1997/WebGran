@@ -187,6 +187,11 @@ export class PlatformFinancialNotificationService {
         }
       }
 
+      // Venda sem taxa (plano Start/Pro, isenção): não há comissão para avisar
+      if (resolvedFeeCents <= 0) {
+        return { success: true, skipped: true, ownerId, reason: "ZERO_COMMISSION" };
+      }
+
       // 5. Definição do payload padronizado e compatível com as evidências reais
       const pushPayload = buildPlatformCommissionPayload({
         orderId,

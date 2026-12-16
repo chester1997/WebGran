@@ -3,7 +3,9 @@ import { requireSeller, getCurrentStore } from "@/lib/auth";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { PlatformCommissionService } from "@/lib/commission/platform-commission-service";
+import { SellerCommissionService } from "@/lib/commission/seller-commission-service";
+import { getPlanView } from "@/lib/plans/plan-service";
+import { PLAN_NAME } from "@/lib/plans/plans";
 import SettingsClient from "./SettingsClient";
 import SettingsClientV2 from "./SettingsClientV2";
 import { hasPlatformV2 } from "@/lib/bots/owner-guard";
@@ -22,7 +24,7 @@ export default async function SettingsPage() {
     console.error("Error fetching user profile record:", err);
   }
 
-  // Fetch real transaction fee from Single Source of Truth
+  // Taxa que vale para esta conta: plano Start/Pro, taxa personalizada, indicação ou padrão da plataforma
   let transactionFee = {
     isAvailable: false,
     formattedFee: "Indisponível",
@@ -31,12 +33,12 @@ export default async function SettingsPage() {
   };
 
   try {
-    const commission = await PlatformCommissionService.getCurrentCommission();
+    const commission = await SellerCommissionService.resolveEffectiveFee(seller.id);
     transactionFee = {
       isAvailable: true,
       formattedFee: commission.formattedFee,
-      feeReais: commission.feeReais,
-      feeCents: commission.feeCents,
+      feeReais: commission.effectiveFeeReais,
+      feeCents: commission.effectiveFeeCents,
     };
   } catch (err) {
     console.error("Error fetching platform commission in SettingsPage:", err);
@@ -48,6 +50,9 @@ export default async function SettingsPage() {
     };
   }
 
+  const planView = await getPlanView(seller.id);
+  const monthlyPlan = planView.plan !== "free" && planView.until ? { name: PLAN_NAME[planView.plan], until: planView.until } : null;
+
   // Redesign V2: só a conta proprietária vê; lojistas continuam na versão clássica.
   const Client = hasPlatformV2(seller) ? SettingsClientV2 : SettingsClient;
 
@@ -56,6 +61,7 @@ export default async function SettingsPage() {
       storeName={store?.name || "Minha Loja"}
       storeId={store?.id || null}
       transactionFee={transactionFee}
+      monthlyPlan={monthlyPlan}
       sellerProfile={{
         id: seller.id,
         name: userRecord?.name || seller.name || "Vendedor",

@@ -46,7 +46,8 @@ export async function planLocksStore(storeId: string): Promise<boolean> {
 export async function isFeeFreeAt(userId: string, at: Date): Promise<boolean> {
   if (!plansEnabledFor(userId)) return false;
   try {
-    const r = await readRow(userId);
+    // Uma falha passageira do banco não pode cobrar taxa de quem paga mensalidade: tenta de novo antes de desistir
+    const r = await readRow(userId).catch(() => readRow(userId));
     return !!r && isPaidPlan(r.plan) && !!r.periodStart && !!r.periodEnd && at >= r.periodStart && at < r.periodEnd;
   } catch (e) {
     console.warn("[plans] taxa:", (e as Error)?.message);

@@ -66,6 +66,7 @@ interface Props {
   storeName: string;
   storeId: string | null;
   transactionFee: TransactionFeeData;
+  monthlyPlan?: { name: string; until: string } | null;
   sellerProfile: SellerProfile;
 }
 
