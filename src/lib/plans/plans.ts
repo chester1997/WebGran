@@ -17,15 +17,16 @@ export const PLAN_NAME: Record<PlanId, string> = { free: "Free", start: "Start",
 export type PlanPrices = Record<PlanId, number>;
 /** Preços padrão. Os que valem são os do admin (Preços Start e Pro): ver getPlanPrices em plan-prices.ts. */
 export const PLAN_PRICE_CENTS: PlanPrices = { free: 0, start: 25000, pro: 35000 };
-const MIN_PRICE = 5000;
-const MAX_PRICE = 500000;
+/** A PushinPay não gera Pix abaixo de R$ 0,50 */
+const MIN_PIX = 50;
 
-/** Problema nos preços (em centavos), ou null. O mínimo garante que os descontos de indicação nunca zeram o Pix. */
+/** Problema nos preços (em centavos), ou null. Quem define o valor é o dono; só não dá para cobrar menos que o mínimo do Pix. */
 export function planPriceError(start: number, pro: number): string | null {
   for (const [name, v] of [["Start", start], ["Pro", pro]] as const) {
-    if (!Number.isInteger(v) || v < MIN_PRICE || v > MAX_PRICE) return `O preço do ${name} precisa ficar entre R$ 50 e R$ 5.000.`;
+    if (!Number.isSafeInteger(v)) return `Digite um valor válido para o ${name}.`;
+    if (v < MIN_PIX) return `A PushinPay não gera Pix abaixo de R$ 0,50 (preço do ${name}).`;
   }
-  return pro > start ? null : "O Pro precisa custar mais que o Start.";
+  return null;
 }
 
 /** "1.250,50", "250" ou "R$ 250,00" em centavos; NaN se não for um valor. */
@@ -47,12 +48,14 @@ export function effectivePlan(row: { plan: string; periodEnd: Date | null } | nu
   return row && isPaidPlan(row.plan) && row.periodEnd && row.periodEnd > now ? row.plan : "free";
 }
 
-/** Valor a pagar com os descontos. A sobra do abatimento fica para o mês seguinte (o Pix é de no mínimo R$ 1). */
+/** Valor a pagar com os descontos. A sobra do abatimento fica para o mês seguinte (o desconto nunca deixa o Pix abaixo de R$ 1). */
 export function planQuote(plan: PlanId, off: { referralCents: number; creditCents: number }, prices: PlanPrices) {
   const price = prices[plan];
   if (plan === "free") return { totalCents: 0, referralCents: 0, creditCents: 0 };
-  const creditCents = Math.min(off.creditCents, price - off.referralCents - 100);
-  return { totalCents: price - off.referralCents - creditCents, referralCents: off.referralCents, creditCents };
+  const room = Math.max(0, price - 100);
+  const referralCents = Math.min(off.referralCents, room);
+  const creditCents = Math.min(off.creditCents, room - referralCents);
+  return { totalCents: price - referralCents - creditCents, referralCents, creditCents };
 }
 
 export interface PlanPaymentRow { id: string; plan: PaidPlanId; amountCents: number; paidAt: string }

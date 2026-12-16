@@ -255,7 +255,9 @@ function Simulator({ prices, feeCents, sales }: { prices: PlanPrices; feeCents: 
           className="mt-4 h-1.5 w-full cursor-pointer appearance-none rounded-[3px] accent-[#3b82f6] outline-offset-8"
         />
         <p aria-live="polite" className="mt-4 text-pretty text-[14px] leading-relaxed text-zinc-400">
-          {cost.start < cost.free && full === "free" ? (
+          {full === "pro" && cost.pro <= cost.start ? (
+            <>O <b className="font-semibold text-white">Pro</b> é o mais barato e já vem com tudo liberado.</>
+          ) : cost.start < cost.free && full === "free" ? (
             <>O <b className="font-semibold text-white">Start</b> é o mais barato. Com tudo liberado, o <b className="font-semibold text-white">Free</b> {cost.free < cost.pro ? "ainda custa menos que o Pro" : "e o Pro custam o mesmo"}.</>
           ) : full === "pro" ? (
             <>O <b className="font-semibold text-white">Start</b> é o mais barato. Para ter tudo liberado, o <b className="font-semibold text-white">Pro</b> custa <b className="font-semibold text-white">{brl(cost.free - cost.pro)}</b> a menos que o Free por mês.</>

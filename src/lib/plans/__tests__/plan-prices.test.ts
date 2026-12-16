@@ -13,11 +13,10 @@ it("lê o valor digitado em reais", () => {
   for (const bad of ["", "abc", "-10", "2.50", "1,234"]) expect(parseBRL(bad)).toBeNaN();
 });
 
-it("recusa preço fora da faixa ou Pro mais barato que o Start", () => {
-  expect(planPriceError(25000, 35000)).toBeNull();
-  expect(planPriceError(4999, 35000)).toContain("Start");
+it("aceita o preço que o dono quiser; só barra texto inválido e o mínimo do Pix", () => {
+  for (const [s, p] of [[100, 35000], [1000, 1000], [35000, 100], [50, 9999900]]) expect(planPriceError(s, p)).toBeNull();
   expect(planPriceError(25000, NaN)).toContain("Pro");
-  expect(planPriceError(35000, 35000)).toContain("mais que o Start");
+  expect(planPriceError(49, 35000)).toContain("R$ 0,50");
 });
 
 it("usa o preço do admin; sem nada salvo, o padrão; com erro, não chuta", async () => {
@@ -30,6 +29,11 @@ it("usa o preço do admin; sem nada salvo, o padrão; com erro, não chuta", asy
   await expect(getPlanPrices()).rejects.toThrow();
 });
 
-it("no preço mínimo, os descontos ainda deixam pelo menos R$ 1 no Pix", () => {
-  expect(planQuote("start", { referralCents: 3000, creditCents: 90000 }, { free: 0, start: 5000, pro: 6000 }).totalCents).toBe(100);
+it("desconto de indicação nunca zera nem aumenta o Pix", () => {
+  const off = { referralCents: 3000, creditCents: 90000 };
+  const total = (start: number) => planQuote("start", off, { free: 0, start, pro: 35000 }).totalCents;
+  expect(total(5000)).toBe(100);
+  expect(total(2000)).toBe(100);
+  expect(total(100)).toBe(100);
+  expect(total(50)).toBe(50);
 });

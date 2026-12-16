@@ -146,7 +146,7 @@ export async function createPlanPix(userId: string, plan: PaidPlanId): Promise<P
 async function applyPayment(id: string): Promise<void> {
   const days = sql`make_interval(days => ${PLAN_DAYS}::int)`;
   const prices = await getPlanPrices();
-  const ratio = sql`${prices.start / prices.pro}::float8`;
+  const ratio = sql`${Math.min(1, prices.start / prices.pro)}::float8`;
   await rows(sql`
     WITH p AS (
       UPDATE seller_plan_payments SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending' RETURNING user_id, plan
