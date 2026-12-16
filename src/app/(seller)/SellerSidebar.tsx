@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { ChevronDown, ChevronUp, Lock, X } from "lucide-react";
 import SidebarNavItem from "@/components/layout/SidebarNavItem";
+import type { PlanNotice } from "@/lib/plans/plan-notice";
 import { canUseWebStore, isOwnerUser, hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { plansVisible } from "@/lib/plans/plans";
 import SalesVolumeCardV2 from "./SalesVolumeCardV2";
@@ -51,6 +52,8 @@ export interface SellerProfileData {
   plan?: string;
   /** Conta nova que ainda não escolheu o plano */
   mustChoosePlan?: boolean;
+  /** Start/Pro para vencer em até 3 dias, ou que acabou de vencer */
+  planNotice?: PlanNotice | null;
 }
 
 interface SellerSidebarProps {
@@ -95,7 +98,7 @@ export default function SellerSidebar({
     { name: "Clientes", href: "/seller/customers", icon: SolarSellerCustomersIcon },
   ];
 
-  // Integrações (em teste: só a conta proprietária)
+  // Integrações
   const integrationItems = [
     { name: "Traqueamento", href: "/seller/integracoes/traqueamento", icon: SolarSellerTrackingIcon },
     { name: "Links de Traqueamento", href: "/seller/integracoes/links", icon: SolarSellerTrackingLinksIcon },
@@ -106,16 +109,16 @@ export default function SellerSidebar({
   const accountItems = [
     { name: "Gateways", href: "/seller/recebimentos", icon: SolarSellerGatewaysIcon },
     { name: "Indique e ganhe", href: "/seller/indicacoes", icon: SolarSellerCouponsIcon },
-    // Assinatura: em teste só na conta proprietária
     ...(plansVisible(sellerProfile) ? [{ name: "Assinatura", href: "/seller/assinatura", icon: SolarSellerSubscriptionIcon }] : []),
     { name: "Configurações", href: "/seller/settings", icon: SolarSellerSettingsIcon },
   ];
 
   const isAdminOrSuperAdmin = sellerProfile?.role === "admin" || sellerProfile?.role === "super_admin";
 
-  // Redesign V2 liberado para todos; Meus Fluxos segue só na conta proprietária
+  // Redesign V2 e Meus Fluxos liberados para todos; Repost segue só na conta proprietária
   const isOwner = hasPlatformV2(sellerProfile);
-  const canUseFlows = isOwnerUser(sellerProfile);
+  const canUseFlows = isOwner;
+  const canUseRepost = isOwnerUser(sellerProfile);
   const webStore = canUseWebStore(sellerProfile);
   // Plano Start: Integrações, Biblioteca de Vídeos e Meus Fluxos ficam com cadeado
   const lockIcon = sellerProfile?.plan === "start" ? <Lock className="w-3.5 h-3.5 shrink-0 text-zinc-500" aria-label="Disponível no Pro" /> : null;
@@ -341,7 +344,7 @@ export default function SellerSidebar({
         )}
 
         {/* ==================================================== */}
-        {/* AUTOMAÇÕES (EXCLUSIVO PROPRIETÁRIO — Redesign V2)     */}
+        {/* AUTOMAÇÕES                                            */}
         {/* ==================================================== */}
         {(canUseFlows || webStore) && (
           <div className="mt-[var(--section-label-margin-top,28px)]">
@@ -362,14 +365,27 @@ export default function SellerSidebar({
                   accent="blue"
                 >{lockIcon}</SidebarNavItem>
               )}
-              <SidebarNavItem
-                href="/seller/loja-web"
-                label="Loja Web"
-                isActive={pathname === "/seller/loja-web" || pathname.startsWith("/seller/loja-web/")}
-                onClick={(e) => handleLinkClick(e, "/seller/loja-web")}
-                icon={SolarSellerWebStoreIcon}
-                accent="blue"
-              />
+              {/* Repost: em teste, só a conta proprietária */}
+              {canUseRepost && (
+                <SidebarNavItem
+                  href="/seller/automacoes/repost"
+                  label="Repost"
+                  isActive={pathname === "/seller/automacoes/repost" || pathname.startsWith("/seller/automacoes/repost/")}
+                  onClick={(e) => handleLinkClick(e, "/seller/automacoes/repost")}
+                  icon={SolarSellerRepostIcon}
+                  accent="blue"
+                />
+              )}
+              {webStore && (
+                <SidebarNavItem
+                  href="/seller/loja-web"
+                  label="Loja Web"
+                  isActive={pathname === "/seller/loja-web" || pathname.startsWith("/seller/loja-web/")}
+                  onClick={(e) => handleLinkClick(e, "/seller/loja-web")}
+                  icon={SolarSellerWebStoreIcon}
+                  accent="blue"
+                />
+              )}
             </div>
           </div>
         )}
@@ -392,28 +408,6 @@ export default function SellerSidebar({
                 isActive={pathname === "/seller/marketing/recuperacao" || pathname.startsWith("/seller/marketing/recuperacao/")}
                 onClick={(e) => handleLinkClick(e, "/seller/marketing/recuperacao")}
                 icon={SolarSellerRecoveryIcon}
-                accent="blue"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* AUTOMAÇÕES (EXCLUSIVO PROPRIETÁRIO — fase de testes) */}
-        {isOwner && (
-          <div className="mt-[var(--section-label-margin-top,28px)]">
-            <div className="px-1 pb-2 flex items-center gap-2.5 select-none">
-              <span className="text-[10px] font-medium uppercase tracking-[0.05em] text-slate-400 shrink-0">
-                AUTOMAÇÕES
-              </span>
-              <div className="h-px flex-1 bg-white/[0.08]" />
-            </div>
-            <div className="space-y-[var(--nav-item-gap,4px)] mt-1">
-              <SidebarNavItem
-                href="/seller/automacoes/repost"
-                label="Repost"
-                isActive={pathname === "/seller/automacoes/repost" || pathname.startsWith("/seller/automacoes/repost/")}
-                onClick={(e) => handleLinkClick(e, "/seller/automacoes/repost")}
-                icon={SolarSellerRepostIcon}
                 accent="blue"
               />
             </div>

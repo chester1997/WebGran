@@ -27,6 +27,13 @@ export async function GET(req: NextRequest) {
     } catch (err) {
       console.warn("[cron/flow-jobs] Integrações:", (err as Error)?.message);
     }
+    // Aviso de plano (Start/Pro) para vencer ou vencido
+    try {
+      const { sendPlanReminders } = await import("@/lib/plans/plan-reminders");
+      await sendPlanReminders();
+    } catch (err) {
+      console.warn("[cron/flow-jobs] Avisos de plano:", (err as Error)?.message);
+    }
     const result = await processFlowJobs({ budgetMs: 40_000 });
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {

@@ -1,9 +1,8 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { isOwnerUser } from "@/lib/bots/owner-guard";
 
 /**
- * Cartão de crédito pelo Mercado Pago (fase de testes: só a loja da conta proprietária).
+ * Cartão de crédito pelo Mercado Pago (liberado para todos; cada vendedor liga em Gateways).
  *
  * A chave pública do vendedor fica na coluna seller_payment_connections.public_key (migration 0046).
  * A coluna NÃO está no schema do Drizzle de propósito: assim, enquanto a migration não roda,
@@ -16,9 +15,9 @@ const isMissingColumn = (e: unknown) => {
   return code === "42703" || code === "42P01";
 };
 
-/** O cartão está liberado para a loja deste dono? (por enquanto só a conta proprietária) */
+/** O cartão está liberado para a loja deste dono? Ele só aparece se o vendedor ligar (isCardEnabledForSeller). */
 export function cardAllowedForOwner(ownerId: string | null | undefined): boolean {
-  return Boolean(ownerId && isOwnerUser({ id: ownerId }));
+  return Boolean(ownerId);
 }
 
 /** Chave pública do Mercado Pago ativo do vendedor (null se não tem, ou se a migration 0046 ainda não rodou) */

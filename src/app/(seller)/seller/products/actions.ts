@@ -11,7 +11,6 @@ import { MediaLifecycleService } from "@/lib/storage/lifecycle-service";
 import { StorageUsageService } from "@/lib/storage/storage-usage-service";
 import { ProductVideoService } from "@/lib/videos/product-video-service";
 import { ProductManualDeepLinkService } from "@/lib/products/manual-deep-link-service";
-import { isOwnerUser } from "@/lib/bots/owner-guard";
 
 async function processImageUrl(
   rawUrl: string | null,
@@ -1007,7 +1006,7 @@ export async function getProductVisibilitiesAction(productId: string) {
 }
 
 /**
- * Temporadas dos episódios (só quem tem pastas liberadas; hoje a conta proprietária).
+ * Temporadas dos episódios.
  * Na edição também grava a ordem da lista. Sem a migração 0043, só a ordem é salva.
  */
 async function saveVideoSeasonsFromForm(
@@ -1042,14 +1041,12 @@ async function saveVideoSeasonsFromForm(
 /**
  * Copiar vários produtos para outros bots de uma vez (o mesmo que marcar o bot em "Editar" de cada um).
  * O produto continua um só: passa a aparecer também nos bots escolhidos. "Bot geral" já está em todos.
- * Em teste: só a conta proprietária.
  */
 export async function addProductsToBotsAction(
   productIds: string[],
   botIds: string[]
 ): Promise<{ success: boolean; updated?: number; skipped?: number; error?: string }> {
   const seller = await requireSeller();
-  if (!isOwnerUser(seller as any)) return { success: false, error: "Recurso ainda não liberado." };
   const store = await getCurrentStore();
   if (!store) return { success: false, error: "Loja não encontrada." };
 
@@ -1125,7 +1122,6 @@ export async function listProductsForBotCopyAction(): Promise<{
   error?: string;
 }> {
   const seller = await requireSeller();
-  if (!isOwnerUser(seller as any)) return { success: false, error: "Recurso ainda não liberado." };
   const store = await getCurrentStore();
   if (!store) return { success: false, error: "Loja não encontrada." };
   const { notWebProduct } = await import("@/lib/webstore/scope");

@@ -13,7 +13,7 @@ import { getWebOverview } from "@/lib/webstore/overview";
 import SetupStoreClient from "../SetupStoreClient";
 import WebStoreClient from "./WebStoreClient";
 
-/** Vendas → Loja Web (esboço em teste, exclusivo da conta proprietária). */
+/** Vendas → Loja Web. */
 export default async function LojaWebPage() {
   await connection();
   await requireWebStoreAccount();

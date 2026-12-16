@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { getCurrentStore } from "@/lib/auth";
-import { requireOwnerAccount } from "@/lib/bots/owner-guard";
+import { requirePlatformV2Account } from "@/lib/bots/owner-guard";
 import { FlowTablesMissingError, getFlow, listFlowChats, listFlowProducts, listStoreBots } from "@/lib/flows/flow-service";
 import type { BasicFlowConfig } from "@/lib/flows/basic-config";
 import type { FlowGraph } from "@/lib/flows/advanced-graph";
@@ -13,7 +13,7 @@ import Link from "next/link";
 
 export default async function FluxoEditorPage({ params }: { params: Promise<{ id: string }> }) {
   await connection();
-  const user = await requireOwnerAccount();
+  const user = await requirePlatformV2Account();
   const locked = await planGate(user.id, "Meus Fluxos");
   if (locked) return locked;
   const { id } = await params;

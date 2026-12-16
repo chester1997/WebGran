@@ -17,7 +17,7 @@ export function isOwnerUser(user?: { id?: string; email?: string | null } | null
 
 /**
  * Redesign V2 e recursos novos do painel: LIBERADOS para todos os vendedores.
- * Continuam só na conta proprietária: Loja Web (+ e-mails de teste), e Meus Fluxos.
+ * Continuam só na conta proprietária (requireOwnerAccount): Automações → Repost e o tema Star do Mini App.
  * Para voltar a restringir tudo ao proprietário, troque para false.
  */
 export const PLATFORM_V2_RELEASED = true;
@@ -46,11 +46,22 @@ export async function verifyPlatformV2ActionAccess() {
   return { authorized: true as const, user };
 }
 
-/** Contas liberadas para testar a Loja Web (além do proprietário), antes de abrir para todos. */
+/** Loja Web liberada para todos os vendedores. Para voltar a ser só do proprietário e dos testes, troque para false. */
+export const WEB_STORE_RELEASED: boolean = true;
+
+/** Contas que testaram a Loja Web antes da liberação. */
 export const WEB_STORE_TESTER_EMAILS = ["saviominisseries@gmail.com", "erikaestevo@gmail.com"];
 
-/** A Loja Web está liberada para esta conta? (proprietário ou e-mail da lista de teste) */
+/** A Loja Web está liberada para esta conta? */
 export function canUseWebStore(user?: { id?: string; email?: string | null } | null): boolean {
+  return WEB_STORE_RELEASED ? !!user?.id : isWebStorePioneer(user);
+}
+
+/**
+ * Proprietário e contas do teste da Loja Web. Nelas, produto da "Loja geral" fica fora dos bots; nas demais
+ * continua aparecendo em todos os bots, mesmo com a Loja Web liberada (senão sumiria dos bots de quem já vende).
+ */
+export function isWebStorePioneer(user?: { id?: string; email?: string | null } | null): boolean {
   if (isOwnerUser(user)) return true;
   const email = user?.email?.trim().toLowerCase();
   return !!email && WEB_STORE_TESTER_EMAILS.includes(email);

@@ -40,6 +40,7 @@ export async function GET() {
           role: userRecord?.role || seller.role || "seller",
           plan: plan.plan,
           mustChoosePlan: plan.mustChoose,
+          planNotice: plan.notice,
         },
         store: store ? {
           id: store.id,

@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { products, productBotVisibility, telegramBots, telegramBotChats, productCarousels, carouselProducts, stores, users } from "@/db/schema";
-import { canUseWebStore } from "@/lib/bots/owner-guard";
+import { isWebStorePioneer } from "@/lib/bots/owner-guard";
 import { eq, and, inArray, asc, desc } from "drizzle-orm";
 
 export type CatalogScope = "STORE_GENERAL" | "BOT_GENERAL" | "BOT_SPECIFIC";
@@ -269,9 +269,8 @@ export class CatalogResolverService {
    * - Se botId for nulo (Loja Geral / Web): produtos do escopo STORE_GENERAL.
    */
   /**
-   * "Loja geral" (STORE_GENERAL) é o catálogo da Loja Web. Para lojas que NÃO têm a Loja Web
-   * (hoje só a conta proprietária e os testers têm), esses produtos não teriam onde aparecer:
-   * então valem para todos os bots da loja. Era o padrão do formulário de produto.
+   * "Loja geral" (STORE_GENERAL) é o catálogo da Loja Web. Só na conta proprietária
+   * e nas que testaram a Loja Web esses produtos ficam fora dos bots; nas demais, valem para todos os bots da loja. Era o padrão do formulário de produto.
    */
   static async storeGeneralShowsInBots(storeId: string): Promise<boolean> {
     try {
@@ -281,7 +280,7 @@ export class CatalogResolverService {
         .innerJoin(users, eq(users.id, stores.ownerId))
         .where(eq(stores.id, storeId))
         .limit(1);
-      return !canUseWebStore(owner ?? null);
+      return !isWebStorePioneer(owner ?? null);
     } catch (err) {
       console.warn("[catalog] Falha ao ler o dono da loja:", (err as Error)?.message);
       return false;

@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { num, rows } from "@/lib/integrations/db-util";
 import { createPlatformPix, isPlatformPixPaid } from "@/lib/billing/platform-pix";
 import { AFFILIATE_PLAN_CREDIT_CENTS, REFERRED_PLAN_DISCOUNT_CENTS } from "@/lib/affiliates/affiliate-shared";
+import { planNotice, type PlanNotice } from "./plan-notice";
 import { effectivePlan, isPaidPlan, PLAN_DAYS, PLAN_PRICE_CENTS, planQuote, plansEnabledFor, type PaidPlanId, type PlanId, type PlanView } from "./plans";
 
 interface PlanRow { plan: string; periodStart: Date | null; periodEnd: Date | null }
@@ -14,14 +15,14 @@ async function readRow(userId: string): Promise<PlanRow | null> {
 }
 
 /** Plano em vigor. Na dúvida (recurso não liberado, erro no banco), a conta é Free. */
-export async function currentPlan(userId: string): Promise<{ plan: PlanId; mustChoose: boolean }> {
-  if (!plansEnabledFor(userId)) return { plan: "free", mustChoose: false };
+export async function currentPlan(userId: string): Promise<{ plan: PlanId; mustChoose: boolean; notice: PlanNotice | null }> {
+  if (!plansEnabledFor(userId)) return { plan: "free", mustChoose: false, notice: null };
   try {
     const row = await readRow(userId);
-    return { plan: effectivePlan(row), mustChoose: row?.plan === "pending" };
+    return { plan: effectivePlan(row), mustChoose: row?.plan === "pending", notice: row && isPaidPlan(row.plan) && row.periodEnd ? planNotice(row.plan, row.periodEnd) : null };
   } catch (e) {
     console.warn("[plans] leitura:", (e as Error)?.message);
-    return { plan: "free", mustChoose: false };
+    return { plan: "free", mustChoose: false, notice: null };
   }
 }
 

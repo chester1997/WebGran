@@ -305,7 +305,8 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
   // Personalização e Temas do Mini App: liberados para todos os vendedores
   const canPersonalize = true;
   const canUseThemes = true;
-  const canCopyToBots = isOwnerUser({ id: store.ownerId });
+  // Tema Star: exclusivo da conta proprietária (o servidor também confere ao salvar)
+  const canUseStar = isOwnerUser({ id: store.ownerId });
   let personalization: import("./SingleBotClient").BotPersonalizationData | null = null;
   if (canPersonalize) {
     const { getBotAppearanceForEditor } = await import("@/lib/miniapp/bot-appearance");
@@ -345,7 +346,8 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
         useRedesignV2={hasPlatformV2(user)}
         personalization={personalization}
         showThemes={canUseThemes}
-        canCopyToBots={canCopyToBots}
+        canCopyToBots
+        canUseStar={canUseStar}
       />
     </Suspense>
   );

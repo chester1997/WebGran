@@ -34,7 +34,7 @@ async function run<T>(fn: (storeId: string) => Promise<T>, revalidate = false): 
 
 const isId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 
-/** Mostra pastas e temporadas só para quem pode usar (hoje: a conta proprietária). */
+/** Mostra pastas e temporadas só para quem pode usar. */
 export async function videoFoldersAvailableAction(): Promise<boolean> {
   try {
     return videoFoldersAllowed(await getCurrentUser());

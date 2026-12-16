@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { LOCKED_MESSAGE } from "@/lib/plans/plans";
 import { planLocks } from "@/lib/plans/plan-service";
 import { getCurrentStore } from "@/lib/auth";
-import { verifyOwnerActionAccess } from "@/lib/bots/owner-guard";
+import { verifyPlatformV2ActionAccess } from "@/lib/bots/owner-guard";
 import { getStorageProvider, generateMultiTenantStoragePath } from "@/lib/storage/provider";
 import { StorageUsageService } from "@/lib/storage/storage-usage-service";
 
 /**
  * Upload de áudio, vídeo curto e documentos para os fluxos (Meus Fluxos).
- * Exclusivo da conta proprietária. Imagens continuam pelo /api/storage/upload.
+ * Imagens continuam pelo /api/storage/upload.
  * Limite de 4 MB por causa do corpo máximo das funções da Vercel.
  */
 export const maxDuration = 30;
@@ -55,7 +55,7 @@ function sniff(buf: Buffer): Sniffed | null {
 }
 
 export async function POST(req: NextRequest) {
-  const access = await verifyOwnerActionAccess();
+  const access = await verifyPlatformV2ActionAccess();
   if (!access.authorized || !access.user) return NextResponse.json({ success: false, error: "Não autorizado." }, { status: 401 });
   if (await planLocks(access.user.id)) return NextResponse.json({ success: false, error: LOCKED_MESSAGE }, { status: 403 });
   const store = await getCurrentStore();

@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { getCurrentStore } from "@/lib/auth";
-import { requireOwnerAccount } from "@/lib/bots/owner-guard";
+import { requirePlatformV2Account } from "@/lib/bots/owner-guard";
 import { listLinks } from "@/lib/integrations/links";
 import { listBotOptions } from "@/lib/integrations/pages";
 import { planGate } from "@/lib/plans/plan-page";
@@ -12,7 +12,7 @@ export const metadata = { title: "Links de Traqueamento | WebGran" };
 /** Integrações (em teste: só a conta proprietária). */
 export default async function Page() {
   await connection();
-  const user = await requireOwnerAccount();
+  const user = await requirePlatformV2Account();
   const locked = await planGate(user.id, "Links de Traqueamento");
   if (locked) return locked;
   const store = await getCurrentStore();

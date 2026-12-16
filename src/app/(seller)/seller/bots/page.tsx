@@ -4,8 +4,9 @@ import { db } from "@/db";
 import { telegramBots } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { getCurrentStore } from "@/lib/auth";
-import { requirePlatformV2Account, isOwnerUser } from "@/lib/bots/owner-guard";
+import { requirePlatformV2Account } from "@/lib/bots/owner-guard";
 import BotsListClient from "./BotsListClient";
+import { planLocks } from "@/lib/plans/plan-service";
 import { platformBotConfig } from "@/lib/telegram/platform-bot";
 
 export default async function SellerBotsPage() {
@@ -47,7 +48,7 @@ export default async function SellerBotsPage() {
 
   return (
     <Suspense fallback={<div className="p-8 text-zinc-400 text-sm">Carregando lista de bots...</div>}>
-      <BotsListClient bots={bots} storeSlug={store.slug} allowPadrao={isOwnerUser(user)} managedCreation={platformBotConfig().ready && isOwnerUser(user)} />
+      <BotsListClient bots={bots} storeSlug={store.slug} allowPadrao={!(await planLocks(user.id))} managedCreation={platformBotConfig().ready} />
     </Suspense>
   );
 }

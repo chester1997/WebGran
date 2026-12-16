@@ -78,7 +78,6 @@ export default async function SellerVideosPage() {
       }),
   ]);
 
-  // Pastas: por enquanto só a conta proprietária
   const foldersEnabled = videoFoldersAllowed(seller);
   const initialFolders = foldersEnabled ? await listLibraryFolders(store.id) : null;
 

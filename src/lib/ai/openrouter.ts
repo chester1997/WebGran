@@ -93,9 +93,9 @@ function cleanModelId(v: unknown) {
   return /^[\w.\-/:]{1,120}$/.test(s) ? s : AUTO_MODEL;
 }
 
-/** Por enquanto a IA só aparece para a conta proprietária, e só com a chave cadastrada e ligada. */
+/** A IA aparece para qualquer vendedor logado, com a chave cadastrada e ligada no admin. Só usa modelos gratuitos. */
 export async function aiAvailableFor(user?: { id?: string; email?: string | null } | null): Promise<boolean> {
-  if (!isOwnerUser(user)) return false;
+  if (!user?.id) return false;
   const s = await getAiSettings();
   return s.enabled && s.hasKey;
 }

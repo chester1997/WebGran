@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentStore } from "@/lib/auth";
-import { verifyOwnerActionAccess } from "@/lib/bots/owner-guard";
+import { verifyPlatformV2ActionAccess } from "@/lib/bots/owner-guard";
 import { LOCKED_MESSAGE } from "@/lib/plans/plans";
 import { planLocks } from "@/lib/plans/plan-service";
 import * as Flows from "@/lib/flows/flow-service";
@@ -10,9 +10,9 @@ import { normalizeBasicConfig, stripSecrets } from "@/lib/flows/basic-config";
 
 type Result<T = undefined> = { success: true; data?: T } | { success: false; error: string };
 
-/** Conta proprietária (Redesign V2) + loja atual. */
+/** Vendedor logado (fora do Start) + loja atual. */
 async function ctx() {
-  const access = await verifyOwnerActionAccess();
+  const access = await verifyPlatformV2ActionAccess();
   if (!access.authorized) throw new Error(access.error || "Acesso negado.");
   if (await planLocks(access.user?.id)) throw new Error(LOCKED_MESSAGE);
   const store = await getCurrentStore();

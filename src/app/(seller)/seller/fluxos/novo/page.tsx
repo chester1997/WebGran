@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { getCurrentStore } from "@/lib/auth";
-import { requireOwnerAccount } from "@/lib/bots/owner-guard";
+import { requirePlatformV2Account } from "@/lib/bots/owner-guard";
 import { aiAvailableFor } from "@/lib/ai/openrouter";
 import { FLOW_LIMIT, listFlows } from "@/lib/flows/flow-service";
 import { planGate } from "@/lib/plans/plan-page";
@@ -9,7 +9,7 @@ import NewFlowClient from "./NewFlowClient";
 
 export default async function NovoFluxoPage() {
   await connection();
-  const user = await requireOwnerAccount();
+  const user = await requirePlatformV2Account();
   const locked = await planGate(user.id, "Meus Fluxos");
   if (locked) return locked;
   const store = await getCurrentStore();

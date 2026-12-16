@@ -36,7 +36,7 @@ export interface NewBotModalProps {
   onBotCreated?: (botId: string, newBot?: any) => void;
   initialStep?: 1 | 2 | 2.5 | 3;
   initialFlow?: NewBotFlow;
-  /** Modo Padrão (venda na conversa) usa Meus Fluxos, ainda em teste: só a conta proprietária */
+  /** Modo Padrão (venda na conversa) usa Meus Fluxos: o plano Start não tem */
   allowPadrao?: boolean;
   /** Criar pelo Telegram de verdade (Managed Bots): o bot entra conectado sem colar token */
   managedCreation?: boolean;
@@ -1300,7 +1300,7 @@ export default function NewBotModal({
                         </div>
                       </div>
 
-                      {/* CARD 2 — PADRÃO (Venda na conversa: usa Meus Fluxos) — só a conta proprietária */}
+                      {/* CARD 2 — PADRÃO (Venda na conversa: usa Meus Fluxos) */}
                       {allowPadrao && (
                       <div
                         role="button"

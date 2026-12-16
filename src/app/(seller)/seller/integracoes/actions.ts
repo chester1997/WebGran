@@ -3,7 +3,7 @@
 import crypto from "crypto";
 import { sql } from "drizzle-orm";
 import { getCurrentStore } from "@/lib/auth";
-import { verifyOwnerActionAccess } from "@/lib/bots/owner-guard";
+import { verifyPlatformV2ActionAccess } from "@/lib/bots/owner-guard";
 import { decrypt, encrypt } from "@/lib/encryption";
 import { LOCKED_MESSAGE } from "@/lib/plans/plans";
 import { planLocks } from "@/lib/plans/plan-service";
@@ -19,10 +19,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Erro com texto feito para o vendedor ler. */
 class Invalid extends Error {}
 
-/** Em teste: só a conta proprietária, sempre na própria loja. */
+/** Vendedor logado (fora do Start), sempre na própria loja. */
 async function run<T extends object>(fn: (storeId: string) => Promise<T>): Promise<Res<T>> {
   try {
-    const access = await verifyOwnerActionAccess();
+    const access = await verifyPlatformV2ActionAccess();
     if (!access.authorized) return { ok: false, error: access.error || "Sem permissão." };
     if (await planLocks(access.user?.id)) return { ok: false, error: LOCKED_MESSAGE };
     const store = await getCurrentStore();

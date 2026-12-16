@@ -1,10 +1,10 @@
 import { isOwnerUser, OWNER_USER_ID } from "@/lib/bots/owner-guard";
 
 /**
- * Assinatura da plataforma (Free com taxa, Start e Pro mensais). Em teste: só a conta proprietária.
- * Para liberar a todos (inclui a escolha de plano no cadastro), troque para true.
+ * Assinatura da plataforma (Free com taxa, Start e Pro mensais). Liberada para todos,
+ * inclusive a escolha de plano no cadastro. Para voltar a ser só da conta proprietária, troque para false.
  */
-export const PLANS_RELEASED: boolean = false;
+export const PLANS_RELEASED: boolean = true;
 
 export const plansEnabledFor = (userId?: string | null): boolean => !!userId && (PLANS_RELEASED || userId === OWNER_USER_ID);
 export const plansVisible = (user?: { id?: string; email?: string | null } | null): boolean => !!user?.id && (PLANS_RELEASED || isOwnerUser(user));

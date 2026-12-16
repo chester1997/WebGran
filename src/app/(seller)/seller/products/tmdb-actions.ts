@@ -1,13 +1,12 @@
 "use server";
 
 import { getCurrentUser } from "@/lib/auth";
-import { isOwnerUser } from "@/lib/bots/owner-guard";
 import { getTmdbDetails, searchTmdb, tmdbConfigured, type TmdbKind, type TmdbResult } from "@/lib/tmdb";
 
-/** "Buscar no TMDB" — em teste: só a conta proprietária. */
+/** "Buscar no TMDB": qualquer vendedor logado. */
 async function allowed(): Promise<boolean> {
   try {
-    return isOwnerUser(await getCurrentUser());
+    return !!(await getCurrentUser())?.id;
   } catch {
     return false;
   }

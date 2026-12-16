@@ -4,10 +4,10 @@ vi.mock("@/db", () => ({ db: { execute: vi.fn() } }));
 
 import { cardAllowedForOwner, cardRejectionMessage } from "../mp-card";
 
-describe("cartão de crédito (fase de testes)", () => {
-  it("só libera para a conta proprietária", () => {
+describe("cartão de crédito", () => {
+  it("liberado para qualquer loja com dono", () => {
     expect(cardAllowedForOwner("ead2ec50-ac72-4917-9d9c-1c68de270070")).toBe(true);
-    expect(cardAllowedForOwner("00000000-0000-0000-0000-000000000000")).toBe(false);
+    expect(cardAllowedForOwner("00000000-0000-0000-0000-000000000000")).toBe(true);
     expect(cardAllowedForOwner(null)).toBe(false);
   });
 

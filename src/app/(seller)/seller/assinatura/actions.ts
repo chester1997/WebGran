@@ -4,18 +4,22 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { isOwnerUser } from "@/lib/bots/owner-guard";
 import { isPaidPlan, plansEnabledFor, type PlanId } from "@/lib/plans/plans";
+import { PlatformPixError } from "@/lib/billing/platform-pix";
 import * as Plans from "@/lib/plans/plan-service";
 
 type Res<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 async function run<T extends object>(fn: (user: { id: string; name?: string | null; email?: string | null }) => Promise<T | string>): Promise<Res<T>> {
+  let owner = false;
   try {
     const user = await getCurrentUser();
+    owner = isOwnerUser(user);
     if (!user || !plansEnabledFor(user.id)) return { ok: false, error: "Assinatura ainda não liberada para esta conta." };
     const r = await fn(user);
     return typeof r === "string" ? { ok: false, error: r } : { ok: true, ...r };
   } catch (e) {
     console.error("[assinatura]", (e as Error)?.message);
+    if (owner && e instanceof PlatformPixError) return { ok: false, error: `A PushinPay recusou o Pix: ${e.message}` };
     return { ok: false, error: "Não foi possível concluir agora. Tente de novo em instantes." };
   }
 }

@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { aiAvailableFor } from "@/lib/ai/openrouter";
 import { generateProductDescription } from "@/lib/ai/product-description";
 
-/** O botão "Gerar com IA" só aparece para quem pode usar (hoje: conta proprietária + IA ligada no admin). */
+/** O botão "Gerar com IA" só aparece para quem pode usar (vendedor logado + IA ligada no admin). */
 export async function aiDescriptionAvailableAction(): Promise<boolean> {
   try {
     return await aiAvailableFor(await getCurrentUser());

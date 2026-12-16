@@ -3,6 +3,9 @@ import { pushinPayProvider } from "@/lib/payments/providers/pushinpay";
 
 /** Pix que a própria plataforma recebe (Start, Pro e Biblioteca de Vídeos): PushinPay da conta proprietária. */
 
+/** A PushinPay recusou a cobrança (ex.: valor acima do limite da conta). */
+export class PlatformPixError extends Error {}
+
 async function token(): Promise<string> {
   const conn = await pushinPayProvider.getPushinPayConnection(OWNER_USER_ID);
   if (!conn?.token) throw new Error("PushinPay da plataforma não está conectada.");
@@ -18,8 +21,9 @@ export async function createPlatformPix(kind: "plan" | "video", id: string, amou
   });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data?.id || !data?.qr_code) {
-    console.error("[platform-pix] cash-in recusado:", res.status);
-    throw new Error("PIX_FAILED");
+    const reason = String(data?.message || data?.error || `HTTP ${res.status}`).slice(0, 200);
+    console.error("[platform-pix] cash-in recusado:", res.status, amountCents, reason);
+    throw new PlatformPixError(reason);
   }
   return { paymentId: String(data.id), pixCode: String(data.qr_code), expiresAt: new Date(Date.now() + 30 * 60_000).toISOString() };
 }

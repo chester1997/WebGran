@@ -115,8 +115,10 @@ interface SingleBotClientProps {
   personalization?: BotPersonalizationData | null;
   /** Aba Temas (em teste: só a conta proprietária) */
   showThemes?: boolean;
-  /** Copiar produto para outros bots (em teste: só a conta proprietária) */
+  /** Copiar produto para outros bots */
   canCopyToBots?: boolean;
+  /** Tema Star: só a conta proprietária */
+  canUseStar?: boolean;
 }
 
 export interface BotPersonalizationData {
@@ -145,6 +147,7 @@ export default function SingleBotClient({
   personalization = null,
   showThemes = false,
   canCopyToBots = false,
+  canUseStar = false,
 }: SingleBotClientProps) {
   // Redesign V2 (apenas conta proprietária): as versões V2 recebem os mesmos dados das clássicas.
   const ConversasCenterTab = useRedesignV2 ? ConversasCenterV2 : ConversasCenter;
@@ -493,7 +496,7 @@ export default function SingleBotClient({
         />
       )}
 
-      {activeTab === "temas" && showThemes && personalization && <BotThemesTab botId={bot.id} botUsername={bot.username} currentTheme={personalization.appearance.theme} ready={personalization.ready} canUseV2={canCopyToBots} />}
+      {activeTab === "temas" && showThemes && personalization && <BotThemesTab botId={bot.id} botUsername={bot.username} currentTheme={personalization.appearance.theme} ready={personalization.ready} canUseV2={canUseStar} />}
 
       {activeTab === "boas-vindas" && (
         tabCache.welcomeSettings ? (

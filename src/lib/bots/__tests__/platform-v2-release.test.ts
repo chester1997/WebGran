@@ -12,6 +12,7 @@ import {
   verifyOwnerActionAccess,
   requirePlatformV2Account,
   canUseWebStore,
+  isWebStorePioneer,
   OWNER_USER_ID,
 } from "@/lib/bots/owner-guard";
 import { recoveryAllowedForOwner } from "@/lib/marketing/sales-recovery";
@@ -47,13 +48,15 @@ describe("Liberação do Redesign V2 para todos os vendedores", () => {
     await expect(requirePlatformV2Account()).resolves.toEqual(seller);
   });
 
-  it("continuam restritos: Meus Fluxos/Tema XDs (proprietário) e Loja Web (proprietário + testers)", async () => {
+  it("continua restrito ao proprietário: ações de teste (Repost); Loja Web liberada sem tirar produtos dos bots", async () => {
     getCurrentUser.mockResolvedValue(seller);
     expect((await verifyOwnerActionAccess()).authorized).toBe(false);
     getCurrentUser.mockResolvedValue(owner);
     expect((await verifyOwnerActionAccess()).authorized).toBe(true);
-    expect(canUseWebStore(seller)).toBe(false);
-    expect(canUseWebStore(owner)).toBe(true);
+    expect(canUseWebStore(seller)).toBe(true);
+    expect(canUseWebStore(null)).toBe(false);
+    expect(isWebStorePioneer(seller)).toBe(false);
+    expect(isWebStorePioneer(owner)).toBe(true);
   });
 
   it("Recuperação de vendas liberada para qualquer loja com dono", () => {

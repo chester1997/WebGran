@@ -139,7 +139,7 @@ describe("SellerSidebar Component (Etapa B)", () => {
     expect(html).not.toContain("Recursos do Mini App");
   });
 
-  it("Redesign V2 liberado: vendedor comum vê BOTS, Biblioteca e Recuperação, mas NÃO Meus Fluxos nem Loja Web", () => {
+  it("Redesign V2 liberado: vendedor comum vê tudo, menos o Repost", () => {
     const html = renderToStaticMarkup(
       <SellerSidebar
         sellerProfile={{
@@ -158,9 +158,11 @@ describe("SellerSidebar Component (Etapa B)", () => {
     expect(html).toContain("BOTS");
     expect(html).toContain('href="/seller/videos"');
     expect(html).toContain('href="/seller/marketing/recuperacao"');
-    // Continuam restritos à conta proprietária (e aos e-mails de teste da Loja Web)
-    expect(html).not.toContain('href="/seller/fluxos"');
-    expect(html).not.toContain('href="/seller/loja-web"');
+    for (const href of ["fluxos", "loja-web", "integracoes/traqueamento", "integracoes/links", "integracoes/webhooks", "assinatura"]) {
+      expect(html).toContain(`href="/seller/${href}"`);
+    }
+    // Em teste: só a conta proprietária
+    expect(html).not.toContain("/seller/automacoes/repost");
   });
 });
 

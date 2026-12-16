@@ -6,7 +6,9 @@ import { db } from "@/db";
 import { stores, telegramBots, products, orders, orderItems, telegramCustomers, telegramMessages, managedBotRequests } from "@/db/schema";
 import { eq, and, ne, sql, gte, desc, asc, or, isNull, notLike } from "drizzle-orm";
 import { getCurrentStore } from "@/lib/auth";
-import { verifyPlatformV2ActionAccess, isOwnerUser } from "@/lib/bots/owner-guard";
+import { verifyPlatformV2ActionAccess } from "@/lib/bots/owner-guard";
+import { LOCKED_MESSAGE } from "@/lib/plans/plans";
+import { planLocks } from "@/lib/plans/plan-service";
 import { encrypt, decrypt } from "@/lib/encryption";
 import { TelegramBotService } from "@/lib/telegram/bot";
 import { prepareAudioForTelegram } from "@/lib/telegram/audio-remuxer";
@@ -103,9 +105,9 @@ export async function validateBotTokenAction(rawToken: string): Promise<ActionRe
 
 // ─── Criar bot pelo Telegram (Managed Bots) ───────────────────────────────────
 
-/** A criação automática pelo Telegram está disponível? (bot da plataforma configurado; em teste só no proprietário) */
-async function managedBotCreationAvailable(user?: { id?: string; email?: string | null } | null) {
-  return platformBotConfig().ready && isOwnerUser(user);
+/** A criação automática pelo Telegram está disponível? (bot da plataforma configurado) */
+function managedBotCreationAvailable() {
+  return platformBotConfig().ready;
 }
 
 async function loadOwnManagedRequest(requestId: string, storeId: string): Promise<ManagedRequestRow | null> {
@@ -122,7 +124,7 @@ async function loadOwnManagedRequest(requestId: string, storeId: string): Promis
 export async function startManagedBotCreationAction(): Promise<ActionResponse<{ requestId: string; link: string }>> {
   const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) return { success: false, error: auth.error };
-  if (!(await managedBotCreationAvailable(auth.user))) {
+  if (!managedBotCreationAvailable()) {
     return { success: false, error: "A criação pelo Telegram ainda não está disponível. Use \"Colar o token\"." };
   }
   const store = await getCurrentStore();
@@ -219,9 +221,9 @@ export async function createNewBotAction(params: {
   // Validação estrita do modo no backend: MINI_APP (loja no Telegram) ou PADRAO (venda na conversa, usa Meus Fluxos)
   const selectedMode = params.mode || "MINI_APP";
 
-  // Modo PADRÃO usa Meus Fluxos, que ainda está em teste: só a conta proprietária
-  if (selectedMode === "PADRAO" && !isOwnerUser(auth.user)) {
-    return { success: false, error: "O modo Padrão (venda na conversa) ainda está em fase de testes. Use o Mini App." };
+  // Modo PADRÃO usa Meus Fluxos, que o plano Start não tem
+  if (selectedMode === "PADRAO" && (await planLocks(auth.user.id))) {
+    return { success: false, error: LOCKED_MESSAGE };
   }
 
   if (selectedMode !== "MINI_APP" && selectedMode !== "PADRAO") {

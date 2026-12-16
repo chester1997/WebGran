@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Menu } from "lucide-react";
 import SellerSidebar, { SellerProfileData } from "./SellerSidebar";
 import { hasPlatformV2 } from "@/lib/bots/owner-guard";
+import PlanNoticeBar from "@/components/plans/PlanNoticeBar";
 import MobileTopBarV2 from "./MobileTopBarV2";
 import { SaleNotificationSoundHandler } from "@/components/audio/SaleNotificationSoundHandler";
 
@@ -20,11 +21,11 @@ function SellerLayoutContent({ children }: SellerLayoutProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   // Página de um bot (/seller/bots/<id>): sem a barra superior do celular; o "← Bots" do próprio
-  // cabeçalho do bot faz a volta. Essa rota já é exclusiva da conta proprietária.
+  // cabeçalho do bot faz a volta.
   const hideMobileTopBar = /^\/seller\/bots\/(?!new$)[^/]+$/.test(pathname || "");
 
   // Editor de um fluxo (/seller/fluxos/<id>): tela cheia, sem sidebar nem cabeçalho do painel.
-  // A volta é pelo "Meus Fluxos" do próprio editor. Rota exclusiva da conta proprietária.
+  // A volta é pelo "Meus Fluxos" do próprio editor.
   // Também a escolha de plano de quem acabou de se cadastrar.
   const focusMode = /^\/seller\/(fluxos\/[0-9a-f-]{36}|assinatura\/escolher)$/i.test(pathname || "");
 
@@ -362,6 +363,7 @@ function SellerLayoutContent({ children }: SellerLayoutProps) {
               className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 md:px-7 lg:px-8 ${focusMode ? "pt-4 sm:pt-5" : "pt-4 sm:pt-6"} pb-6 md:pb-8 bg-transparent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/10 custom-scrollbar relative z-10`}
             >
               <SaleNotificationSoundHandler />
+              {!focusMode && sellerProfile?.planNotice && pathname !== "/seller/assinatura" && <PlanNoticeBar notice={sellerProfile.planNotice} />}
               <div className="w-full relative z-10 overflow-clip">
                 <Suspense fallback={<div className="p-8 text-center text-zinc-400 animate-pulse text-xs font-mono">Carregando painel...</div>}>
                   {children}

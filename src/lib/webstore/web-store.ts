@@ -9,9 +9,7 @@ import { stores, users, telegramCustomers, webCustomers, webCustomerSessions } f
 import { canUseWebStore } from "@/lib/bots/owner-guard";
 
 /**
- * LOJA WEB — esboço em validação.
- * Fica disponível só para a loja da conta proprietária da WebGran. Para qualquer outra loja
- * as páginas /loja/<slug> respondem 404, então nada muda para os lojistas atuais.
+ * LOJA WEB — liberada para todos os vendedores (ver WEB_STORE_RELEASED em owner-guard).
  */
 
 export const WEB_PREFIX = "web:";
@@ -28,7 +26,6 @@ export function isMissingWebTables(err: unknown): boolean {
   return code === "42P01" || code === "42703" || /relation "web_(customers|customer_sessions|support_tickets)" does not exist/i.test(msg);
 }
 
-/** Loja liberada para a Loja Web? (fase de testes: só a loja do proprietário) */
 /** Mesma loja pedida várias vezes na mesma página (layout, página, metadados): uma consulta só. */
 export const getWebStore = cache(loadWebStore);
 

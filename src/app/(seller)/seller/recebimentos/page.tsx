@@ -79,7 +79,7 @@ export default async function RecebimentosPage() {
     console.error('[RecebimentosPage] Error fetching PushinPay connection:', err);
   }
 
-  // Formas de pagamento do Mercado Pago: cartão (por enquanto só a conta proprietária)
+  // Formas de pagamento do Mercado Pago: cartão
   const { cardAllowedForOwner, readCardEnabledSetting } = await import("@/lib/payments/mp-card");
   const canUseCard = cardAllowedForOwner(seller.id);
   const cardSetting = canUseCard && connection ? await readCardEnabledSetting(seller.id) : null;
