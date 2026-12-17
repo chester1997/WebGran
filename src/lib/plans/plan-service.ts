@@ -5,6 +5,7 @@ import { createPlatformPix, isPlatformPixPaid } from "@/lib/billing/platform-pix
 import { AFFILIATE_PLAN_CREDIT_CENTS, REFERRED_PLAN_DISCOUNT_CENTS } from "@/lib/affiliates/affiliate-shared";
 import { planNotice, type PlanNotice } from "./plan-notice";
 import { getPlanPrices } from "./plan-prices";
+import { notifyPlanSale } from "./plan-sale-notice";
 import { effectivePlan, isPaidPlan, PLAN_DAYS, PLAN_PRICE_CENTS, planQuote, plansEnabledFor, type PaidPlanId, type PlanId, type PlanView } from "./plans";
 
 interface PlanRow { plan: string; periodStart: Date | null; periodEnd: Date | null }
@@ -143,12 +144,12 @@ export async function createPlanPix(userId: string, plan: PaidPlanId): Promise<P
   return { id, pixCode: pix.pixCode, amountCents: price.totalCents, expiresAt: pix.expiresAt };
 }
 
-/** Marca o Pix como pago e libera o plano, numa única instrução (repetir não soma dias de novo). */
-async function applyPayment(id: string): Promise<void> {
+/** Marca o Pix como pago e libera o plano, numa única instrução (repetir não soma dias de novo). true: foi esta chamada que liberou. */
+async function applyPayment(id: string): Promise<boolean> {
   const days = sql`make_interval(days => ${PLAN_DAYS}::int)`;
   const prices = await getPlanPrices();
   const ratio = sql`${Math.min(1, prices.start / prices.pro)}::float8`;
-  await rows(sql`
+  const applied = await rows(sql`
     WITH p AS (
       UPDATE seller_plan_payments SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending' RETURNING user_id, plan
     ), credit AS (
@@ -169,7 +170,9 @@ async function applyPayment(id: string): Promise<void> {
         -- Pix antigo do Start pago já estando no Pro
         WHEN s.period_end > now() AND s.plan = 'pro' THEN s.period_end + ${days} * ${ratio}
         ELSE now() + ${days} END,
-      updated_at = now()`);
+      updated_at = now()
+    RETURNING user_id`);
+  return applied.length > 0;
 }
 
 /** Confere um Pix direto na PushinPay (nunca confia em quem chamou). */
@@ -178,7 +181,8 @@ export async function checkPlanPayment(id: string, userId?: string): Promise<"pa
   if (!p || (userId && String(p.user_id) !== userId)) return "unknown";
   if (p.status === "paid") return "paid";
   if (!(await isPlatformPixPaid(String(p.payment_id), num(p.amount_cents)))) return "pending";
-  await applyPayment(id);
+  // Só quem liberou avisa: webhook, tela aberta e rotina diária podem conferir o mesmo Pix
+  if (await applyPayment(id)) await notifyPlanSale(id);
   return "paid";
 }
 

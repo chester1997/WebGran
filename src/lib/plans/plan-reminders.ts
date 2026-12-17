@@ -1,12 +1,8 @@
-import { and, eq, sql } from "drizzle-orm";
-import { db } from "@/db";
-import { botSaleNotificationRecipients, stores, telegramBots } from "@/db/schema";
-import { decrypt } from "@/lib/encryption";
+import { sql } from "drizzle-orm";
 import { rows } from "@/lib/integrations/db-util";
+import { notifyAccount } from "./plan-messenger";
 import { planNotice } from "./plan-notice";
 import { isPaidPlan, plansEnabledFor } from "./plans";
-
-const PLANS_URL = "https://www.webgran.online/seller/assinatura";
 
 /** Só das 9h às 21h de Brasília, para ninguém ser acordado pelo aviso. */
 export const isDaytime = (now: Date) => {
@@ -37,42 +33,8 @@ export async function sendPlanReminders(now = new Date()): Promise<number> {
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now() WHERE s.value <> EXCLUDED.value
       RETURNING key`);
     if (!claimed) continue;
-    await Promise.all([push(userId, notice.title, notice.text), telegram(userId, `⚠️ ${notice.title}\n\n${notice.text}`)]);
+    await notifyAccount(userId, { icon: "⚠️", title: notice.title, text: notice.text, path: "/seller/assinatura", tag: "plan-notice", button: "Renovar plano" });
     sent++;
   }
   return sent;
-}
-
-async function push(userId: string, title: string, body: string) {
-  try {
-    const { SellerPushService } = await import("@/lib/push/seller-push-service");
-    await SellerPushService.sendToSeller(userId, { title, body, url: "/seller/assinatura", tag: "plan-notice" });
-  } catch (e) {
-    console.warn("[plans] push do aviso:", (e as Error)?.message);
-  }
-}
-
-async function telegram(userId: string, text: string) {
-  try {
-    const { TelegramBotService } = await import("@/lib/telegram/bot");
-    const list = await db
-      .select({ chat: botSaleNotificationRecipients.telegramChatId, token: telegramBots.tokenEncrypted })
-      .from(botSaleNotificationRecipients)
-      .innerJoin(telegramBots, eq(telegramBots.id, botSaleNotificationRecipients.botId))
-      .innerJoin(stores, eq(stores.id, telegramBots.storeId))
-      .where(and(eq(stores.ownerId, userId), eq(botSaleNotificationRecipients.status, "active"), eq(telegramBots.status, "active")));
-    // A mesma pessoa pode estar em vários bots: recebe uma vez só
-    const done = new Set<string>();
-    for (const r of list) {
-      if (done.has(r.chat) || !r.token) continue;
-      try {
-        await new TelegramBotService(decrypt(r.token)).sendMessage(r.chat, text, { inline_keyboard: [[{ text: "Renovar plano", url: PLANS_URL }]] });
-        done.add(r.chat);
-      } catch (e) {
-        console.warn("[plans] Telegram do aviso:", (e as Error)?.message);
-      }
-    }
-  } catch (e) {
-    console.warn("[plans] destinatários do aviso:", (e as Error)?.message);
-  }
 }
