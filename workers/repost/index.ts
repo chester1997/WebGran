@@ -23,6 +23,7 @@ import { and, eq, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { repostAccounts, repostLogs, repostRules, repostWorkerHeartbeat } from "@/db/schema";
 import { repostDecrypt as decrypt } from "@/lib/repost/crypto";
+import { storeLocked } from "@/lib/plans/plan-service";
 import { decidePost, normalizeOptions, plainText, CAPTION_LIMIT, MESSAGE_LIMIT, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
 
 const API_ID = Number(process.env.TELEGRAM_API_ID || 0);
@@ -418,6 +419,7 @@ async function sync() {
     .innerJoin(repostAccounts, eq(repostRules.accountId, repostAccounts.id))
     .where(and(eq(repostRules.active, true), eq(repostAccounts.status, "active")));
 
+  const lockedByStore = new Map<string, boolean>();
   const byAccount = new Map<string, { sessionEnc: string; creds: Creds; rules: Rule[] }>();
   for (const { rule, account } of rows) {
     if (!account.sessionEnc) continue;
@@ -425,6 +427,9 @@ async function sync() {
     if (!creds) continue;
     const dests = (Array.isArray(rule.dests) ? rule.dests : []) as RepostChat[];
     if (!dests.length) continue;
+    // Repost fora do plano da loja (ou plano vencido): a regra fica parada até voltar
+    if (!lockedByStore.has(rule.storeId)) lockedByStore.set(rule.storeId, (await storeLocked(rule.storeId)).includes("repost"));
+    if (lockedByStore.get(rule.storeId)) continue;
     const entry = byAccount.get(account.id) || { sessionEnc: account.sessionEnc, creds, rules: [] };
     entry.rules.push({
       id: rule.id,

@@ -107,7 +107,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
 
   // Section 3: PLATAFORMA
   const platformItems = [
-    ...(isOwnerUser(user) ? [{ label: "Start e Pro", href: "/admin/precos", icon: SolarSellerSubscriptionIcon }] : []),
+    ...(isOwnerUser(user) ? [{ label: "Planos", href: "/admin/precos", icon: SolarSellerSubscriptionIcon }] : []),
     { label: "Recursos & Features", href: "/admin/features", icon: SolarTuning4Icon },
     { label: "Gateways dos Vendedores", href: "/admin/seller-gateways", icon: SolarWalletMoneyIcon },
     // Agente de IA: só a conta proprietária configura (chave do OpenRouter)

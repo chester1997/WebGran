@@ -6,7 +6,7 @@ import { loadPlansAdmin } from "@/lib/plans/plan-admin";
 import { reconcilePlanPayments } from "@/lib/plans/plan-service";
 import PlansAdminClient from "./PlansAdminClient";
 
-export const metadata = { title: "Start e Pro | WebGran Admin", robots: { index: false, follow: false } };
+export const metadata = { title: "Planos | WebGran Admin", robots: { index: false, follow: false } };
 
 export default async function AdminPlansPage() {
   await connection();

@@ -6,11 +6,12 @@ import { db } from "@/db";
 import { webCustomers, webSupportTickets } from "@/db/schema";
 import { getCurrentStore } from "@/lib/auth";
 import { verifyWebStoreActionAccess } from "@/lib/bots/owner-guard";
+import { planLocks } from "@/lib/plans/plan-service";
 import { getSellerWebCustomerDetail } from "@/lib/webstore/account";
 
 async function ownerStore() {
   const auth = await verifyWebStoreActionAccess();
-  if (!auth.authorized) return null;
+  if (!auth.authorized || (await planLocks(auth.user?.id, "webstore"))) return null;
   return getCurrentStore();
 }
 

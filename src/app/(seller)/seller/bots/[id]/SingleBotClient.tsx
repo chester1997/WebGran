@@ -18,6 +18,8 @@ import ConversasCenter from "../components/ConversasCenter";
 import ConversasCenterV2 from "../components/ConversasCenterV2";
 import BotSettingsTab from "../components/BotSettingsTab";
 import BotPersonalizationTab from "../components/BotPersonalizationTab";
+import PlanLocked from "@/components/plans/PlanLocked";
+import { PLAN_FEATURES, type PlanFeature } from "@/lib/plans/plans";
 import BotThemesTab from "../components/BotThemesTab";
 
 import WelcomeClient from "@/app/(seller)/seller/boas-vindas/WelcomeClient";
@@ -121,6 +123,8 @@ interface SingleBotClientProps {
   canUseStar?: boolean;
   /** Natal ligado no tema Padrão; null = conta sem o botão de desligar */
   natal?: boolean | null;
+  /** Recursos fora do plano da conta: a aba mostra o aviso no lugar do conteúdo */
+  lockedFeatures?: PlanFeature[];
 }
 
 export interface BotPersonalizationData {
@@ -151,6 +155,7 @@ export default function SingleBotClient({
   canCopyToBots = false,
   canUseStar = false,
   natal = null,
+  lockedFeatures = [],
 }: SingleBotClientProps) {
   // Redesign V2 (apenas conta proprietária): as versões V2 recebem os mesmos dados das clássicas.
   const ConversasCenterTab = useRedesignV2 ? ConversasCenterV2 : ConversasCenter;
@@ -392,6 +397,9 @@ export default function SingleBotClient({
     }));
   }, [startDate, initialOrders]);
 
+  const tabFeature = ({ personalizacao: "personalization", temas: "themes", notificacoes: "notifications" } as Record<string, PlanFeature>)[activeTab];
+  const lockedTab = lockedFeatures.find((f) => f === tabFeature) ?? null;
+
   return (
     <div className={`space-y-6 fade-in w-full pb-16 ${useRedesignV2 ? "wg-bot-surface" : ""}`}>
       {/* Notificação Flutuante */}
@@ -443,6 +451,7 @@ export default function SingleBotClient({
       )}
 
       {/* 2. CONTEÚDO DAS ABAS */}
+      {lockedTab && <PlanLocked feature={PLAN_FEATURES.find((f) => f.key === lockedTab)!.name} plans={[]} />}
       {/* 2.1 GERENCIAMENTO DO BOT */}
       {activeTab === "visao-geral" && (
         <BotOverviewTab
@@ -488,7 +497,7 @@ export default function SingleBotClient({
         />
       )}
 
-      {activeTab === "personalizacao" && personalization && (
+      {activeTab === "personalizacao" && !lockedTab && personalization && (
         <BotPersonalizationTab
           botId={bot.id}
           botUsername={bot.username}
@@ -499,7 +508,7 @@ export default function SingleBotClient({
         />
       )}
 
-      {activeTab === "temas" && showThemes && personalization && <BotThemesTab botId={bot.id} botUsername={bot.username} currentTheme={personalization.appearance.theme} ready={personalization.ready} canUseV2={canUseStar} natal={natal} />}
+      {activeTab === "temas" && !lockedTab && showThemes && personalization && <BotThemesTab botId={bot.id} botUsername={bot.username} currentTheme={personalization.appearance.theme} ready={personalization.ready} canUseV2={canUseStar} natal={natal} />}
 
       {activeTab === "boas-vindas" && (
         tabCache.welcomeSettings ? (
@@ -618,7 +627,7 @@ export default function SingleBotClient({
         )
       )}
 
-      {activeTab === "notificacoes" && (
+      {activeTab === "notificacoes" && !lockedTab && (
         tabCache.notificationsData ? (
           <NotificationsTab
             initialSettings={tabCache.notificationsData.settings}

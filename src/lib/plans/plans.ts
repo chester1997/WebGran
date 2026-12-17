@@ -14,16 +14,26 @@ export const plansVisible = (user?: { id?: string; email?: string | null } | nul
 export type PlanId = string;
 export const isPaidPlan = (v: unknown): v is PlanId => typeof v === "string" && v !== "" && v !== "free" && v !== "pending";
 
-/** Recursos que um plano pode liberar ou bloquear. O Free tem todos. */
+/** Recursos que cada plano, inclusive o Free, pode liberar ou bloquear (admin → Planos). A ordem é a da tela. */
 export const PLAN_FEATURES = [
+  { key: "bots", name: "Bots e Mini App" },
+  { key: "videos", name: "Biblioteca de Vídeos" },
+  { key: "flows", name: "Meus Fluxos" },
+  { key: "repost", name: "Repost" },
+  { key: "webstore", name: "Loja Web" },
+  { key: "recovery", name: "Recuperação de vendas" },
   { key: "tracking", name: "Traqueamento" },
   { key: "links", name: "Links de Traqueamento" },
   { key: "webhooks", name: "Webhooks" },
-  { key: "videos", name: "Biblioteca de Vídeos" },
-  { key: "flows", name: "Meus Fluxos" },
+  { key: "affiliates", name: "Indique e ganhe" },
+  { key: "themes", name: "Temas personalizados" },
+  { key: "personalization", name: "Personalização do Mini App" },
+  { key: "notifications", name: "Notificações no Mini App" },
 ] as const;
 export type PlanFeature = (typeof PLAN_FEATURES)[number]["key"];
 export const ALL_FEATURES: PlanFeature[] = PLAN_FEATURES.map((f) => f.key);
+/** Tudo o que já está liberado para os lojistas. O Repost só entra num plano quando o dono marcar. */
+export const DEFAULT_FEATURES: PlanFeature[] = ALL_FEATURES.filter((f) => f !== "repost");
 export const LOCKED_MESSAGE = "Este recurso não faz parte do seu plano. Veja os planos em Conta → Assinatura.";
 
 export interface Plan {
@@ -122,6 +132,8 @@ export interface PlanPaymentRow { id: string; planName: string; amountCents: num
 export interface PlanView {
   /** false: não deu para ler os planos agora */
   ready: boolean;
+  /** O que o Free libera */
+  freeFeatures: PlanFeature[];
   /** Planos à venda, do mais barato ao mais caro */
   plans: Plan[];
   /** Desconto de indicado no primeiro plano */

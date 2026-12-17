@@ -3,6 +3,8 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { orders, webSupportTickets } from "@/db/schema";
+import { STORE_PAUSED_MESSAGE } from "@/lib/plans/plan-block";
+import { storeLocked } from "@/lib/plans/plan-service";
 import { CheckoutService } from "@/lib/orders/checkout-service";
 import { ProductVideoService } from "@/lib/videos/product-video-service";
 import {
@@ -61,6 +63,8 @@ export async function checkoutAction(slug: string, lines: CartLine[], couponCode
   if (!c.customer) return { ok: false, error: "Entre na sua conta para finalizar a compra." };
   const quote = await quoteCart(c.store.id, lines);
   if (!quote.lines.length) return { ok: false, error: "Seu carrinho está vazio." };
+  // Loja Web fora do plano do lojista: não vende, mas quem já comprou continua acessando
+  if ((await storeLocked(c.store.id)).includes("webstore")) return { ok: false, error: STORE_PAUSED_MESSAGE };
   const res = await CheckoutService.createCheckout({
     storeId: c.store.id,
     customerId: c.customer.shadowCustomerId,
@@ -83,6 +87,8 @@ export async function vipCheckoutAction(slug: string, planId: string): Promise<R
   if (!c.customer) return { ok: false, error: "Entre na sua conta para assinar." };
   if (!/^[0-9a-f-]{36}$/i.test(String(planId || ""))) return { ok: false, error: "Plano inválido." };
   const { WEB_VIP } = await import("@/lib/webstore/vip");
+  // Loja Web fora do plano do lojista: não vende, mas quem já comprou continua acessando
+  if ((await storeLocked(c.store.id)).includes("webstore")) return { ok: false, error: STORE_PAUSED_MESSAGE };
   const res = await CheckoutService.createCheckout({
     storeId: c.store.id,
     customerId: c.customer.shadowCustomerId,

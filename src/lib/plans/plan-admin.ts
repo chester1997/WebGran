@@ -1,15 +1,16 @@
 import { sql } from "drizzle-orm";
 import { num, rows, str } from "@/lib/integrations/db-util";
-import { getPlans, jsonList } from "./plan-catalog";
+import { FREE_KEY, getFreeFeatures, getPlans, jsonList, packFeatures } from "./plan-catalog";
 import { subStatus, type AdminCoupon, type AdminPlan, type CouponInput, type PlansAdminData } from "./plan-admin-shared";
 import { PlanError } from "./plan-service";
-import { isPaidPlan, planRate, type Plan } from "./plans";
+import { isPaidPlan, planRate, type Plan, type PlanFeature } from "./plans";
 
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 
 export async function loadPlansAdmin(now = new Date()): Promise<PlansAdminData> {
-  const [plans, usage, coupons, people, payments] = await Promise.all([
+  const [plans, freeFeatures, usage, coupons, people, payments] = await Promise.all([
     getPlans(),
+    getFreeFeatures(),
     rows(sql`
       SELECT c.id, (SELECT count(*) FROM seller_plans s WHERE s.plan = c.id AND s.period_end > now()) AS subscribers, ${usedSql(sql`c.id`)} AS used
       FROM plan_catalog c`),
@@ -41,6 +42,7 @@ export async function loadPlansAdmin(now = new Date()): Promise<PlansAdminData> 
   const name = (id: unknown) => plans.find((p) => p.id === id)?.name ?? String(id);
   return {
     now: now.toISOString(),
+    freeFeatures,
     plans: plans.map((p): AdminPlan => {
       const u = usage.find((r) => r.id === p.id);
       return { ...p, subscribers: num(u?.subscribers), used: u?.used === true };
@@ -80,7 +82,7 @@ const slug = (name: string) => name.normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 
 /** Sem id, cria. O preço novo vale para os próximos Pix. */
 export async function savePlan(p: Omit<Plan, "id" | "active"> & { id?: string }): Promise<void> {
-  const features = JSON.stringify(p.features);
+  const features = packFeatures(p.features);
   const name = p.name.trim().slice(0, 40);
   const text = p.description.trim().slice(0, 120);
   if (p.id) {
@@ -94,6 +96,11 @@ export async function savePlan(p: Omit<Plan, "id" | "active"> & { id?: string })
   let id = slug(name);
   for (let i = 2; taken.has(id); i++) id = `${slug(name)}-${i}`;
   await rows(sql`INSERT INTO plan_catalog (id, name, description, price_cents, days, features) VALUES (${id}, ${name}, ${text}, ${p.priceCents}, ${p.days}, ${features}::jsonb)`);
+}
+
+/** O que o Free libera. */
+export async function saveFreeFeatures(features: PlanFeature[]): Promise<void> {
+  await rows(sql`INSERT INTO system_settings (key, value) VALUES (${FREE_KEY}, ${packFeatures(features)}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
 }
 
 export async function setPlanActive(id: string, active: boolean): Promise<void> {

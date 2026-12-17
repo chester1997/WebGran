@@ -395,6 +395,8 @@ export async function runRecoveryJob(job: JobRow, token: string): Promise<"done"
 
   const store = await db.query.stores.findFirst({ where: eq(stores.id, order.storeId), columns: { id: true, slug: true, ownerId: true } });
   if (!store || !recoveryAllowedForOwner(store.ownerId)) return "canceled";
+  const { planLocks } = await import("@/lib/plans/plan-service");
+  if (await planLocks(store.ownerId, "recovery")) return "canceled";
 
   const settings = await getRecoverySettings(store.id);
   const cfg = settings.steps[step];

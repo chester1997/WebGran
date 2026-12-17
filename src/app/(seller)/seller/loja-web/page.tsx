@@ -10,13 +10,16 @@ import { listWebCombos, miniAppProgressiveTiers } from "@/lib/webstore/combos";
 import { getHeroImages } from "@/lib/webstore/hero-images";
 import { listVipPlans } from "@/lib/webstore/vip";
 import { getWebOverview } from "@/lib/webstore/overview";
+import { planGate } from "@/lib/plans/plan-page";
 import SetupStoreClient from "../SetupStoreClient";
 import WebStoreClient from "./WebStoreClient";
 
 /** Vendas → Loja Web. */
 export default async function LojaWebPage() {
   await connection();
-  await requireWebStoreAccount();
+  const user = await requireWebStoreAccount();
+  const locked = await planGate(user.id, "webstore");
+  if (locked) return locked;
   const store = await getCurrentStore();
   if (!store) return <SetupStoreClient />;
 

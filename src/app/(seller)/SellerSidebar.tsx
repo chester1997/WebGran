@@ -58,6 +58,8 @@ export interface SellerProfileData {
   planNotice?: PlanNotice | null;
   /** Nome do Start/Pro que venceu: painel bloqueado até pagar ou mudar para o Free */
   planExpired?: string | null;
+  /** O Repost já faz parte de algum plano: aparece no menu */
+  repostReleased?: boolean;
 }
 
 interface SellerSidebarProps {
@@ -112,19 +114,19 @@ export default function SellerSidebar({
   // Subitens de Conta
   const accountItems = [
     { name: "Gateways", href: "/seller/recebimentos", icon: SolarSellerGatewaysIcon },
-    { name: "Indique e ganhe", href: "/seller/indicacoes", icon: SolarSellerCouponsIcon },
+    { name: "Indique e ganhe", href: "/seller/indicacoes", icon: SolarSellerCouponsIcon, feature: "affiliates" as const },
     ...(plansVisible(sellerProfile) ? [{ name: "Assinatura", href: "/seller/assinatura", icon: SolarSellerSubscriptionIcon }] : []),
     { name: "Configurações", href: "/seller/settings", icon: SolarSellerSettingsIcon },
   ];
 
   const isAdminOrSuperAdmin = sellerProfile?.role === "admin" || sellerProfile?.role === "super_admin";
 
-  // Redesign V2 e Meus Fluxos liberados para todos; Repost segue só na conta proprietária
+  // Redesign V2 e Meus Fluxos liberados para todos; Repost aparece para o dono e quando entra em algum plano
   const isOwner = hasPlatformV2(sellerProfile);
   const canUseFlows = isOwner;
-  const canUseRepost = isOwnerUser(sellerProfile);
+  const canUseRepost = isOwnerUser(sellerProfile) || !!sellerProfile?.repostReleased;
   const webStore = canUseWebStore(sellerProfile);
-  // Plano Start: Integrações, Biblioteca de Vídeos e Meus Fluxos ficam com cadeado
+  // O que não faz parte do plano da conta fica com cadeado
   const lockIcon = (feature: PlanFeature) => (sellerProfile?.lockedFeatures?.includes(feature) ? <Lock className="w-3.5 h-3.5 shrink-0 text-zinc-500" aria-label="Fora do seu plano" /> : null);
   const isBotsRouteActive = pathname === "/seller/bots" || pathname.startsWith("/seller/bots/");
 
@@ -258,7 +260,7 @@ export default function SellerSidebar({
                 onClick={(e) => handleLinkClick(e, "/seller/bots")}
                 icon={SolarSellerBotIcon}
                 accent="blue"
-              />
+              >{lockIcon("bots")}</SidebarNavItem>
             )}
 
             {/* Acordeão do Bot Telegram (Apenas para vendedores comuns — no proprietário os recursos foram integrados na página do bot) */}
@@ -369,7 +371,6 @@ export default function SellerSidebar({
                   accent="blue"
                 >{lockIcon("flows")}</SidebarNavItem>
               )}
-              {/* Repost: em teste, só a conta proprietária */}
               {canUseRepost && (
                 <SidebarNavItem
                   href="/seller/automacoes/repost"
@@ -378,7 +379,7 @@ export default function SellerSidebar({
                   onClick={(e) => handleLinkClick(e, "/seller/automacoes/repost")}
                   icon={SolarSellerRepostIcon}
                   accent="blue"
-                />
+                >{lockIcon("repost")}</SidebarNavItem>
               )}
               {webStore && (
                 <SidebarNavItem
@@ -388,7 +389,7 @@ export default function SellerSidebar({
                   onClick={(e) => handleLinkClick(e, "/seller/loja-web")}
                   icon={SolarSellerWebStoreIcon}
                   accent="blue"
-                />
+                >{lockIcon("webstore")}</SidebarNavItem>
               )}
             </div>
           </div>
@@ -413,7 +414,7 @@ export default function SellerSidebar({
                 onClick={(e) => handleLinkClick(e, "/seller/marketing/recuperacao")}
                 icon={SolarSellerRecoveryIcon}
                 accent="blue"
-              />
+              >{lockIcon("recovery")}</SidebarNavItem>
             </div>
           </div>
         )}
@@ -495,7 +496,7 @@ export default function SellerSidebar({
                   onClick={(e) => handleLinkClick(e, item.href)}
                   icon={item.icon}
                   accent="blue"
-                />
+                >{"feature" in item && item.feature ? lockIcon(item.feature) : null}</SidebarNavItem>
               );
             })}
           </div>

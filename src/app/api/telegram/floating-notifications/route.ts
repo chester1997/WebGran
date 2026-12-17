@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { stores, storeFloatingNotifications } from "@/db/schema";
 import { eq, and, asc } from "drizzle-orm";
 import { getStoreBySlug } from "@/lib/store-cache";
+import { storeLockedRecent } from "@/lib/plans/plan-service";
 
 export async function GET(req: NextRequest) {
   await connection();
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Store not found" }, { status: 404 });
     }
 
-    if (!store.floatingNotificationsEnabled) {
+    if (!store.floatingNotificationsEnabled || (await storeLockedRecent(store.id)).includes("notifications")) {
       return NextResponse.json({
         success: true,
         enabled: false,

@@ -43,6 +43,7 @@ export async function GET() {
           mustChoosePlan: plan.mustChoose,
           planNotice: plan.notice,
           planExpired: plan.expired,
+          repostReleased: plan.repostReleased,
         },
         store: store ? {
           id: store.id,

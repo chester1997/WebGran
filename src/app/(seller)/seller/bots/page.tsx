@@ -6,12 +6,15 @@ import { eq, desc } from "drizzle-orm";
 import { getCurrentStore } from "@/lib/auth";
 import { requirePlatformV2Account } from "@/lib/bots/owner-guard";
 import BotsListClient from "./BotsListClient";
+import { planGate } from "@/lib/plans/plan-page";
 import { planLocks } from "@/lib/plans/plan-service";
 import { platformBotConfig } from "@/lib/telegram/platform-bot";
 
 export default async function SellerBotsPage() {
   await connection();
   const user = await requirePlatformV2Account();
+  const locked = await planGate(user.id, "bots");
+  if (locked) return locked;
 
   const store = await getCurrentStore();
   if (!store) {

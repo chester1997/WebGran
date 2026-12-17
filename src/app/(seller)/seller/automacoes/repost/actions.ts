@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentStore } from "@/lib/auth";
-import { verifyOwnerActionAccess } from "@/lib/bots/owner-guard";
+import { verifyPlatformV2ActionAccess } from "@/lib/bots/owner-guard";
+import { planLocks } from "@/lib/plans/plan-service";
+import { LOCKED_MESSAGE } from "@/lib/plans/plans";
 import { confirmCode, confirmPassword, disconnectAccount, friendly, listChats, saveApiKeys, startLogin, type ChatOption } from "@/lib/repost/telegram-account";
 import { deleteRule, saveRule, setRuleActive, type RuleInput } from "@/lib/repost/service";
 
@@ -10,10 +12,11 @@ type Res<T = object> = { ok: boolean; error?: string } & Partial<T>;
 const fail = <T,>(error: string) => ({ ok: false, error }) as Res<T>;
 const PATH = "/seller/automacoes/repost";
 
-/** Repost (fase de testes): só a conta proprietária; a loja é sempre a do usuário logado. */
+/** Repost: a conta proprietária e quem tem o recurso no plano; a loja é sempre a do usuário logado. */
 async function guard(): Promise<{ storeId: string } | { error: string }> {
-  const auth = await verifyOwnerActionAccess();
+  const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) return { error: auth.error || "Sem acesso." };
+  if (await planLocks(auth.user.id, "repost")) return { error: LOCKED_MESSAGE };
   const store = await getCurrentStore();
   if (!store) return { error: "Loja não encontrada." };
   return { storeId: store.id };

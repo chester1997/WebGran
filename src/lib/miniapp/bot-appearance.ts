@@ -99,6 +99,12 @@ export async function getBotAppearanceForEditor(botId: string): Promise<{ ready:
   }
 }
 
+/** Temas e Personalização fora do plano da loja deixam de aparecer no Mini App (o que foi salvo fica guardado). */
+async function lockedLooks(storeId: string): Promise<string[]> {
+  const { storeLockedRecent } = await import("@/lib/plans/plan-service");
+  return storeLockedRecent(storeId);
+}
+
 /**
  * Personalização efetiva de um bot no Mini App. Nunca lança: qualquer problema = sem personalização.
  * O bot precisa pertencer à loja informada.
@@ -108,7 +114,9 @@ export async function getEffectiveBotAppearance(storeId: string, botId: string |
   try {
     const row = await readRow(botId);
     if (!row || row.storeId !== storeId) return EMPTY_APPEARANCE;
-    const theme = normalizeTheme(row.theme);
+    const locked = await lockedLooks(storeId);
+    const theme = locked.includes("themes") ? null : normalizeTheme(row.theme);
+    if (locked.includes("personalization")) return { ...EMPTY_APPEARANCE, theme: theme && (await themeAllowedForStore(storeId, theme)) ? theme : null };
     const accent = normalizeHex(row.accentColor);
     return {
       displayName: row.displayName?.trim() || null,
@@ -142,7 +150,7 @@ export async function getWelcomeKeyboardOptions(storeId: string, botId: string |
   try {
     if (!botId) return plain;
     const row = await readRow(botId);
-    if (!row || row.storeId !== storeId) return plain;
+    if (!row || row.storeId !== storeId || (await lockedLooks(storeId)).includes("personalization")) return plain;
     return { extraButtons: Boolean(row.showExtraButtons), openLabel: row.welcomeButtonText?.trim() || DEFAULT_OPEN_LABEL };
   } catch (e) {
     console.warn("[bot-appearance] falha ao ler botões das boas-vindas (só o botão da loja):", (e as Error)?.message || e);

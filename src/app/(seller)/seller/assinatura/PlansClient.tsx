@@ -4,9 +4,9 @@ import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
-import { Bot, Check, Copy, Crosshair, Crown, Film, Gem, Link2, Loader2, Lock, Percent, Rocket, TicketPercent, Webhook, Workflow, X, type LucideIcon } from "lucide-react";
+import { BellRing, Bot, Check, Copy, Crosshair, Crown, Film, Gem, Gift, Globe, Link2, Loader2, Lock, MessageCircleReply, Palette, Percent, Repeat2, Rocket, Smartphone, TicketPercent, Webhook, Workflow, X, type LucideIcon } from "lucide-react";
 import SellerPageHeader from "@/components/layout/SellerPageHeader";
-import { ALL_FEATURES, brl, couponText, periodLabel, planQuote, planRate, type Coupon, type Plan, type PlanFeature, type PlanId, type PlanView } from "@/lib/plans/plans";
+import { brl, couponText, PLAN_FEATURES, periodLabel, planQuote, planRate, type Coupon, type Plan, type PlanFeature, type PlanId, type PlanView } from "@/lib/plans/plans";
 import { applyCouponAction, checkPlanPixAction, chooseFreeAction, createPlanPixAction, testPlanAction } from "./actions";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
@@ -20,17 +20,12 @@ const LOOKS: Record<"free" | "basic" | "best", Look> = {
   best: { icon: Crown, tile: "from-[#60a5fa] to-[#1d4ed8] text-white", glow: "rgba(59,130,246,.6)", edge: "rgba(147,197,253,1)" },
 };
 
-const FREE_PLAN: Plan = { id: "free", name: "Free", description: "Comece sem mensalidade e pague só quando vender.", priceCents: 0, days: 30, features: ALL_FEATURES, active: true };
+const FREE_PLAN: Omit<Plan, "features"> = { id: "free", name: "Free", description: "Comece sem mensalidade e pague só quando vender.", priceCents: 0, days: 30, active: true };
 
-/** key vazia: todo plano tem */
-const FEATURES: { icon: LucideIcon; name: string; key?: PlanFeature }[] = [
-  { icon: Bot, name: "Bots e Mini App" },
-  { icon: Crosshair, name: "Traqueamento", key: "tracking" },
-  { icon: Link2, name: "Links de Traqueamento", key: "links" },
-  { icon: Webhook, name: "Webhooks", key: "webhooks" },
-  { icon: Film, name: "Biblioteca de Vídeos", key: "videos" },
-  { icon: Workflow, name: "Meus Fluxos", key: "flows" },
-];
+const ICONS: Record<PlanFeature, LucideIcon> = {
+  bots: Bot, videos: Film, flows: Workflow, repost: Repeat2, webstore: Globe, recovery: MessageCircleReply, tracking: Crosshair, links: Link2,
+  webhooks: Webhook, affiliates: Gift, themes: Palette, personalization: Smartphone, notifications: BellRing,
+};
 
 export default function PlansClient({ view, feeCents, sales, isOwner, choosing = false }: { view: PlanView; feeCents: number; sales: number; isOwner: boolean; choosing?: boolean }) {
   const router = useRouter();
@@ -41,7 +36,10 @@ export default function PlansClient({ view, feeCents, sales, isOwner, choosing =
   const [typed, setTyped] = useState<Coupon | null>(null);
   const coupon = typed ?? view.coupon;
 
-  const plans = [FREE_PLAN, ...view.plans];
+  const free: Plan = { ...FREE_PLAN, features: view.freeFeatures };
+  const plans = [free, ...view.plans];
+  // Recurso que nenhum plano libera ainda (Repost em teste) não aparece
+  const shown = PLAN_FEATURES.filter((f) => plans.some((p) => p.features.includes(f.key)));
   // Destaque: o que libera mais recursos; no empate, o mais caro (view.plans vem do mais barato ao mais caro)
   const best = view.plans.reduce<Plan | null>((a, p) => (!a || p.features.length >= a.features.length ? p : a), null);
   const look = (id: PlanId): Look => (id === "free" ? LOOKS.free : id === best?.id ? LOOKS.best : id === "start" || id === view.plans[0]?.id ? LOOKS.basic : { ...LOOKS.basic, icon: Gem });
@@ -140,7 +138,7 @@ export default function PlansClient({ view, feeCents, sales, isOwner, choosing =
 
       <div className={`grid gap-4 lg:gap-5 ${plans.length === 2 ? "lg:grid-cols-2" : plans.length === 4 ? "sm:grid-cols-2" : "lg:grid-cols-3"}`}>
         {plans.map((c) => {
-          const pro = c.id === best?.id;
+          const pro = c.id === best?.id && best.features.length >= free.features.length;
           const l = look(c.id);
           const current = !choosing && !view.mustChoose && !view.expired && view.plan === c.id;
           const b = button(c);
@@ -201,11 +199,11 @@ export default function PlansClient({ view, feeCents, sales, isOwner, choosing =
               </button>
 
               <ul className="mt-7 space-y-1 border-t border-white/[0.07] pt-5 text-[14px]">
-                {FEATURES.map((f) => {
-                  const off = !!f.key && !c.features.includes(f.key);
-                  const F = f.icon;
+                {shown.map((f) => {
+                  const off = !c.features.includes(f.key);
+                  const F = ICONS[f.key];
                   return (
-                    <li key={f.name} className={`flex h-9 items-center gap-3 ${off ? "text-zinc-500" : "text-zinc-100"}`}>
+                    <li key={f.key} className={`flex h-9 items-center gap-3 ${off ? "text-zinc-500" : "text-zinc-100"}`}>
                       <F className={`h-[17px] w-[17px] shrink-0 ${off ? "text-zinc-600" : "text-zinc-400"}`} strokeWidth={1.7} />
                       <span className="mr-auto">{f.name}</span>
                       {off ? <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-600" aria-label="Não incluso" /> : <Check className="h-4 w-4 shrink-0 text-[#60a5fa]" strokeWidth={2.5} aria-label="Incluso" />}
@@ -263,8 +261,9 @@ function Simulator({ plans, feeCents, sales }: { plans: Plan[]; feeCents: number
   const cheapest = (list: Plan[]) => list.reduce((a, p) => (cost(p) < cost(a) ? p : a));
   const max = Math.max(...plans.map(cost));
   const low = cheapest(plans);
-  // Custa o mesmo e tem tudo: ganha o completo
-  const full = cheapest(plans.filter((p) => p.features.length === ALL_FEATURES.length));
+  // Custa o mesmo e tem mais recursos: ganha o mais completo
+  const most = Math.max(...plans.map((p) => p.features.length));
+  const full = cheapest(plans.filter((p) => p.features.length === most));
   const all = cost(full) <= cost(low);
 
   return (
@@ -280,9 +279,9 @@ function Simulator({ plans, feeCents, sales }: { plans: Plan[]; feeCents: number
         />
         <p aria-live="polite" className="mt-4 text-pretty text-[14px] leading-relaxed text-zinc-400">
           {all ? (
-            <>O <b className="font-semibold text-white">{full.name}</b> é o mais barato e já vem com tudo liberado.</>
+            <>O <b className="font-semibold text-white">{full.name}</b> é o mais barato e também o mais completo.</>
           ) : (
-            <>O <b className="font-semibold text-white">{low.name}</b> é o mais barato. Para ter tudo liberado, o <b className="font-semibold text-white">{full.name}</b> custa <b className="font-semibold text-white">{brl(cost(full) - cost(low))}</b> a mais por mês.</>
+            <>O <b className="font-semibold text-white">{low.name}</b> é o mais barato. Para ter mais recursos, o <b className="font-semibold text-white">{full.name}</b> custa <b className="font-semibold text-white">{brl(cost(full) - cost(low))}</b> a mais por mês.</>
           )}
         </p>
       </div>

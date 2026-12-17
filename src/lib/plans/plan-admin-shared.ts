@@ -1,6 +1,6 @@
-import { parseBRL, type Plan } from "./plans";
+import { parseBRL, type Plan, type PlanFeature } from "./plans";
 
-/** Tipos e contas da aba Start e Pro do admin (seguro para o navegador). */
+/** Tipos e contas da aba Planos do admin (seguro para o navegador). */
 
 export interface AdminPlan extends Plan {
   /** Assinantes com o plano valendo agora */
@@ -63,6 +63,7 @@ export interface Subscriber {
 export interface PlanPayment { id: string; userId: string; planId: string; planName: string; amountCents: number; couponCode: string | null; paidAt: string }
 
 export interface PlansAdminData {
+  freeFeatures: PlanFeature[];
   now: string;
   plans: AdminPlan[];
   coupons: AdminCoupon[];

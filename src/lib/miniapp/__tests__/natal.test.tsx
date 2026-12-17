@@ -47,7 +47,7 @@ describe("Natal no tema Padrão", () => {
 describe("Assinatura com o plano vencido", () => {
   it("oferece renovar ou mudar para o Free, e nenhum aparece como plano atual", () => {
     const start = { id: "start", name: "Start", description: "", priceCents: 25000, days: 30, features: ALL_FEATURES, active: true };
-    const view: PlanView = { ready: true, plans: [start], referralCents: 0, creditCents: 0, coupon: null, plan: "free", planName: "Free", rate: 0, mustChoose: false, until: null, expired: "Start", payments: [] };
+    const view: PlanView = { ready: true, freeFeatures: ALL_FEATURES, plans: [start], referralCents: 0, creditCents: 0, coupon: null, plan: "free", planName: "Free", rate: 0, mustChoose: false, until: null, expired: "Start", payments: [] };
     const html = renderToStaticMarkup(<PlansClient view={view} feeCents={50} sales={10} isOwner={false} />);
     expect(html).toMatch(/<button(?![^>]*disabled="")[^>]*>Mudar para o Free/);
     expect(html).toContain("Renovar 30 dias");

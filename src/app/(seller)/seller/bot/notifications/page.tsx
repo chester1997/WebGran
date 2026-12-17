@@ -6,12 +6,15 @@ import { storeFloatingNotifications, products } from "@/db/schema";
 import { eq, asc, desc, and } from "drizzle-orm";
 import { NotificationsClient } from "./NotificationsClient";
 import NotificationsClientV2 from "./NotificationsClientV2";
+import { planGate } from "@/lib/plans/plan-page";
 import SetupStoreClient from "../../SetupStoreClient";
 import { notWebProduct } from "@/lib/webstore/scope";
 
 export default async function SellerBotNotificationsPage() {
   await connection();
   const user = await requireSeller();
+  const locked = await planGate(user.id, "notifications");
+  if (locked) return locked;
   const store = await getCurrentStore();
 
   if (!store) {

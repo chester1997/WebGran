@@ -42,6 +42,9 @@ export async function savePlanAction(p: { id?: string; name: string; description
     await Admin.savePlan(plan);
   });
 }
+export async function saveFreeFeaturesAction(features: PlanFeature[]) {
+  return run(async () => Admin.saveFreeFeatures(ALL_FEATURES.filter((f) => features.includes(f))));
+}
 export async function setPlanActiveAction(id: string, active: boolean) {
   return run(async () => Admin.setPlanActive(planId(id), active === true));
 }

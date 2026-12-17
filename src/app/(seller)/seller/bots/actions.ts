@@ -124,6 +124,7 @@ async function loadOwnManagedRequest(requestId: string, storeId: string): Promis
 export async function startManagedBotCreationAction(): Promise<ActionResponse<{ requestId: string; link: string }>> {
   const auth = await verifyPlatformV2ActionAccess();
   if (!auth.authorized) return { success: false, error: auth.error };
+  if (await planLocks(auth.user.id, "bots")) return { success: false, error: LOCKED_MESSAGE };
   if (!managedBotCreationAvailable()) {
     return { success: false, error: "A criação pelo Telegram ainda não está disponível. Use \"Colar o token\"." };
   }
@@ -220,6 +221,8 @@ export async function createNewBotAction(params: {
 
   // Validação estrita do modo no backend: MINI_APP (loja no Telegram) ou PADRAO (venda na conversa, usa Meus Fluxos)
   const selectedMode = params.mode || "MINI_APP";
+
+  if (await planLocks(auth.user.id, "bots")) return { success: false, error: LOCKED_MESSAGE };
 
   // Modo PADRÃO usa Meus Fluxos, que nem todo plano tem
   if (selectedMode === "PADRAO" && (await planLocks(auth.user.id, "flows"))) {
@@ -1533,6 +1536,7 @@ export async function saveBotAppearanceAction(
   // Liberada para todos os vendedores: a loja é a do usuário logado e o bot precisa ser dela (checado no save)
   const store = await getCurrentStore();
   if (!store) return { success: false, error: "Loja não encontrada." };
+  if (await planLocks(store.ownerId, "personalization")) return { success: false, error: LOCKED_MESSAGE };
   const { saveBotAppearance } = await import("@/lib/miniapp/bot-appearance");
   const r = await saveBotAppearance(store.id, String(botId || ""), input || {});
   if (!r.ok) return { success: false, error: r.error };
@@ -1545,6 +1549,7 @@ export async function saveBotAppearanceAction(
 export async function saveBotThemeAction(botId: string, theme: string | null): Promise<ActionResponse> {
   const store = await getCurrentStore();
   if (!store) return { success: false, error: "Loja não encontrada." };
+  if (theme && (await planLocks(store.ownerId, "themes"))) return { success: false, error: LOCKED_MESSAGE };
   const { themesAllowedForStore, saveBotTheme } = await import("@/lib/miniapp/bot-appearance");
   if (!(await themesAllowedForStore(store.id))) return { success: false, error: "Os temas ainda estão em fase de testes." };
   const r = await saveBotTheme(store.id, String(botId || ""), theme);

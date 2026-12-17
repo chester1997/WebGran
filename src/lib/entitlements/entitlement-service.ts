@@ -285,6 +285,11 @@ export async function hasFeature(sellerId: string, featureKey: string): Promise<
     const { planLocks } = await import('@/lib/plans/plan-service');
     if (await planLocks(sellerId, 'videos')) return false;
   }
+  // Notificações no Mini App: conforme o plano da conta
+  if (featureKey === 'floating_notifications_enabled') {
+    const { planLocks } = await import('@/lib/plans/plan-service');
+    if (await planLocks(sellerId, 'notifications')) return false;
+  }
   const res = await getSellerEntitlement(sellerId, featureKey);
   if (res.source === 'ADMIN_EXEMPT') return true;
   if (res.source === 'INACTIVE' || res.source === 'NOT_FOUND') return false;

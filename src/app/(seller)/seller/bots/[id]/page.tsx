@@ -8,6 +8,8 @@ import { orderBotSql } from "@/lib/analytics/order-bot";
 import { getCurrentStore } from "@/lib/auth";
 import { requirePlatformV2Account, isOwnerUser, hasPlatformV2 } from "@/lib/bots/owner-guard";
 import { ProductManualDeepLinkService } from "@/lib/products/manual-deep-link-service";
+import { planGate } from "@/lib/plans/plan-page";
+import { currentPlan } from "@/lib/plans/plan-service";
 import SingleBotClient from "./SingleBotClient";
 import { loadBotTabData } from "../bot-tab-loaders";
 
@@ -20,6 +22,8 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
   await connection();
   // Proteção exclusiva da conta proprietária
   const user = await requirePlatformV2Account();
+  const locked = await planGate(user.id, "bots");
+  if (locked) return locked;
   const store = await getCurrentStore();
 
   if (!store) {
@@ -353,6 +357,7 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
         canCopyToBots
         canUseStar={canUseStar}
         natal={natal}
+        lockedFeatures={(await currentPlan(user.id)).locked}
       />
     </Suspense>
   );

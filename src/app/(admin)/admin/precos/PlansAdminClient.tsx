@@ -14,7 +14,7 @@ export default function PlansAdminClient({ data }: { data: PlansAdminData }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("subs");
   return (
     <div className="w-full flex-1 space-y-5 p-4 sm:p-6 lg:p-8">
-      <AdminPageHeader title="Start e Pro" subtitle="Planos, cupons e quem assina o WebGran." />
+      <AdminPageHeader title="Planos" subtitle="Recursos, preços, cupons e quem assina o WebGran." />
       <div role="tablist" aria-label="Seções" className="-mx-4 flex gap-1 overflow-x-auto border-b border-white/[0.08] px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
         {TABS.map(([id, name]) => (
           <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls="tab-panel" onClick={() => setTab(id)}
@@ -23,7 +23,7 @@ export default function PlansAdminClient({ data }: { data: PlansAdminData }) {
       </div>
       <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
         {tab === "subs" && <SubscribersTab data={data} />}
-        {tab === "plans" && <PlansTab plans={data.plans} />}
+        {tab === "plans" && <PlansTab plans={data.plans} freeFeatures={data.freeFeatures} />}
         {tab === "coupons" && <CouponsTab coupons={data.coupons} plans={data.plans} now={data.now} />}
         {tab === "revenue" && <RevenueTab payments={data.payments} now={data.now} />}
       </div>

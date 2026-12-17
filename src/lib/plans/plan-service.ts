@@ -3,11 +3,12 @@ import { sql } from "drizzle-orm";
 import { num, rows } from "@/lib/integrations/db-util";
 import { createPlatformPix, isPlatformPixPaid } from "@/lib/billing/platform-pix";
 import { AFFILIATE_PLAN_CREDIT_CENTS, REFERRED_PLAN_DISCOUNT_CENTS } from "@/lib/affiliates/affiliate-shared";
-import { cleanFeatures, getPlans } from "./plan-catalog";
+import { cleanFeatures, FREE_KEY, freeFeaturesOf, getFreeFeatures, getPlans } from "./plan-catalog";
 import { findCoupon, savedCoupon } from "./plan-coupons";
 import { planNotice, type PlanNotice } from "./plan-notice";
 import { notifyPlanSale } from "./plan-sale-notice";
-import { ALL_FEATURES, effectivePlan, isPaidPlan, planLapsed, planQuote, planRate, plansEnabledFor, type Plan, type PlanFeature, type PlanId, type PlanView } from "./plans";
+import { isOwnerUser } from "@/lib/bots/owner-guard";
+import { ALL_FEATURES, DEFAULT_FEATURES, effectivePlan, isPaidPlan, planLapsed, planQuote, planRate, plansEnabledFor, type Plan, type PlanFeature, type PlanId, type PlanView } from "./plans";
 
 /** Erro com texto feito para o vendedor ler. */
 export class PlanError extends Error {}
@@ -20,29 +21,39 @@ async function readRow(userId: string): Promise<PlanRow | null> {
   return r ? { plan: String(r.plan), periodStart: date(r.period_start), periodEnd: date(r.period_end) } : null;
 }
 
-export interface CurrentPlan { plan: PlanId; mustChoose: boolean; notice: PlanNotice | null; locked: PlanFeature[]; /** Nome do plano vencido: conta bloqueada */ expired: string | null }
-const FREE: CurrentPlan = { plan: "free", mustChoose: false, notice: null, locked: [], expired: null };
+export interface CurrentPlan { plan: PlanId; mustChoose: boolean; notice: PlanNotice | null; locked: PlanFeature[]; /** Nome do plano vencido: conta bloqueada */ expired: string | null; /** O Repost já está em algum plano: aparece no menu de todos */ repostReleased: boolean }
+/** Na dúvida, só o Repost (ainda não liberado para todos) fica fechado. */
+const free = (userId: string): CurrentPlan => ({ plan: "free", mustChoose: false, notice: null, locked: isOwnerUser({ id: userId }) ? [] : ["repost"], expired: null, repostReleased: false });
 
-/** Plano em vigor. Na dúvida (recurso não liberado, erro no banco), a conta é Free, que tem tudo liberado. */
+/** Plano em vigor. Se o banco falhar, nada do que já era liberado é bloqueado. */
 export async function currentPlan(userId: string): Promise<CurrentPlan> {
-  if (!plansEnabledFor(userId)) return FREE;
+  if (!plansEnabledFor(userId)) return free(userId);
   try {
     const [r] = await rows(sql`
-      SELECT s.plan, s.period_end, c.name, c.features, c.active FROM seller_plans s LEFT JOIN plan_catalog c ON c.id = s.plan WHERE s.user_id = ${userId}`);
-    if (!r) return FREE;
-    const periodEnd = date(r.period_end);
-    const plan = effectivePlan({ plan: String(r.plan), periodEnd });
-    const features = r.name ? cleanFeatures(r.features) : ALL_FEATURES;
+      SELECT s.plan, s.period_end, c.name, c.features, c.active,
+        (SELECT value FROM system_settings WHERE key = ${FREE_KEY}) AS free_features,
+        EXISTS (SELECT 1 FROM plan_catalog x WHERE x.active AND x.features @> '["repost"]'::jsonb) AS repost
+      FROM (SELECT 1) one LEFT JOIN seller_plans s ON s.user_id = ${userId} LEFT JOIN plan_catalog c ON c.id = s.plan`);
+    if (!r) return free(userId);
+    // Quem nunca escolheu plano não tem linha: é Free
+    const saved = { plan: String(r.plan ?? "free"), periodEnd: date(r.period_end) };
+    const { periodEnd } = saved;
+    const plan = effectivePlan(saved);
+    const freeList = freeFeaturesOf(r.free_features);
+    const features = plan === "free" ? freeList : r.name ? cleanFeatures(r.features) : DEFAULT_FEATURES;
+    const lapsed = planLapsed(userId, saved);
     return {
       plan,
       mustChoose: r.plan === "pending",
       notice: isPaidPlan(r.plan) && periodEnd ? planNotice({ name: String(r.name || r.plan), onSale: r.active === true }, periodEnd) : null,
-      expired: planLapsed(userId, { plan: String(r.plan), periodEnd }) ? String(r.name || r.plan) : null,
-      locked: plan === "free" ? [] : ALL_FEATURES.filter((f) => !features.includes(f)),
+      expired: lapsed ? String(r.name || r.plan) : null,
+      // Vencido: o painel todo já está bloqueado; aqui param só as automações que rodam sozinhas
+      locked: lapsed ? ["repost", "recovery"] : plan === "free" && isOwnerUser({ id: userId }) ? [] : ALL_FEATURES.filter((f) => !features.includes(f)),
+      repostReleased: r.repost === true || freeList.includes("repost"),
     };
   } catch (e) {
     console.warn("[plans] leitura:", (e as Error)?.message);
-    return FREE;
+    return free(userId);
   }
 }
 
@@ -59,6 +70,17 @@ export async function storeLocked(storeId: string): Promise<PlanFeature[]> {
   } catch {
     return [];
   }
+}
+
+const recent = new Map<string, { until: number; locked: Promise<PlanFeature[]> }>();
+/** storeLocked guardado por 1 minuto, para o Mini App não consultar o plano a cada tela. */
+export function storeLockedRecent(storeId: string, now = Date.now()): Promise<PlanFeature[]> {
+  const hit = recent.get(storeId);
+  if (hit && hit.until > now) return hit.locked;
+  if (recent.size > 2000) recent.clear();
+  const locked = storeLocked(storeId);
+  recent.set(storeId, { until: now + 60_000, locked });
+  return locked;
 }
 
 /** Nesta data a conta estava no Start/Pro? (venda sem taxa) */
@@ -101,7 +123,7 @@ export async function setPlanForTest(userId: string, plan: PlanId): Promise<void
 
 export async function getPlanView(userId: string): Promise<PlanView> {
   try {
-    const [row, off, coupon, paid, plans] = await Promise.all([
+    const [row, off, coupon, paid, plans, freeFeatures] = await Promise.all([
       readRow(userId),
       planDiscounts(userId).catch(() => ({ referralCents: 0, creditCents: 0 })),
       savedCoupon(userId),
@@ -109,11 +131,13 @@ export async function getPlanView(userId: string): Promise<PlanView> {
         SELECT p.id, COALESCE(c.name, p.plan) AS plan_name, p.amount_cents, p.paid_at FROM seller_plan_payments p LEFT JOIN plan_catalog c ON c.id = p.plan
         WHERE p.user_id = ${userId} AND p.status = 'paid' ORDER BY p.paid_at DESC LIMIT 12`),
       getPlans(),
+      getFreeFeatures().catch(() => DEFAULT_FEATURES),
     ]);
     const plan = effectivePlan(row);
     const current = plans.find((p) => p.id === plan);
     return {
       ready: true,
+      freeFeatures,
       plans: plans.filter((p) => p.active),
       ...off,
       coupon,
@@ -127,7 +151,7 @@ export async function getPlanView(userId: string): Promise<PlanView> {
     };
   } catch (e) {
     console.warn("[plans] painel:", (e as Error)?.message);
-    return { ready: false, plans: [], referralCents: 0, creditCents: 0, coupon: null, plan: "free", planName: "Free", rate: 0, mustChoose: false, until: null, expired: null, payments: [] };
+    return { ready: false, freeFeatures: DEFAULT_FEATURES, plans: [], referralCents: 0, creditCents: 0, coupon: null, plan: "free", planName: "Free", rate: 0, mustChoose: false, until: null, expired: null, payments: [] };
   }
 }
 

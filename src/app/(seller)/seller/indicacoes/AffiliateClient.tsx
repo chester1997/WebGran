@@ -146,7 +146,7 @@ export default function AffiliateClient({ data }: { data: AffiliateDashboard | n
             <p className="text-[12px] text-zinc-500">
               A comissão cai no seu saldo a cada venda aprovada do indicado. O saque fica liberado a partir de{" "}
               {formatCents(AFFILIATE_MIN_WITHDRAW_CENTS)}.
-              {PLANS_RELEASED && " Quando um indicado assina o Start ou o Pro, você ganha R$ 50 de desconto no seu próximo plano e ele paga R$ 30 a menos no primeiro mês."}
+              {PLANS_RELEASED && " Quando um indicado assina um plano mensal, você ganha R$ 50 de desconto no seu próximo plano e ele paga R$ 30 a menos no primeiro mês."}
             </p>
           </div>
         </div>
