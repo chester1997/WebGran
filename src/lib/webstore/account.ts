@@ -98,6 +98,8 @@ export async function hasVipFor(storeId: string, shadowCustomerId: string, produ
 
 export async function listCustomerOrders(storeId: string, shadowCustomerId: string) {
   return db.query.orders.findMany({
+    // A imagem do QR Code (~15 KB por pedido) estoura o limite de 64 MB do banco em lojas grandes
+    columns: { pixQrCodeBase64: false },
     where: and(eq(orders.storeId, storeId), eq(orders.customerId, shadowCustomerId)),
     orderBy: [desc(orders.createdAt)],
     limit: 50,

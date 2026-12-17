@@ -735,6 +735,11 @@ export class CommercialMetricsService {
       // Fetch orders belonging strictly to the requested store
       // Standard [startDate, endDate) bounds
       const storeOrders = await db.query.orders.findMany({
+        // Só o que a conta usa: a linha inteira leva a imagem do QR Code e estoura os 64 MB do banco em lojas grandes
+        columns: {
+          id: true, storeId: true, status: true, total: true, paidAt: true, createdAt: true, paymentMethod: true,
+          paymentId: true, pixQrCode: true, originBotId: true, ownerBotId: true, sessionId: true,
+        },
         where: normalizedPeriod === "ALL"
           ? eq(orders.storeId, storeId)
           : and(
@@ -746,6 +751,7 @@ export class CommercialMetricsService {
             ),
         with: {
           items: {
+            columns: { id: true },
             with: {
               product: {
                 columns: {

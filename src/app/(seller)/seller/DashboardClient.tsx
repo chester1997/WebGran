@@ -158,8 +158,9 @@ export function DashboardClient({ initialData, bots = [], isOwner = false }: Das
         if (res) {
           setData(res);
         }
-      } catch (err: any) {
-        setErrorMsg(err?.message || "Falha na comunicação com o servidor.");
+      } catch {
+        // Em produção o texto original do erro é um código técnico do React
+        setErrorMsg("Não foi possível atualizar os números. Tente de novo em instantes.");
       }
     });
   };

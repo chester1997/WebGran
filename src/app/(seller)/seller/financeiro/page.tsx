@@ -46,6 +46,8 @@ export default async function FinanceiroPage() {
 
   // Consulta de transações da loja do vendedor
   const storeOrders = await db.query.orders.findMany({
+    // A imagem do QR Code (~15 KB por pedido) estoura o limite de 64 MB do banco em lojas grandes
+    columns: { pixQrCodeBase64: false },
     where: eq(orders.storeId, store.id),
     orderBy: [desc(orders.createdAt)],
     with: {

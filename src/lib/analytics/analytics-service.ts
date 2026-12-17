@@ -177,6 +177,14 @@ function formatCurrency(val: number): string {
   return val.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+const ORDER_COLUMNS = {
+  id: true, customerId: true, status: true, total: true, createdAt: true, updatedAt: true, paidAt: true, pixExpiresAt: true,
+  paymentMethod: true, platformFee: true, netAmount: true, splitDetails: true, splitStatus: true,
+  sessionId: true, originBotId: true, ownerBotId: true,
+} as const;
+const ITEM_COLUMNS = { id: true, productId: true, quantity: true, unitPrice: true, total: true } as const;
+const PRODUCT_COLUMNS = { id: true, title: true, coverUrl: true, botId: true } as const;
+
 export class AnalyticsService {
   public static async getStoreAnalytics(
     storeId: string, 
@@ -433,13 +441,16 @@ export class AnalyticsService {
     ] = await Promise.all([
       // 1. Pedidos do período SEM limitação artificial (sem relação pesada de cliente para performance)
       db.query.orders.findMany({
+        // Só o que o painel usa: a linha inteira leva a imagem do QR Code e estoura os 64 MB do banco em lojas grandes
+        columns: ORDER_COLUMNS,
         where: orderWhere,
         with: {
           // Só para saber se a venda veio da Loja Web (cliente sombra 'web:<id>')
           customer: { columns: { telegramUserId: true } },
           items: {
+            columns: ITEM_COLUMNS,
             with: {
-              product: true,
+              product: { columns: PRODUCT_COLUMNS },
             },
           },
         },
@@ -448,12 +459,15 @@ export class AnalyticsService {
 
       // 2. Consulta separada e estritamente limitada a 10 registros para Pedidos Recentes
       db.query.orders.findMany({
+        // Só o que o painel usa: a linha inteira leva a imagem do QR Code e estoura os 64 MB do banco em lojas grandes
+        columns: ORDER_COLUMNS,
         where: eq(orders.storeId, storeId),
         with: {
-          customer: true,
+          customer: { columns: { telegramUserId: true, firstName: true, lastName: true, username: true } },
           items: {
+            columns: ITEM_COLUMNS,
             with: {
-              product: true,
+              product: { columns: PRODUCT_COLUMNS },
             },
           },
         },
@@ -541,6 +555,7 @@ export class AnalyticsService {
 
     // Customers in period
     const allCustomers = await db.query.telegramCustomers.findMany({
+      columns: { id: true, createdAt: true },
       where: eq(telegramCustomers.storeId, storeId)
     });
 

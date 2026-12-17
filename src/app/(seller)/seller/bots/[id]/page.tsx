@@ -84,6 +84,8 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
     // Pedidos deste bot: a venda é do bot onde aconteceu (origin_bot_id), mesmo com produto de outro bot.
     // Com um bot só na loja, todos os pedidos são dele.
     db.query.orders.findMany({
+      // A imagem do QR Code (~15 KB por pedido) estoura o limite de 64 MB do banco em lojas grandes
+      columns: { pixQrCodeBase64: false },
       // Pedidos da Loja Web (session web:<id>) são de outro canal e não contam no bot
       where: and(
         eq(orders.storeId, store.id),
