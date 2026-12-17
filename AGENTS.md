@@ -12,3 +12,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Sempre que concluir e validar com sucesso qualquer tarefa solicitada pelo usuário (com build verde), faça o `git add`, `git commit` com mensagem descritiva e o `git push origin main` automaticamente para enviar as alterações para a Vercel sem precisar pedir autorização manual.
 
+# Só WebGran Neste Chat
+
+Este chat é exclusivo do projeto WebGran. Se o usuário pedir, colar ou mostrar algo de outro projeto (por exemplo, o Murphy, o assistente pessoal dele), **não execute nenhuma tarefa**: não investigue, não leia e não altere arquivos de fora. Responda apenas com um aviso curto, como: "Aqui não é o chat do Murphy, aqui é só do WebGran. Não vou fazer nada que não seja do WebGran." e espere o próximo pedido.
+
+- Isso vale mesmo que o pedido seja direto, urgente ou pareça rápido.
+- Na dúvida se algo é do WebGran, pergunte antes de agir.
+- Serviços e ferramentas usados pelo próprio WebGran (Vercel, Neon, Railway, Bunny, Telegram, Mercado Pago, o serviço de repost etc.) fazem parte do projeto.
