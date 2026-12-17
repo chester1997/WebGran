@@ -1,5 +1,6 @@
 import React, { ReactNode } from "react";
-import { NATAL_ON, themeMark, usesXdsScreens } from "@/lib/miniapp/theme-ids";
+import { themeMark, usesXdsScreens } from "@/lib/miniapp/theme-ids";
+import { natalOnForStore } from "@/lib/miniapp/natal";
 import { db } from "@/db";
 import { stores } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -43,7 +44,8 @@ export async function ThemeEngineHome({ storeSlug, originBotId }: { storeSlug: s
   const appearance = look && (look.displayName || look.logoUrl || look.accentColor) ? { displayName: look.displayName, logoUrl: look.logoUrl, accentColor: look.accentColor } : null;
   // Tema do Mini App escolhido em Bot → Temas (em teste: só bots da conta proprietária; demais = null)
   const botTheme = look?.theme || null;
-  const marker = <MiniAppThemeMarker storeSlug={storeSlug} theme={themeMark(botTheme)} />;
+  const natal = !botTheme && (await natalOnForStore(store));
+  const marker = <MiniAppThemeMarker storeSlug={storeSlug} theme={themeMark(botTheme, natal)} />;
   if (usesXdsScreens(botTheme)) {
     return (
       <>
@@ -55,7 +57,7 @@ export async function ThemeEngineHome({ storeSlug, originBotId }: { storeSlug: s
   return (
     <>
       {marker}
-      <StudioHome storeSlug={storeSlug} originBotId={originBotId} appearance={appearance} natal={NATAL_ON && !botTheme} />
+      <StudioHome storeSlug={storeSlug} originBotId={originBotId} appearance={appearance} natal={natal} />
     </>
   );
 }
@@ -72,7 +74,7 @@ export async function ThemeEngineCart({ storeSlug, originBotId }: { storeSlug: s
   if (originBotId) {
     const store = await getStoreBySlug(storeSlug);
     const look = store ? await getEffectiveBotAppearance(store.id, originBotId) : null;
-    marker = <MiniAppThemeMarker storeSlug={storeSlug} theme={themeMark(look?.theme || null)} />;
+    marker = <MiniAppThemeMarker storeSlug={storeSlug} theme={themeMark(look?.theme || null, await natalOnForStore(store))} />;
   }
   return (
     <>
@@ -113,7 +115,7 @@ export async function ThemeEngineProduct({ storeSlug, productSlug, originBotId }
     return (
       <>
         {/* Link direto para o produto (sem passar pela Home): aplica o tema do bot */}
-        {originBotId && <MiniAppThemeMarker storeSlug={storeSlug} theme={themeMark(look?.theme)} />}
+        {originBotId && <MiniAppThemeMarker storeSlug={storeSlug} theme={themeMark(look?.theme, false)} />}
         <StudioProduct storeSlug={storeSlug} productSlug={productSlug} originBotId={originBotId} xds v2={look?.theme === "v2"} brandName={look?.displayName || null} />
       </>
     );
@@ -124,7 +126,7 @@ export async function ThemeEngineProduct({ storeSlug, productSlug, originBotId }
     return (
       <>
         {/* Link direto para o produto (sem passar pela Home): aplica o visual do Padrão */}
-        {originBotId && !look?.theme && <MiniAppThemeMarker storeSlug={storeSlug} theme={themeMark(null)} />}
+        {originBotId && !look?.theme && <MiniAppThemeMarker storeSlug={storeSlug} theme={themeMark(null, await natalOnForStore(xdsStore))} />}
         <StudioProduct storeSlug={storeSlug} productSlug={productSlug} originBotId={originBotId} />
       </>
     );

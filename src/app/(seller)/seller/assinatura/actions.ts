@@ -29,7 +29,7 @@ async function run<T extends object>(fn: (user: { id: string; name?: string | nu
 export async function chooseFreeAction() {
   return run(async (user) => {
     const r = await Plans.chooseFree(user.id);
-    if (!r.ok) return "Seu plano pago ainda está valendo. Quando vencer, a conta volta para o Free sozinha.";
+    if (!r.ok) return "Seu plano pago ainda está valendo. Dá para mudar para o Free quando ele vencer.";
     revalidatePath("/seller/assinatura");
     return {};
   });

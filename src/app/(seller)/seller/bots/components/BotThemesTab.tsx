@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Clock, Loader2, Palette, Send } from "lucide-react";
-import { saveBotThemeAction } from "../actions";
+import { saveBotThemeAction, setNatalAction } from "../actions";
 import { NATAL_ON } from "@/lib/miniapp/theme-ids";
 
 const SURFACE =
@@ -24,12 +24,26 @@ function InUse() {
  * Bot → Temas do Mini App. Padrão (o visual atual) e Tema XDs.
  * Tema Star (id "v2"): em desenvolvimento, só a conta proprietária pode usar (para as outras contas aparece como "Em breve").
  */
-export default function BotThemesTab({ botId, botUsername, currentTheme, ready, canUseV2 = false }: { botId: string; botUsername: string; currentTheme: ThemeId; ready: boolean; /** Tema V2 em desenvolvimento: só a conta proprietária */ canUseV2?: boolean }) {
+export default function BotThemesTab({ botId, botUsername, currentTheme, ready, canUseV2 = false, natal = null }: { botId: string; botUsername: string; currentTheme: ThemeId; ready: boolean; /** Tema V2 em desenvolvimento: só a conta proprietária */ canUseV2?: boolean; /** Natal ligado nesta loja; null = esta conta não pode desligar */ natal?: boolean | null }) {
   const router = useRouter();
   const [theme, setTheme] = useState<ThemeId>(currentTheme);
   const [saving, setSaving] = useState<ThemeId | "padrao" | "">("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [, start] = useTransition();
+
+  const [natalOn, setNatalOn] = useState(natal ?? NATAL_ON);
+  const [savingNatal, setSavingNatal] = useState(false);
+  const toggleNatal = () => {
+    const next = !natalOn;
+    setSavingNatal(true);
+    setMessage(null);
+    start(async () => {
+      const r = await setNatalAction(next).catch(() => ({ success: false as const, error: "Sem conexão. Tente de novo.", message: undefined }));
+      setSavingNatal(false);
+      if (r.success) setNatalOn(next);
+      setMessage({ ok: r.success, text: r.success ? r.message || "Pronto." : r.error || "Não foi possível mudar o Natal." });
+    });
+  };
 
   const apply = (next: ThemeId) => {
     setSaving(next || "padrao");
@@ -96,7 +110,7 @@ export default function BotThemesTab({ botId, botUsername, currentTheme, ready, 
         <article className={`rounded-[12px] border overflow-hidden ${theme === null ? "border-[#3b82f6]/60 bg-[#3b82f6]/[0.06]" : "border-white/[0.08] bg-[#171717]"}`}>
           <div className="relative aspect-[9/14] bg-[#0b0d12] border-b border-white/[0.06]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={NATAL_ON ? "/miniapp-themes/natal.webp" : "/miniapp-themes/padrao.webp"} alt="Prévia do tema Padrão do Mini App" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover object-top" />
+            <img src={natalOn ? "/miniapp-themes/natal.webp" : "/miniapp-themes/padrao.webp"} alt="Prévia do tema Padrão do Mini App" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover object-top" />
             {theme === null && <InUse />}
           </div>
           <div className="p-3.5 flex flex-wrap items-center gap-2">
@@ -106,6 +120,25 @@ export default function BotThemesTab({ botId, botUsername, currentTheme, ready, 
             </div>
             <ApplyButton id={null} />
           </div>
+          {natal !== null && (
+            <div className="flex items-center gap-3 border-t border-white/[0.06] px-3.5 py-3">
+              <div className="mr-auto min-w-0">
+                <p className="text-[13px] font-medium">Tema de Natal</p>
+                <p className="text-[12px] text-zinc-500 mt-0.5">Só na sua loja</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={natalOn}
+                aria-label="Tema de Natal"
+                disabled={savingNatal}
+                onClick={toggleNatal}
+                className={`relative h-6 w-11 shrink-0 rounded-[7px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#93c5fd] disabled:opacity-60 ${natalOn ? "bg-[#3b82f6]" : "bg-white/[0.14]"}`}
+              >
+                <span className={`absolute left-[3px] top-[3px] h-[18px] w-[18px] rounded-[5px] bg-white transition-transform duration-150 ${natalOn ? "translate-x-5" : ""}`} />
+              </button>
+            </div>
+          )}
         </article>
 
         {/* Tema XDs */}

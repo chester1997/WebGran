@@ -1554,6 +1554,20 @@ export async function saveBotThemeAction(botId: string, theme: string | null): P
   return { success: true, message: theme ? "Tema aplicado no Mini App." : "Mini App voltou para o tema Padrão." };
 }
 
+/** Bot → Temas: liga ou desliga o Natal do tema Padrão, só na loja da conta proprietária (vale para todos os bots dela). */
+export async function setNatalAction(on: boolean): Promise<ActionResponse> {
+  const { verifyOwnerActionAccess } = await import("@/lib/bots/owner-guard");
+  const auth = await verifyOwnerActionAccess();
+  if (!auth.authorized) return { success: false, error: auth.error };
+  const store = await getCurrentStore();
+  if (!store) return { success: false, error: "Loja não encontrada." };
+  const { setNatalForStore } = await import("@/lib/miniapp/natal");
+  await setNatalForStore(store.id, on === true);
+  revalidatePath("/seller/bots", "layout");
+  revalidatePath(`/miniapp/${store.slug}`, "layout");
+  return { success: true, message: on ? "Natal ligado no seu tema Padrão." : "Natal desligado no seu tema Padrão." };
+}
+
 function botAppUrl(): string {
   let raw = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
   if (!raw.startsWith("http")) raw = `https://${raw}`;

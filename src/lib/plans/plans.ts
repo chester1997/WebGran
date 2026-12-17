@@ -62,7 +62,22 @@ export const brl = (cents: number) => (cents / 100).toLocaleString("pt-BR", { st
 /** "por mês" para 30 dias; nos outros casos, a duração. */
 export const periodLabel = (days: number) => (days === 30 ? "/mês" : days === 365 ? "/ano" : days === 1 ? "por dia" : `por ${days} dias`);
 
-/** Plano em vigor: o pago só vale até a data; depois a conta volta para o Free. */
+/**
+ * O Start/Pro venceu e a conta ainda não decidiu? Ela não vai para o Free sozinha: fica bloqueada até pagar ou trocar.
+ * A conta proprietária nunca é bloqueada.
+ */
+export function planLapsed(userId: string, row: { plan: string; periodEnd: Date | null } | null, now = new Date()): boolean {
+  return !!row && isPaidPlan(row.plan) && !(row.periodEnd && row.periodEnd > now) && plansEnabledFor(userId) && !isOwnerUser({ id: userId });
+}
+
+/** O que continua funcionando com o plano vencido: consultar, pagar ou trocar de plano, e cuidar do próprio login. */
+export function allowedWhenBlocked(method: string, pathname: string): boolean {
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
+  // /seller: os números do Dashboard chegam por uma Server Action de leitura
+  return pathname === "/seller" || /^\/seller\/assinatura(\/|$)/.test(pathname) || /^\/api\/seller\/(profile|change-password|push\/)/.test(pathname);
+}
+
+/** Plano pago em vigor, ou "free". Vencido também dá "free" aqui (não há isenção de taxa); o bloqueio fica em planLapsed. */
 export function effectivePlan(row: { plan: string; periodEnd: Date | null } | null, now = new Date()): PlanId {
   return row && isPaidPlan(row.plan) && row.periodEnd && row.periodEnd > now ? row.plan : "free";
 }
@@ -122,7 +137,7 @@ export interface PlanView {
   mustChoose: boolean;
   /** Plano pago em vigor: até quando vale */
   until: string | null;
-  /** Nome do plano pago que venceu */
+  /** Nome do plano pago que venceu: a conta está bloqueada até pagar ou mudar para o Free */
   expired: string | null;
   payments: PlanPaymentRow[];
 }

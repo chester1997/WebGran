@@ -7,7 +7,7 @@ import { cleanFeatures, getPlans } from "./plan-catalog";
 import { findCoupon, savedCoupon } from "./plan-coupons";
 import { planNotice, type PlanNotice } from "./plan-notice";
 import { notifyPlanSale } from "./plan-sale-notice";
-import { ALL_FEATURES, effectivePlan, isPaidPlan, planQuote, planRate, plansEnabledFor, type Plan, type PlanFeature, type PlanId, type PlanView } from "./plans";
+import { ALL_FEATURES, effectivePlan, isPaidPlan, planLapsed, planQuote, planRate, plansEnabledFor, type Plan, type PlanFeature, type PlanId, type PlanView } from "./plans";
 
 /** Erro com texto feito para o vendedor ler. */
 export class PlanError extends Error {}
@@ -20,8 +20,8 @@ async function readRow(userId: string): Promise<PlanRow | null> {
   return r ? { plan: String(r.plan), periodStart: date(r.period_start), periodEnd: date(r.period_end) } : null;
 }
 
-export interface CurrentPlan { plan: PlanId; mustChoose: boolean; notice: PlanNotice | null; locked: PlanFeature[] }
-const FREE: CurrentPlan = { plan: "free", mustChoose: false, notice: null, locked: [] };
+export interface CurrentPlan { plan: PlanId; mustChoose: boolean; notice: PlanNotice | null; locked: PlanFeature[]; /** Nome do plano vencido: conta bloqueada */ expired: string | null }
+const FREE: CurrentPlan = { plan: "free", mustChoose: false, notice: null, locked: [], expired: null };
 
 /** Plano em vigor. Na dúvida (recurso não liberado, erro no banco), a conta é Free, que tem tudo liberado. */
 export async function currentPlan(userId: string): Promise<CurrentPlan> {
@@ -37,6 +37,7 @@ export async function currentPlan(userId: string): Promise<CurrentPlan> {
       plan,
       mustChoose: r.plan === "pending",
       notice: isPaidPlan(r.plan) && periodEnd ? planNotice({ name: String(r.name || r.plan), onSale: r.active === true }, periodEnd) : null,
+      expired: planLapsed(userId, { plan: String(r.plan), periodEnd }) ? String(r.name || r.plan) : null,
       locked: plan === "free" ? [] : ALL_FEATURES.filter((f) => !features.includes(f)),
     };
   } catch (e) {
@@ -121,7 +122,7 @@ export async function getPlanView(userId: string): Promise<PlanView> {
       rate: current ? planRate(current) : 0,
       mustChoose: row?.plan === "pending",
       until: plan !== "free" && row?.periodEnd ? row.periodEnd.toISOString() : null,
-      expired: plan === "free" && row && isPaidPlan(row.plan) ? plans.find((p) => p.id === row.plan)?.name ?? row.plan : null,
+      expired: row && planLapsed(userId, row) ? plans.find((p) => p.id === row.plan)?.name ?? row.plan : null,
       payments: paid.map((p) => ({ id: String(p.id), planName: String(p.plan_name), amountCents: num(p.amount_cents), paidAt: date(p.paid_at)!.toISOString() })),
     };
   } catch (e) {

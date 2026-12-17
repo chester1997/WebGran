@@ -56,6 +56,8 @@ export interface SellerProfileData {
   mustChoosePlan?: boolean;
   /** Plano pago para vencer em até 3 dias, ou que acabou de vencer */
   planNotice?: PlanNotice | null;
+  /** Nome do Start/Pro que venceu: painel bloqueado até pagar ou mudar para o Free */
+  planExpired?: string | null;
 }
 
 interface SellerSidebarProps {

@@ -8,6 +8,7 @@ import { Menu } from "lucide-react";
 import SellerSidebar, { SellerProfileData } from "./SellerSidebar";
 import { hasPlatformV2 } from "@/lib/bots/owner-guard";
 import PlanNoticeBar from "@/components/plans/PlanNoticeBar";
+import PlanBlockedBar from "@/components/plans/PlanBlockedBar";
 import MobileTopBarV2 from "./MobileTopBarV2";
 import { SaleNotificationSoundHandler } from "@/components/audio/SaleNotificationSoundHandler";
 
@@ -20,14 +21,21 @@ function SellerLayoutContent({ children }: SellerLayoutProps) {
   const router = useRouter();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
+  // Perfil do vendedor e faturamento real
+  const [sellerProfile, setSellerProfile] = useState<SellerProfileData | null>(null);
+
+  // Start/Pro vencido: dá para navegar e ver tudo, mas só a Assinatura aceita cliques
+  const planExpired = sellerProfile?.planExpired || null;
+  const blocked = !!planExpired && !/^\/seller\/assinatura(\/|$)/.test(pathname || "");
+
   // Página de um bot (/seller/bots/<id>): sem a barra superior do celular; o "← Bots" do próprio
   // cabeçalho do bot faz a volta.
-  const hideMobileTopBar = /^\/seller\/bots\/(?!new$)[^/]+$/.test(pathname || "");
+  const hideMobileTopBar = !blocked && /^\/seller\/bots\/(?!new$)[^/]+$/.test(pathname || "");
 
   // Editor de um fluxo (/seller/fluxos/<id>): tela cheia, sem sidebar nem cabeçalho do painel.
   // A volta é pelo "Meus Fluxos" do próprio editor.
   // Também a escolha de plano de quem acabou de se cadastrar.
-  const focusMode = /^\/seller\/(fluxos\/[0-9a-f-]{36}|assinatura\/escolher)$/i.test(pathname || "");
+  const focusMode = !blocked && /^\/seller\/(fluxos\/[0-9a-f-]{36}|assinatura\/escolher)$/i.test(pathname || "");
 
   const hamburgerButtonRef = useRef<HTMLButtonElement | null>(null);
   const mobileSidebarRef = useRef<HTMLElement | null>(null);
@@ -39,8 +47,6 @@ function SellerLayoutContent({ children }: SellerLayoutProps) {
   const navigationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isNavigatingRef = useRef(false);
 
-  // Perfil do vendedor e faturamento real
-  const [sellerProfile, setSellerProfile] = useState<SellerProfileData | null>(null);
   const [totalRevenue, setTotalRevenue] = useState<number>(0);
   const SALES_GOAL = 15000.0;
 
@@ -345,6 +351,7 @@ function SellerLayoutContent({ children }: SellerLayoutProps) {
             {/* External Header Slot para Páginas do Seller (Portal) com altura uniforme de 112px no desktop e padding vertical refinado no mobile */}
             <div
               id="seller-page-header-portal"
+              inert={blocked}
               className={`w-full px-4 sm:px-6 md:px-7 ${ownerMobileHeader ? "lg:pl-3 lg:pr-8" : "lg:px-8"} pt-3.5 pb-4 lg:py-0 min-h-0 lg:min-h-[var(--header-h,112px)] h-auto flex items-center relative z-30 overflow-visible`}
             />
           </header>
@@ -363,8 +370,9 @@ function SellerLayoutContent({ children }: SellerLayoutProps) {
               className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 md:px-7 lg:px-8 ${focusMode ? "pt-4 sm:pt-5" : "pt-4 sm:pt-6"} pb-6 md:pb-8 bg-transparent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/10 custom-scrollbar relative z-10`}
             >
               <SaleNotificationSoundHandler />
-              {!focusMode && sellerProfile?.planNotice && pathname !== "/seller/assinatura" && <PlanNoticeBar notice={sellerProfile.planNotice} />}
-              <div className="w-full relative z-10 overflow-clip">
+              {blocked && planExpired && <PlanBlockedBar plan={planExpired} />}
+              {!focusMode && !planExpired && sellerProfile?.planNotice && pathname !== "/seller/assinatura" && <PlanNoticeBar notice={sellerProfile.planNotice} />}
+              <div inert={blocked} className={`w-full relative z-10 overflow-clip ${blocked ? "opacity-60" : ""}`}>
                 <Suspense fallback={<div className="p-8 text-center text-zinc-400 animate-pulse text-xs font-mono">Carregando painel...</div>}>
                   {children}
                 </Suspense>

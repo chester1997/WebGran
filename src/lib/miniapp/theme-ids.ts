@@ -16,9 +16,9 @@ export const usesXdsScreens = (theme: string | null | undefined): boolean => the
 
 /**
  * Natal no tema Padrão (components/themes/natal): vale para TODAS as lojas cujo bot usa o Padrão; XDs e Star não mudam.
- * Para encerrar o Natal, basta trocar para false.
+ * Para encerrar o Natal, basta trocar para false. A conta proprietária desliga só o dela em Bot → Temas (natal.ts).
  */
 export const NATAL_ON: boolean = true;
 
 /** Marca do visual no <html>: o tema do bot ou, no Padrão, o Natal enquanto estiver ligado */
-export const themeMark = (theme: string | null | undefined): string | null => theme || (NATAL_ON ? "natal" : null);
+export const themeMark = (theme: string | null | undefined, natal: boolean): string | null => theme || (natal ? "natal" : null);

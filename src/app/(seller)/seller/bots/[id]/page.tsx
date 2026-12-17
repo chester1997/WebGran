@@ -309,6 +309,8 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
   const canUseThemes = true;
   // Tema Star: exclusivo da conta proprietária (o servidor também confere ao salvar)
   const canUseStar = isOwnerUser({ id: store.ownerId });
+  // Natal no tema Padrão: só a conta proprietária vê o botão de desligar
+  const natal = canUseStar ? await import("@/lib/miniapp/natal").then((m) => m.natalOnForStore(store)) : null;
   let personalization: import("./SingleBotClient").BotPersonalizationData | null = null;
   if (canPersonalize) {
     const { getBotAppearanceForEditor } = await import("@/lib/miniapp/bot-appearance");
@@ -350,6 +352,7 @@ export default async function SingleBotPage({ params, searchParams }: SingleBotP
         showThemes={canUseThemes}
         canCopyToBots
         canUseStar={canUseStar}
+        natal={natal}
       />
     </Suspense>
   );

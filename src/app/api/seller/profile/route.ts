@@ -42,6 +42,7 @@ export async function GET() {
           lockedFeatures: plan.locked,
           mustChoosePlan: plan.mustChoose,
           planNotice: plan.notice,
+          planExpired: plan.expired,
         },
         store: store ? {
           id: store.id,

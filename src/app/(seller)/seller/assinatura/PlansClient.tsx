@@ -84,12 +84,13 @@ export default function PlansClient({ view, feeCents, sales, isOwner, choosing =
     });
 
   const button = ({ id, name, days, ...p }: Plan): { label: string; disabled?: boolean } => {
-    const current = view.plan === id && !view.mustChoose && !choosing;
+    const current = view.plan === id && !view.mustChoose && !view.expired && !choosing;
     if (id === "free") {
       if (current) return { label: "Plano atual", disabled: true };
-      return view.plan === "free" ? { label: "Começar no Free" } : { label: "Ao vencer, volta para cá", disabled: true };
+      if (view.expired) return { label: "Mudar para o Free" };
+      return view.plan === "free" ? { label: "Começar no Free" } : { label: "Disponível ao vencer", disabled: true };
     }
-    if (view.plan === id) return { label: `Renovar ${days} dias` };
+    if (view.plan === id || view.expired === name) return { label: `Renovar ${days} dias` };
     if (planRate({ days, ...p }) < view.rate) return { label: "Disponível ao vencer", disabled: true };
     return { label: view.plan !== "free" ? `Mudar para o ${name}` : `Assinar ${name}` };
   };
@@ -111,23 +112,23 @@ export default function PlansClient({ view, feeCents, sales, isOwner, choosing =
 
       {!view.ready && <Notice>Não foi possível carregar os planos agora. Atualize a página em instantes.</Notice>}
       {error && <Notice>{error}</Notice>}
-      {!choosing && view.expired && <Notice>Seu plano {view.expired} venceu e a conta voltou para o Free. Renove para parar de pagar taxa por venda.</Notice>}
+      {!choosing && view.expired && <Notice>Seu plano {view.expired} venceu. O painel está bloqueado e as vendas estão pausadas até você renovar, assinar outro plano ou mudar para o Free.</Notice>}
 
       {!choosing && view.ready && (
         <section aria-label="Seu plano" className="mb-5 grid gap-px overflow-hidden rounded-[10px] border border-white/[0.08] bg-white/[0.07] grid-cols-2 sm:grid-cols-3">
           <div className="col-span-2 flex items-center gap-3.5 bg-[#121316] sm:col-span-1 px-5 py-4">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] border border-[#3b82f6]/30 bg-[#3b82f6]/12 text-[#93c5fd]"><CurrentIcon className="h-5 w-5" /></span>
-            <div><p className="text-[12.5px] text-zinc-500">Seu plano</p><p className="text-[16px] font-semibold text-white">{view.planName}</p></div>
+            <div><p className="text-[12.5px] text-zinc-500">Seu plano</p><p className="text-[16px] font-semibold text-white">{view.expired ? `${view.expired} (vencido)` : view.planName}</p></div>
           </div>
           <div className="bg-[#121316] px-5 py-4">
-            <p className="text-[12.5px] text-zinc-500">{view.until ? "Vale até" : "Taxa por venda"}</p>
-            <p className="text-[16px] font-semibold tabular-nums text-white">{view.until ? day(view.until) : brl(feeCents)}</p>
+            <p className="text-[12.5px] text-zinc-500">{view.expired ? "Vendas" : view.until ? "Vale até" : "Taxa por venda"}</p>
+            <p className="text-[16px] font-semibold tabular-nums text-white">{view.expired ? "Pausadas" : view.until ? day(view.until) : brl(feeCents)}</p>
           </div>
           <div className="bg-[#121316] px-5 py-4">
             <p className="text-[12.5px] text-zinc-500">Vendas em 30 dias</p>
             <p className="text-[16px] font-semibold tabular-nums text-white">
               {sales.toLocaleString("pt-BR")}
-              {view.plan === "free" && sales > 0 && <span className="block text-[13px] sm:ml-2 sm:inline-block font-normal text-zinc-500">cerca de {brl(sales * feeCents)} em taxas</span>}
+              {view.plan === "free" && !view.expired && sales > 0 && <span className="block text-[13px] sm:ml-2 sm:inline-block font-normal text-zinc-500">cerca de {brl(sales * feeCents)} em taxas</span>}
             </p>
           </div>
         </section>
@@ -141,7 +142,7 @@ export default function PlansClient({ view, feeCents, sales, isOwner, choosing =
         {plans.map((c) => {
           const pro = c.id === best?.id;
           const l = look(c.id);
-          const current = !choosing && !view.mustChoose && view.plan === c.id;
+          const current = !choosing && !view.mustChoose && !view.expired && view.plan === c.id;
           const b = button(c);
           const loading = busy && busyPlan === c.id;
           const Icon = l.icon;

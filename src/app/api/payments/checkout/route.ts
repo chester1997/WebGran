@@ -38,6 +38,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Loja não encontrada.' }, { status: 404 });
     }
 
+    // Start/Pro do vendedor vencido: a loja não vende até ele pagar ou mudar para o Free
+    const { planBlocked, STORE_PAUSED_MESSAGE } = await import('@/lib/plans/plan-block');
+    if (await planBlocked(store.ownerId)) {
+      return NextResponse.json({ error: STORE_PAUSED_MESSAGE }, { status: 403 });
+    }
+
     // 2. Verify Seller Mercado Pago Connection
     const connection = await paymentService.getSellerConnection(store.ownerId);
     if (!connection) {

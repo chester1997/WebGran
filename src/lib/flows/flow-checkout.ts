@@ -69,6 +69,10 @@ export async function createPlanCheckout(input: PlanCheckoutInput): Promise<Plan
     if (!store?.ownerId) return { success: false, error: "Loja não encontrada." };
     const sellerId = store.ownerId;
 
+    // Start/Pro do vendedor vencido: a loja não vende até ele pagar ou mudar para o Free
+    const { planBlocked, STORE_PAUSED_MESSAGE } = await import("@/lib/plans/plan-block");
+    if (await planBlocked(sellerId)) return { success: false, error: STORE_PAUSED_MESSAGE };
+
     // Reaproveita um Pix ainda válido do mesmo plano (cliente tocou duas vezes).
     const reuse = await db
       .select({ id: orders.id, total: orders.total, qr: orders.pixQrCode, qr64: orders.pixQrCodeBase64, exp: orders.pixExpiresAt })

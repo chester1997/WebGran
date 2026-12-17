@@ -14,10 +14,10 @@ export function planNotice(plan: { name: string; onSale: boolean }, periodEnd: D
   const { name } = plan;
   if (periodEnd <= now) {
     if (now.getTime() - periodEnd.getTime() > EXPIRED_NOTICE_DAYS * DAY) return null;
-    return { kind: "expired", title: `Seu plano ${name} venceu`, text: `Sua conta voltou para o Free, com taxa por venda. ${plan.onSale ? "Renove" : "Assine um plano"} para voltar a vender sem taxa.` };
+    return { kind: "expired", title: `Seu plano ${name} venceu`, text: `Seu painel está bloqueado e as vendas estão pausadas. ${plan.onSale ? "Renove" : "Assine outro plano"} ou mude para o Free para liberar.` };
   }
   const days = brDay(periodEnd) - brDay(now);
   if (days > PLAN_WARN_DAYS) return null;
   const when = days <= 0 ? "hoje" : days === 1 ? "amanhã" : `em ${days} dias`;
-  return { kind: "soon", title: `Aviso: seu plano ${name} vence ${when}`, text: `${plan.onSale ? "Renove agora e os dias novos somam aos que faltam." : "Este plano saiu de linha: escolha outro em Assinatura."} Se vencer, a conta volta para o Free, com taxa por venda.` };
+  return { kind: "soon", title: `Aviso: seu plano ${name} vence ${when}`, text: `${plan.onSale ? "Renove agora e os dias novos somam aos que faltam." : "Este plano saiu de linha: escolha outro em Assinatura."} Se vencer, o painel fica bloqueado e as vendas param até você renovar ou mudar para o Free.` };
 }

@@ -115,6 +115,10 @@ export class CheckoutService {
         return { success: false, error: "Loja não encontrada." };
       }
 
+      // Start/Pro do vendedor vencido: a loja não vende até ele pagar ou mudar para o Free
+      const { planBlocked, STORE_PAUSED_MESSAGE } = await import("@/lib/plans/plan-block");
+      if (await planBlocked(storeRecord.ownerId)) return { success: false, error: STORE_PAUSED_MESSAGE };
+
       // 2. Validate quantities and item IDs
       for (const item of items) {
         const qty = Math.floor(Number(item.quantity));
