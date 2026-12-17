@@ -16,27 +16,29 @@ vi.mock("@/db", () => {
 import { planNotice } from "../plan-notice";
 import { sendPlanReminders } from "../plan-reminders";
 
+const PRO = { name: "Pro", onSale: true };
+const START = { name: "Start", onSale: true };
 const end = new Date("2027-01-15T17:00:00Z"); // 15/01, 14h em Brasília
 
 describe("Aviso de vencimento do plano", () => {
   it("só começa 3 dias antes", () => {
-    expect(planNotice("pro", end, new Date("2027-01-11T17:00:00Z"))).toBeNull();
-    expect(planNotice("pro", end, new Date("2027-01-12T12:00:00Z"))).toMatchObject({ kind: "soon", title: "Aviso: seu plano Pro vence em 3 dias" });
+    expect(planNotice(PRO, end, new Date("2027-01-11T17:00:00Z"))).toBeNull();
+    expect(planNotice(PRO, end, new Date("2027-01-12T12:00:00Z"))).toMatchObject({ kind: "soon", title: "Aviso: seu plano Pro vence em 3 dias" });
   });
   it("conta os dias pelo calendário de Brasília", () => {
     // 12/01 às 02h em UTC ainda é dia 11 em Brasília
-    expect(planNotice("start", end, new Date("2027-01-12T02:00:00Z"))).toBeNull();
-    expect(planNotice("start", end, new Date("2027-01-14T12:00:00Z"))?.title).toContain("vence amanhã");
-    expect(planNotice("start", end, new Date("2027-01-15T12:00:00Z"))?.title).toContain("vence hoje");
+    expect(planNotice(START, end, new Date("2027-01-12T02:00:00Z"))).toBeNull();
+    expect(planNotice(START, end, new Date("2027-01-14T12:00:00Z"))?.title).toContain("vence amanhã");
+    expect(planNotice(START, end, new Date("2027-01-15T12:00:00Z"))?.title).toContain("vence hoje");
   });
   it("avisa que venceu por 7 dias", () => {
-    expect(planNotice("start", end, end)).toMatchObject({ kind: "expired", title: "Seu plano Start venceu" });
-    expect(planNotice("start", end, new Date("2027-01-23T17:00:01Z"))).toBeNull();
+    expect(planNotice(START, end, end)).toMatchObject({ kind: "expired", title: "Seu plano Start venceu" });
+    expect(planNotice(START, end, new Date("2027-01-23T17:00:01Z"))).toBeNull();
   });
 });
 
 describe("Envio do aviso", () => {
-  const due = [{ user_id: "u1", plan: "pro", period_end: end.toISOString() }];
+  const due = [{ user_id: "u1", plan: "pro", name: "Pro", active: true, period_end: end.toISOString() }];
   const noon = new Date("2027-01-12T15:00:00Z");
   beforeEach(() => {
     rows.mockReset(); push.mockReset(); send.mockReset();

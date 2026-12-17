@@ -10,7 +10,7 @@ import { createVideoPlanPix } from "@/lib/billing/video-plan-service";
 export async function POST(req: Request) {
   try {
     const seller = await requireSeller();
-    if (await planLocks(seller.id)) return NextResponse.json({ success: false, error: LOCKED_MESSAGE }, { status: 403 });
+    if (await planLocks(seller.id, "videos")) return NextResponse.json({ success: false, error: LOCKED_MESSAGE }, { status: 403 });
     const body = await req.json();
     const { planId } = body;
 

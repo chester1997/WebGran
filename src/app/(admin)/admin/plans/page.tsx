@@ -1,10 +1,6 @@
-import { connection } from "next/server";
-import { requirePlatformAdmin } from "@/lib/auth";
-import AdminPlansClient from "./AdminPlansClient";
+import { redirect } from "next/navigation";
 
-export default async function AdminPlansPage() {
-  await connection();
-  const user = await requirePlatformAdmin();
-
-  return <AdminPlansClient user={user} />;
+/** Virou parte da aba Start e Pro. */
+export default function Page() {
+  redirect("/admin/precos");
 }

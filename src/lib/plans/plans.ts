@@ -1,31 +1,54 @@
 import { isOwnerUser, OWNER_USER_ID } from "@/lib/bots/owner-guard";
 
 /**
- * Assinatura da plataforma (Free com taxa, Start e Pro mensais). Liberada para todos,
+ * Assinatura da plataforma: Free (com taxa por venda) e os planos pagos criados no admin (Start, Pro...). Liberada para todos,
  * inclusive a escolha de plano no cadastro. Para voltar a ser só da conta proprietária, troque para false.
+ * Arquivo seguro para o navegador; o que mexe no banco fica em plan-service, plan-catalog e plan-coupons.
  */
 export const PLANS_RELEASED: boolean = true;
 
 export const plansEnabledFor = (userId?: string | null): boolean => !!userId && (PLANS_RELEASED || userId === OWNER_USER_ID);
 export const plansVisible = (user?: { id?: string; email?: string | null } | null): boolean => !!user?.id && (PLANS_RELEASED || isOwnerUser(user));
 
-export type PlanId = "free" | "start" | "pro";
-export type PaidPlanId = Exclude<PlanId, "free">;
-export const isPaidPlan = (v: unknown): v is PaidPlanId => v === "start" || v === "pro";
+/** "free" ou o id de um plano do catálogo. No banco também existe "pending": conta nova que ainda não escolheu. */
+export type PlanId = string;
+export const isPaidPlan = (v: unknown): v is PlanId => typeof v === "string" && v !== "" && v !== "free" && v !== "pending";
 
-export const PLAN_NAME: Record<PlanId, string> = { free: "Free", start: "Start", pro: "Pro" };
-export type PlanPrices = Record<PlanId, number>;
-/** Preços padrão. Os que valem são os do admin (Preços Start e Pro): ver getPlanPrices em plan-prices.ts. */
-export const PLAN_PRICE_CENTS: PlanPrices = { free: 0, start: 25000, pro: 35000 };
+/** Recursos que um plano pode liberar ou bloquear. O Free tem todos. */
+export const PLAN_FEATURES = [
+  { key: "tracking", name: "Traqueamento" },
+  { key: "links", name: "Links de Traqueamento" },
+  { key: "webhooks", name: "Webhooks" },
+  { key: "videos", name: "Biblioteca de Vídeos" },
+  { key: "flows", name: "Meus Fluxos" },
+] as const;
+export type PlanFeature = (typeof PLAN_FEATURES)[number]["key"];
+export const ALL_FEATURES: PlanFeature[] = PLAN_FEATURES.map((f) => f.key);
+export const LOCKED_MESSAGE = "Este recurso não faz parte do seu plano. Veja os planos em Conta → Assinatura.";
+
+export interface Plan {
+  id: PlanId;
+  name: string;
+  description: string;
+  priceCents: number;
+  /** Quantos dias cada pagamento libera */
+  days: number;
+  features: PlanFeature[];
+  /** À venda. Desligado: quem já pagou usa até o fim, mas ninguém assina nem renova. */
+  active: boolean;
+}
+/** Preço por dia: compara planos com durações diferentes. */
+export const planRate = (p: Pick<Plan, "priceCents" | "days">) => p.priceCents / p.days;
+
 /** A PushinPay não gera Pix abaixo de R$ 0,50 */
 const MIN_PIX = 50;
 
-/** Problema nos preços (em centavos), ou null. Quem define o valor é o dono; só não dá para cobrar menos que o mínimo do Pix. */
-export function planPriceError(start: number, pro: number): string | null {
-  for (const [name, v] of [["Start", start], ["Pro", pro]] as const) {
-    if (!Number.isSafeInteger(v)) return `Digite um valor válido para o ${name}.`;
-    if (v < MIN_PIX) return `A PushinPay não gera Pix abaixo de R$ 0,50 (preço do ${name}).`;
-  }
+/** Problema no plano digitado no admin, ou null. Quem define o preço é o dono; só não dá para cobrar menos que o mínimo do Pix. */
+export function planError(p: Pick<Plan, "name" | "priceCents" | "days">): string | null {
+  if (!p.name.trim()) return "Digite o nome do plano.";
+  if (!Number.isSafeInteger(p.priceCents) || p.priceCents > 2_000_000_000) return "Digite um preço válido.";
+  if (p.priceCents < MIN_PIX) return "A PushinPay não gera Pix abaixo de R$ 0,50.";
+  if (!Number.isInteger(p.days) || p.days < 1 || p.days > 3650) return "A duração vai de 1 a 3650 dias.";
   return null;
 }
 
@@ -35,45 +58,71 @@ export function parseBRL(text: string): number {
   if (!/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(s)) return NaN;
   return Math.round(Number(s.replace(/\./g, "").replace(",", ".")) * 100);
 }
-export const PLAN_DAYS = 30;
+export const brl = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+/** "por mês" para 30 dias; nos outros casos, a duração. */
+export const periodLabel = (days: number) => (days === 30 ? "/mês" : days === 365 ? "/ano" : days === 1 ? "por dia" : `por ${days} dias`);
 
-/** O que o Start não tem. */
-export const LOCKED_ON_START = ["Traqueamento", "Links de Traqueamento", "Webhooks", "Biblioteca de Vídeos", "Meus Fluxos"];
-export const LOCKED_HREFS = ["/seller/integracoes", "/seller/videos", "/seller/fluxos"];
-export const isLockedHref = (href: string) => LOCKED_HREFS.some((p) => href === p || href.startsWith(p + "/"));
-export const LOCKED_MESSAGE = "Este recurso não faz parte do plano Start. Mude para o Pro em Conta → Assinatura.";
-
-/** Plano em vigor: Start/Pro só valem até a data; depois a conta volta para o Free. */
+/** Plano em vigor: o pago só vale até a data; depois a conta volta para o Free. */
 export function effectivePlan(row: { plan: string; periodEnd: Date | null } | null, now = new Date()): PlanId {
   return row && isPaidPlan(row.plan) && row.periodEnd && row.periodEnd > now ? row.plan : "free";
 }
 
-/** Valor a pagar com os descontos. A sobra do abatimento fica para o mês seguinte (o desconto nunca deixa o Pix abaixo de R$ 1). */
-export function planQuote(plan: PlanId, off: { referralCents: number; creditCents: number }, prices: PlanPrices) {
-  const price = prices[plan];
-  if (plan === "free") return { totalCents: 0, referralCents: 0, creditCents: 0 };
+/* ---------------- Cupons ---------------- */
+
+export interface Coupon {
+  id: string;
+  code: string;
+  kind: "percent" | "fixed";
+  /** % ou centavos */
+  value: number;
+  /** Vazio: vale para todos */
+  plans: PlanId[];
+  /** Em quantos pagamentos ainda vale para esta conta; null = em todos */
+  left: number | null;
+}
+export const normalizeCoupon = (v: unknown) => String(v ?? "").toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 30);
+export const couponText = (c: Pick<Coupon, "kind" | "value">) => (c.kind === "percent" ? `${c.value}%` : brl(c.value));
+
+export interface PlanQuote { totalCents: number; referralCents: number; creditCents: number; couponCents: number }
+
+/**
+ * Valor a pagar. Cupom e indicação não somam: vale o maior. A sobra do abatimento fica para o próximo pagamento
+ * e nenhum desconto deixa o Pix abaixo de R$ 1.
+ */
+export function planQuote(plan: Pick<Plan, "id" | "priceCents">, off: { referralCents: number; creditCents: number }, coupon?: Coupon | null): PlanQuote {
+  const price = plan.priceCents;
   const room = Math.max(0, price - 100);
   const referralCents = Math.min(off.referralCents, room);
   const creditCents = Math.min(off.creditCents, room - referralCents);
-  return { totalCents: price - referralCents - creditCents, referralCents, creditCents };
+  const fits = !!coupon && (!coupon.plans.length || coupon.plans.includes(plan.id));
+  const couponCents = fits ? Math.min(room, coupon.kind === "percent" ? Math.round((price * coupon.value) / 100) : coupon.value) : 0;
+  if (couponCents > referralCents + creditCents) return { totalCents: price - couponCents, referralCents: 0, creditCents: 0, couponCents };
+  return { totalCents: price - referralCents - creditCents, referralCents, creditCents, couponCents: 0 };
 }
 
-export interface PlanPaymentRow { id: string; plan: PaidPlanId; amountCents: number; paidAt: string }
+/* ---------------- Tela de Assinatura ---------------- */
+
+export interface PlanPaymentRow { id: string; planName: string; amountCents: number; paidAt: string }
 
 export interface PlanView {
-  /** false: a migration 0051 ainda não foi rodada */
+  /** false: não deu para ler os planos agora */
   ready: boolean;
-  /** Preços em vigor, em centavos */
-  prices: PlanPrices;
+  /** Planos à venda, do mais barato ao mais caro */
+  plans: Plan[];
   /** Desconto de indicado no primeiro plano */
   referralCents: number;
   /** Abatimento ganho indicando, ainda não usado */
   creditCents: number;
+  /** Cupom que a conta já usou e ainda tem mensalidades com desconto */
+  coupon: Coupon | null;
   plan: PlanId;
+  planName: string;
+  /** Preço por dia do plano em vigor (0 no Free) */
+  rate: number;
   mustChoose: boolean;
-  /** Start/Pro em vigor: até quando vale */
+  /** Plano pago em vigor: até quando vale */
   until: string | null;
-  /** Start/Pro que venceu */
-  expired: PaidPlanId | null;
+  /** Nome do plano pago que venceu */
+  expired: string | null;
   payments: PlanPaymentRow[];
 }

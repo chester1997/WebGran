@@ -25,7 +25,7 @@ export default async function SellerVideosPage() {
     return <SetupStoreClient />;
   }
 
-  const locked = await planGate(seller.id, "Biblioteca de Vídeos");
+  const locked = await planGate(seller.id, "videos");
   if (locked) return locked;
 
   // Verify entitlement: product_videos_enabled

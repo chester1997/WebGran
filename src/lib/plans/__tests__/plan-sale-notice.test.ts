@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { rows, notify, paid } = vi.hoisted(() => ({ rows: vi.fn(), notify: vi.fn(), paid: vi.fn() }));
 vi.mock("@/lib/integrations/db-util", () => ({ rows, num: (v: unknown) => Number(v || 0) }));
 vi.mock("../plan-messenger", () => ({ notifyAccount: notify }));
-vi.mock("../plan-prices", () => ({ getPlanPrices: async () => ({ free: 0, start: 25000, pro: 35000 }) }));
 vi.mock("@/lib/billing/platform-pix", () => ({ createPlatformPix: vi.fn(), isPlatformPixPaid: paid }));
 
 import { OWNER_USER_ID } from "@/lib/bots/owner-guard";
@@ -11,7 +10,7 @@ import { checkPlanPayment } from "../plan-service";
 import { planSaleText } from "../plan-sale-notice";
 
 const pending = [{ user_id: "v", status: "pending", payment_id: "x", amount_cents: 35000 }];
-const sale = [{ plan: "pro", amount_cents: 35000, name: "Ana", period_end: "2027-01-15T12:00:00Z", previous_plan: null }];
+const sale = [{ plan: "Pro", amount_cents: 35000, name: "Ana", period_end: "2027-01-15T12:00:00Z", previous_plan: null }];
 
 beforeEach(() => { rows.mockReset(); notify.mockReset(); paid.mockReset().mockResolvedValue(true); });
 
@@ -39,8 +38,8 @@ describe("aviso de plano pago", () => {
   });
 
   it("diferencia renovação e mudança de plano", () => {
-    const base = { name: "Ana", plan: "pro" as const, amountCents: 100, until: null };
-    expect(planSaleText({ ...base, previousPlan: "pro" })).toEqual({ title: "Renovação do Pro: R$ 1,00", text: "Ana renovou o plano Pro." });
-    expect(planSaleText({ ...base, previousPlan: "start" }).title).toBe("Mudança para o Pro: R$ 1,00");
+    const base = { name: "Ana", plan: "Pro", amountCents: 100, until: null };
+    expect(planSaleText({ ...base, previousPlan: "Pro" })).toEqual({ title: "Renovação do Pro: R$ 1,00", text: "Ana renovou o plano Pro." });
+    expect(planSaleText({ ...base, previousPlan: "Start" }).title).toBe("Mudança para o Pro: R$ 1,00");
   });
 });

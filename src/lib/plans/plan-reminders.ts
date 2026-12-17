@@ -17,15 +17,15 @@ export const isDaytime = (now: Date) => {
 export async function sendPlanReminders(now = new Date()): Promise<number> {
   if (!isDaytime(now)) return 0;
   const due = await rows(sql`
-    SELECT user_id, plan, period_end FROM seller_plans
-    WHERE plan IN ('start', 'pro') AND period_end BETWEEN now() - interval '2 days' AND now() + interval '4 days'
-    ORDER BY period_end LIMIT 100`);
+    SELECT s.user_id, s.plan, s.period_end, c.name, c.active FROM seller_plans s LEFT JOIN plan_catalog c ON c.id = s.plan
+    WHERE s.plan NOT IN ('free', 'pending') AND s.period_end BETWEEN now() - interval '2 days' AND now() + interval '4 days'
+    ORDER BY s.period_end LIMIT 100`);
   let sent = 0;
   for (const r of due) {
     const userId = String(r.user_id);
     if (!isPaidPlan(r.plan) || !plansEnabledFor(userId)) continue;
     const end = new Date(r.period_end as string);
-    const notice = planNotice(r.plan, end, now);
+    const notice = planNotice({ name: String(r.name || r.plan), onSale: r.active === true }, end, now);
     if (!notice) continue;
     // Quem gravar primeiro envia; a mesma marca não é gravada duas vezes
     const [claimed] = await rows(sql`

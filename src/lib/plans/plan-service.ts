@@ -3,10 +3,14 @@ import { sql } from "drizzle-orm";
 import { num, rows } from "@/lib/integrations/db-util";
 import { createPlatformPix, isPlatformPixPaid } from "@/lib/billing/platform-pix";
 import { AFFILIATE_PLAN_CREDIT_CENTS, REFERRED_PLAN_DISCOUNT_CENTS } from "@/lib/affiliates/affiliate-shared";
+import { cleanFeatures, getPlans } from "./plan-catalog";
+import { findCoupon, savedCoupon } from "./plan-coupons";
 import { planNotice, type PlanNotice } from "./plan-notice";
-import { getPlanPrices } from "./plan-prices";
 import { notifyPlanSale } from "./plan-sale-notice";
-import { effectivePlan, isPaidPlan, PLAN_DAYS, PLAN_PRICE_CENTS, planQuote, plansEnabledFor, type PaidPlanId, type PlanId, type PlanView } from "./plans";
+import { ALL_FEATURES, effectivePlan, isPaidPlan, planQuote, planRate, plansEnabledFor, type Plan, type PlanFeature, type PlanId, type PlanView } from "./plans";
+
+/** Erro com texto feito para o vendedor ler. */
+export class PlanError extends Error {}
 
 interface PlanRow { plan: string; periodStart: Date | null; periodEnd: Date | null }
 const date = (v: unknown) => (v ? new Date(v as string) : null);
@@ -16,30 +20,43 @@ async function readRow(userId: string): Promise<PlanRow | null> {
   return r ? { plan: String(r.plan), periodStart: date(r.period_start), periodEnd: date(r.period_end) } : null;
 }
 
-/** Plano em vigor. Na dúvida (recurso não liberado, erro no banco), a conta é Free. */
-export async function currentPlan(userId: string): Promise<{ plan: PlanId; mustChoose: boolean; notice: PlanNotice | null }> {
-  if (!plansEnabledFor(userId)) return { plan: "free", mustChoose: false, notice: null };
+export interface CurrentPlan { plan: PlanId; mustChoose: boolean; notice: PlanNotice | null; locked: PlanFeature[] }
+const FREE: CurrentPlan = { plan: "free", mustChoose: false, notice: null, locked: [] };
+
+/** Plano em vigor. Na dúvida (recurso não liberado, erro no banco), a conta é Free, que tem tudo liberado. */
+export async function currentPlan(userId: string): Promise<CurrentPlan> {
+  if (!plansEnabledFor(userId)) return FREE;
   try {
-    const row = await readRow(userId);
-    return { plan: effectivePlan(row), mustChoose: row?.plan === "pending", notice: row && isPaidPlan(row.plan) && row.periodEnd ? planNotice(row.plan, row.periodEnd) : null };
+    const [r] = await rows(sql`
+      SELECT s.plan, s.period_end, c.name, c.features, c.active FROM seller_plans s LEFT JOIN plan_catalog c ON c.id = s.plan WHERE s.user_id = ${userId}`);
+    if (!r) return FREE;
+    const periodEnd = date(r.period_end);
+    const plan = effectivePlan({ plan: String(r.plan), periodEnd });
+    const features = r.name ? cleanFeatures(r.features) : ALL_FEATURES;
+    return {
+      plan,
+      mustChoose: r.plan === "pending",
+      notice: isPaidPlan(r.plan) && periodEnd ? planNotice({ name: String(r.name || r.plan), onSale: r.active === true }, periodEnd) : null,
+      locked: plan === "free" ? [] : ALL_FEATURES.filter((f) => !features.includes(f)),
+    };
   } catch (e) {
     console.warn("[plans] leitura:", (e as Error)?.message);
-    return { plan: "free", mustChoose: false, notice: null };
+    return FREE;
   }
 }
 
-/** O plano da conta (Start) bloqueia Integrações, Biblioteca de Vídeos e Meus Fluxos? */
-export async function planLocks(userId?: string | null): Promise<boolean> {
-  return !!userId && (await currentPlan(userId)).plan === "start";
+/** O plano da conta bloqueia este recurso? */
+export async function planLocks(userId: string | null | undefined, feature: PlanFeature): Promise<boolean> {
+  return !!userId && (await currentPlan(userId)).locked.includes(feature);
 }
 
-/** Igual a planLocks, a partir da loja. */
-export async function planLocksStore(storeId: string): Promise<boolean> {
+/** Igual a planLocks, a partir da loja: recursos bloqueados para o dono dela. */
+export async function storeLocked(storeId: string): Promise<PlanFeature[]> {
   try {
     const [r] = await rows(sql`SELECT owner_id FROM stores WHERE id = ${storeId}`);
-    return planLocks(r?.owner_id ? String(r.owner_id) : null);
+    return r?.owner_id ? (await currentPlan(String(r.owner_id))).locked : [];
   } catch {
-    return false;
+    return [];
   }
 }
 
@@ -72,8 +89,10 @@ export async function chooseFree(userId: string): Promise<{ ok: boolean }> {
 
 /** Só para a conta proprietária testar sem pagar (ver actions). */
 export async function setPlanForTest(userId: string, plan: PlanId): Promise<void> {
-  const end = plan === "free" ? sql`NULL` : sql`now() + make_interval(days => ${PLAN_DAYS}::int)`;
-  const start = plan === "free" ? sql`NULL` : sql`now()`;
+  const days = plan === "free" ? null : (await getPlans()).find((p) => p.id === plan)?.days;
+  if (days === undefined) throw new PlanError("Plano inválido.");
+  const end = days === null ? sql`NULL` : sql`now() + make_interval(days => ${days}::int)`;
+  const start = days === null ? sql`NULL` : sql`now()`;
   await rows(sql`
     INSERT INTO seller_plans (user_id, plan, period_start, period_end) VALUES (${userId}, ${plan}, ${start}, ${end})
     ON CONFLICT (user_id) DO UPDATE SET plan = EXCLUDED.plan, period_start = EXCLUDED.period_start, period_end = EXCLUDED.period_end, updated_at = now()`);
@@ -81,26 +100,33 @@ export async function setPlanForTest(userId: string, plan: PlanId): Promise<void
 
 export async function getPlanView(userId: string): Promise<PlanView> {
   try {
-    const [row, off, paid, prices] = await Promise.all([
+    const [row, off, coupon, paid, plans] = await Promise.all([
       readRow(userId),
       planDiscounts(userId).catch(() => ({ referralCents: 0, creditCents: 0 })),
-      rows(sql`SELECT id, plan, amount_cents, paid_at FROM seller_plan_payments WHERE user_id = ${userId} AND status = 'paid' ORDER BY paid_at DESC LIMIT 12`),
-      getPlanPrices(),
+      savedCoupon(userId),
+      rows(sql`
+        SELECT p.id, COALESCE(c.name, p.plan) AS plan_name, p.amount_cents, p.paid_at FROM seller_plan_payments p LEFT JOIN plan_catalog c ON c.id = p.plan
+        WHERE p.user_id = ${userId} AND p.status = 'paid' ORDER BY p.paid_at DESC LIMIT 12`),
+      getPlans(),
     ]);
     const plan = effectivePlan(row);
+    const current = plans.find((p) => p.id === plan);
     return {
       ready: true,
-      prices,
+      plans: plans.filter((p) => p.active),
       ...off,
+      coupon,
       plan,
+      planName: plan === "free" ? "Free" : current?.name ?? plan,
+      rate: current ? planRate(current) : 0,
       mustChoose: row?.plan === "pending",
       until: plan !== "free" && row?.periodEnd ? row.periodEnd.toISOString() : null,
-      expired: plan === "free" && row && isPaidPlan(row.plan) ? row.plan : null,
-      payments: paid.map((p) => ({ id: String(p.id), plan: String(p.plan) as PaidPlanId, amountCents: num(p.amount_cents), paidAt: date(p.paid_at)!.toISOString() })),
+      expired: plan === "free" && row && isPaidPlan(row.plan) ? plans.find((p) => p.id === row.plan)?.name ?? row.plan : null,
+      payments: paid.map((p) => ({ id: String(p.id), planName: String(p.plan_name), amountCents: num(p.amount_cents), paidAt: date(p.paid_at)!.toISOString() })),
     };
   } catch (e) {
     console.warn("[plans] painel:", (e as Error)?.message);
-    return { ready: false, prices: PLAN_PRICE_CENTS, referralCents: 0, creditCents: 0, plan: "free", mustChoose: false, until: null, expired: null, payments: [] };
+    return { ready: false, plans: [], referralCents: 0, creditCents: 0, coupon: null, plan: "free", planName: "Free", rate: 0, mustChoose: false, until: null, expired: null, payments: [] };
   }
 }
 
@@ -125,33 +151,46 @@ export async function planDiscounts(userId: string): Promise<{ referralCents: nu
 
 /* ---------------- Cobrança (Pix na PushinPay da plataforma) ---------------- */
 
-export interface PlanPix { id: string; pixCode: string; amountCents: number; expiresAt: string }
+export interface PlanPix { id: string; pixCode: string; amountCents: number; days: number; expiresAt: string }
 
-export async function createPlanPix(userId: string, plan: PaidPlanId): Promise<PlanPix> {
-  const price = planQuote(plan, await planDiscounts(userId), await getPlanPrices());
+/** Sem código, usa o cupom que a conta já tem em andamento. */
+export async function createPlanPix(userId: string, planId: PlanId, code?: string | null): Promise<PlanPix> {
+  const [plans, row, off] = await Promise.all([getPlans(), readRow(userId), planDiscounts(userId)]);
+  const plan = plans.find((p) => p.id === planId && p.active);
+  if (!plan) throw new PlanError("Este plano não está mais à venda. Atualize a página.");
+  const current = plans.find((p) => p.id === effectivePlan(row));
+  if (current && current.id !== plan.id && planRate(plan) < planRate(current)) throw new PlanError(`Você está no ${current.name}. Dá para mudar para o ${plan.name} quando ele vencer.`);
+
+  const found = code ? await findCoupon(userId, code) : null;
+  if (found?.error) throw new PlanError(found.error);
+  const coupon = found?.coupon ?? (await savedCoupon(userId));
+  const price = planQuote(plan, off, coupon);
+  const couponId = price.couponCents ? coupon!.id : null;
+
   const [open] = await rows(sql`
     SELECT id, pix_code, amount_cents, expires_at FROM seller_plan_payments
-    WHERE user_id = ${userId} AND plan = ${plan} AND status = 'pending' AND expires_at > now() + interval '5 minutes'
-      AND amount_cents = ${price.totalCents} AND credit_cents = ${price.creditCents}
+    WHERE user_id = ${userId} AND plan = ${plan.id} AND status = 'pending' AND expires_at > now() + interval '5 minutes'
+      AND amount_cents = ${price.totalCents} AND credit_cents = ${price.creditCents} AND days = ${plan.days} AND coupon_id IS NOT DISTINCT FROM ${couponId}::uuid
     ORDER BY created_at DESC LIMIT 1`);
-  if (open) return { id: String(open.id), pixCode: String(open.pix_code), amountCents: num(open.amount_cents), expiresAt: date(open.expires_at)!.toISOString() };
+  if (open) return { id: String(open.id), pixCode: String(open.pix_code), amountCents: num(open.amount_cents), days: plan.days, expiresAt: date(open.expires_at)!.toISOString() };
 
   const id = crypto.randomUUID();
   const pix = await createPlatformPix("plan", id, price.totalCents);
   await rows(sql`
-    INSERT INTO seller_plan_payments (id, user_id, plan, amount_cents, discount_cents, credit_cents, payment_id, pix_code, expires_at)
-    VALUES (${id}, ${userId}, ${plan}, ${price.totalCents}, ${price.referralCents}, ${price.creditCents}, ${pix.paymentId}, ${pix.pixCode}, ${pix.expiresAt})`);
-  return { id, pixCode: pix.pixCode, amountCents: price.totalCents, expiresAt: pix.expiresAt };
+    INSERT INTO seller_plan_payments (id, user_id, plan, amount_cents, discount_cents, credit_cents, coupon_id, coupon_cents, days, payment_id, pix_code, expires_at)
+    VALUES (${id}, ${userId}, ${plan.id}, ${price.totalCents}, ${price.referralCents}, ${price.creditCents}, ${couponId}, ${price.couponCents}, ${plan.days}, ${pix.paymentId}, ${pix.pixCode}, ${pix.expiresAt})`);
+  return { id, pixCode: pix.pixCode, amountCents: price.totalCents, days: plan.days, expiresAt: pix.expiresAt };
 }
 
 /** Marca o Pix como pago e libera o plano, numa única instrução (repetir não soma dias de novo). true: foi esta chamada que liberou. */
 async function applyPayment(id: string): Promise<boolean> {
-  const days = sql`make_interval(days => ${PLAN_DAYS}::int)`;
-  const prices = await getPlanPrices();
-  const ratio = sql`${Math.min(1, prices.start / prices.pro)}::float8`;
+  const rate = (plan: ReturnType<typeof sql>) => sql`(SELECT c.price_cents::float8 / c.days FROM plan_catalog c WHERE c.id = ${plan})`;
+  const was = rate(sql`s.plan`);
+  const now = rate(sql`EXCLUDED.plan`);
+  const bought = sql`(EXCLUDED.period_end - EXCLUDED.period_start)`;
   const applied = await rows(sql`
     WITH p AS (
-      UPDATE seller_plan_payments SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending' RETURNING user_id, plan
+      UPDATE seller_plan_payments SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending' RETURNING user_id, plan, days
     ), credit AS (
       -- primeiro plano de um indicado: R$ 50 de abatimento para quem indicou
       INSERT INTO affiliate_plan_credits (referred_id, affiliate_id, amount_cents)
@@ -159,17 +198,17 @@ async function applyPayment(id: string): Promise<boolean> {
       ON CONFLICT DO NOTHING
     )
     INSERT INTO seller_plans AS s (user_id, plan, period_start, period_end)
-    SELECT user_id, plan, now(), now() + ${days} FROM p
+    SELECT user_id, plan, now(), now() + make_interval(days => days) FROM p
     ON CONFLICT (user_id) DO UPDATE SET
-      plan = CASE WHEN s.period_end > now() AND s.plan = 'pro' THEN 'pro' ELSE EXCLUDED.plan END,
+      plan = CASE WHEN s.period_end > now() AND ${was} > ${now} THEN s.plan ELSE EXCLUDED.plan END,
       period_start = CASE WHEN s.period_end > now() THEN s.period_start ELSE now() END,
       period_end = CASE
-        WHEN s.period_end > now() AND s.plan = EXCLUDED.plan THEN s.period_end + ${days}
-        -- Start -> Pro: os dias que sobraram do Start viram dias de Pro, na proporção do preço
-        WHEN s.period_end > now() AND s.plan = 'start' THEN now() + ${days} + (s.period_end - now()) * ${ratio}
-        -- Pix antigo do Start pago já estando no Pro
-        WHEN s.period_end > now() AND s.plan = 'pro' THEN s.period_end + ${days} * ${ratio}
-        ELSE now() + ${days} END,
+        WHEN s.period_end > now() AND s.plan = EXCLUDED.plan THEN s.period_end + ${bought}
+        -- Pix antigo de um plano menor pago já estando num maior: vira dias do maior, na proporção do preço
+        WHEN s.period_end > now() AND ${was} > ${now} THEN s.period_end + ${bought} * (${now} / ${was})
+        -- subiu de plano: os dias que sobraram viram dias do novo, na proporção do preço
+        WHEN s.period_end > now() THEN EXCLUDED.period_end + (s.period_end - now()) * COALESCE(${was} / ${now}, 0)
+        ELSE EXCLUDED.period_end END,
       updated_at = now()
     RETURNING user_id`);
   return applied.length > 0;

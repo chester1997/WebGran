@@ -14,7 +14,7 @@ type Result<T = undefined> = { success: true; data?: T } | { success: false; err
 async function ctx() {
   const access = await verifyPlatformV2ActionAccess();
   if (!access.authorized) throw new Error(access.error || "Acesso negado.");
-  if (await planLocks(access.user?.id)) throw new Error(LOCKED_MESSAGE);
+  if (await planLocks(access.user?.id, "flows")) throw new Error(LOCKED_MESSAGE);
   const store = await getCurrentStore();
   if (!store) throw new Error("Loja não encontrada.");
   return store;

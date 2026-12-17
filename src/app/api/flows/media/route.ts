@@ -57,7 +57,7 @@ function sniff(buf: Buffer): Sniffed | null {
 export async function POST(req: NextRequest) {
   const access = await verifyPlatformV2ActionAccess();
   if (!access.authorized || !access.user) return NextResponse.json({ success: false, error: "Não autorizado." }, { status: 401 });
-  if (await planLocks(access.user.id)) return NextResponse.json({ success: false, error: LOCKED_MESSAGE }, { status: 403 });
+  if (await planLocks(access.user.id, "flows")) return NextResponse.json({ success: false, error: LOCKED_MESSAGE }, { status: 403 });
   const store = await getCurrentStore();
   if (!store) return NextResponse.json({ success: false, error: "Loja não encontrada." }, { status: 404 });
 

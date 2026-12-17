@@ -221,8 +221,8 @@ export async function createNewBotAction(params: {
   // Validação estrita do modo no backend: MINI_APP (loja no Telegram) ou PADRAO (venda na conversa, usa Meus Fluxos)
   const selectedMode = params.mode || "MINI_APP";
 
-  // Modo PADRÃO usa Meus Fluxos, que o plano Start não tem
-  if (selectedMode === "PADRAO" && (await planLocks(auth.user.id))) {
+  // Modo PADRÃO usa Meus Fluxos, que nem todo plano tem
+  if (selectedMode === "PADRAO" && (await planLocks(auth.user.id, "flows"))) {
     return { success: false, error: LOCKED_MESSAGE };
   }
 

@@ -14,7 +14,7 @@ import Link from "next/link";
 export default async function FluxoEditorPage({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const user = await requirePlatformV2Account();
-  const locked = await planGate(user.id, "Meus Fluxos");
+  const locked = await planGate(user.id, "flows");
   if (locked) return locked;
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();

@@ -272,11 +272,11 @@ export default function AdminSettingsClient({
         actions={
           <div className="flex items-center gap-2.5 flex-wrap">
             <Link
-              href="/admin/subscriptions"
+              href="/admin/precos"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/[0.08] text-zinc-300 hover:text-white text-xs font-semibold transition-colors shadow-xs"
             >
               <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Ver Cobranças de Assinatura</span>
+              <span>Ver Planos e Assinantes</span>
             </Link>
 
             <div className="px-2.5 py-1 rounded-xl bg-[#0F1014] border border-white/[0.08] flex items-center gap-2 text-xs text-zinc-300">

@@ -36,7 +36,7 @@ export interface NewBotModalProps {
   onBotCreated?: (botId: string, newBot?: any) => void;
   initialStep?: 1 | 2 | 2.5 | 3;
   initialFlow?: NewBotFlow;
-  /** Modo Padrão (venda na conversa) usa Meus Fluxos: o plano Start não tem */
+  /** Modo Padrão (venda na conversa) usa Meus Fluxos: nem todo plano tem */
   allowPadrao?: boolean;
   /** Criar pelo Telegram de verdade (Managed Bots): o bot entra conectado sem colar token */
   managedCreation?: boolean;

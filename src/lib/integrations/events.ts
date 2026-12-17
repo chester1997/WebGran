@@ -1,9 +1,10 @@
-import { planLocksStore } from "@/lib/plans/plan-service";
+import { storeLocked } from "@/lib/plans/plan-service";
 import { after } from "next/server";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { flowPurchases, orders, storeSessions, telegramBots } from "@/db/schema";
 import { decrypt } from "@/lib/encryption";
+import type { PlanFeature } from "@/lib/plans/plans";
 import { num, rows, str, type Row } from "./db-util";
 import { sendToProvider, type EventPayload } from "./senders";
 import { cleanParams, RETRY_MINUTES, START_PREFIX, type EventKind, type Provider, type TrackingParams } from "./shared";
@@ -57,7 +58,7 @@ export async function trackingParamsFor(storeId: string, telegramUserId: string)
 }
 
 /** Grava o evento e cria uma entrega por destino, tudo numa consulta só. Repetido não entra de novo. */
-async function enqueue(storeId: string, kind: EventKind, dedupe: string, scope: string, payload: EventPayload) {
+async function enqueue(storeId: string, kind: EventKind, dedupe: string, scope: string, payload: EventPayload, locked: PlanFeature[]) {
   await rows(sql`
     WITH ev AS (
       INSERT INTO integration_events (store_id, kind, dedupe_key, payload)
@@ -65,11 +66,11 @@ async function enqueue(storeId: string, kind: EventKind, dedupe: string, scope: 
       ON CONFLICT (store_id, dedupe_key) DO NOTHING RETURNING id
     ), targets AS (
       SELECT id AS webhook_id, NULL::uuid AS integration_id FROM seller_webhooks
-      WHERE store_id = ${storeId} AND active AND events @> ${JSON.stringify([kind])}::jsonb
+      WHERE store_id = ${storeId} AND active AND events @> ${JSON.stringify([kind])}::jsonb AND ${!locked.includes("webhooks")}
       UNION ALL
       SELECT NULL::uuid, id FROM (
         SELECT DISTINCT ON (provider) id, provider FROM tracking_integrations
-        WHERE store_id = ${storeId} AND active AND scope IN ('all', ${scope})
+        WHERE store_id = ${storeId} AND active AND scope IN ('all', ${scope}) AND ${!locked.includes("tracking")}
         ORDER BY provider, (scope = 'all')
       ) t WHERE NOT (${kind}::text = 'lead' AND provider = 'utmify')
     )
@@ -90,8 +91,9 @@ export async function onBotStart(input: {
     const uid = String(input.user.id);
     const code = input.startPayload.startsWith(START_PREFIX) ? input.startPayload.slice(START_PREFIX.length) : "";
     if (!code && !input.isFirstStart) return;
-    if (await planLocksStore(storeId)) return;
-    if (code) {
+    // Recursos fora do plano do vendedor não registram nem enviam nada
+    const locked = await storeLocked(storeId);
+    if (code && !locked.includes("links")) {
       await rows(sql`
         UPDATE tracking_clicks SET telegram_user_id = ${uid}, started_at = now()
         WHERE code = ${code} AND store_id = ${storeId} AND (telegram_user_id IS NULL OR telegram_user_id = ${uid})`);
@@ -99,7 +101,7 @@ export async function onBotStart(input: {
     if (!input.isFirstStart) return;
     const use = await inUse(storeId);
     if (!use.targets) return;
-    const click = use.links ? await lastClick(storeId, uid) : null;
+    const click = use.links && !locked.includes("links") ? await lastClick(storeId, uid) : null;
     await enqueue(storeId, "lead", `lead:${bot.id}:${uid}`, bot.id, {
       bot: { id: bot.id, username: bot.username },
       customer: { telegram_id: uid, name: [input.user.first_name, input.user.last_name].filter(Boolean).join(" "), username: input.user.username || null },
@@ -107,7 +109,7 @@ export async function onBotStart(input: {
       tracking: click?.params || {},
       link: click?.linkName || null,
       clicked_at: click?.at ?? null,
-    });
+    }, locked);
     runLater(() => processDeliveries({ storeId }));
   } catch (e) {
     console.warn("[integrations] lead:", (e as Error)?.message);
@@ -124,11 +126,11 @@ export async function onOrderEvent(kind: "order_created" | "payment_approved", o
     if (kind === "payment_approved" && order.paidAt && Date.now() - order.paidAt.getTime() > 48 * 3600_000) return;
     const use = await inUse(storeId);
     if (!use.targets && !use.links) return;
-    if (await planLocksStore(storeId)) return;
+    const locked = await storeLocked(storeId);
 
     const customer = order.customer;
     const uid = customer?.telegramUserId || "";
-    const click = use.links && uid ? await lastClick(storeId, uid) : null;
+    const click = use.links && !locked.includes("links") && uid ? await lastClick(storeId, uid) : null;
     const total = Number(order.total) || 0;
 
     if (click && kind === "payment_approved") {
@@ -178,7 +180,7 @@ export async function onOrderEvent(kind: "order_created" | "payment_approved", o
       tracking: tracking || {},
       link: click?.linkName || null,
       clicked_at: click?.at ?? null,
-    });
+    }, locked);
     runLater(() => processDeliveries({ storeId }));
   } catch (e) {
     console.warn(`[integrations] ${kind}:`, (e as Error)?.message);

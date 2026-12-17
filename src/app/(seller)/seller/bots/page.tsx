@@ -48,7 +48,7 @@ export default async function SellerBotsPage() {
 
   return (
     <Suspense fallback={<div className="p-8 text-zinc-400 text-sm">Carregando lista de bots...</div>}>
-      <BotsListClient bots={bots} storeSlug={store.slug} allowPadrao={!(await planLocks(user.id))} managedCreation={platformBotConfig().ready} />
+      <BotsListClient bots={bots} storeSlug={store.slug} allowPadrao={!(await planLocks(user.id, "flows"))} managedCreation={platformBotConfig().ready} />
     </Suspense>
   );
 }

@@ -10,7 +10,7 @@ import NewFlowClient from "./NewFlowClient";
 export default async function NovoFluxoPage() {
   await connection();
   const user = await requirePlatformV2Account();
-  const locked = await planGate(user.id, "Meus Fluxos");
+  const locked = await planGate(user.id, "flows");
   if (locked) return locked;
   const store = await getCurrentStore();
   if (!store) return <SetupStoreClient />;

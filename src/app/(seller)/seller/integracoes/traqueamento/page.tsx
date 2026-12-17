@@ -12,7 +12,7 @@ export const metadata = { title: "Traqueamento | WebGran" };
 export default async function Page() {
   await connection();
   const user = await requirePlatformV2Account();
-  const locked = await planGate(user.id, "Traqueamento");
+  const locked = await planGate(user.id, "tracking");
   if (locked) return locked;
   const store = await getCurrentStore();
   if (!store) return <SetupStoreClient />;

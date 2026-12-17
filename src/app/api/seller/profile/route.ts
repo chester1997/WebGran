@@ -39,6 +39,7 @@ export async function GET() {
           avatarUrl: userRecord?.avatarUrl || null,
           role: userRecord?.role || seller.role || "seller",
           plan: plan.plan,
+          lockedFeatures: plan.locked,
           mustChoosePlan: plan.mustChoose,
           planNotice: plan.notice,
         },

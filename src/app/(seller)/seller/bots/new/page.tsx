@@ -11,7 +11,7 @@ export default async function NewBotPage() {
 
   return (
     <Suspense fallback={<div className="p-8 text-zinc-400 text-sm">Carregando assistente de conexão...</div>}>
-      <NewBotClient allowPadrao={!(await planLocks(user.id))} managedCreation={platformBotConfig().ready} />
+      <NewBotClient allowPadrao={!(await planLocks(user.id, "flows"))} managedCreation={platformBotConfig().ready} />
     </Suspense>
   );
 }

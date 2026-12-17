@@ -28,8 +28,6 @@ import {
   SolarUsersGroupRoundedIcon,
   SolarHandMoneyIcon,
   SolarChart2Icon,
-  SolarBoxIcon,
-  SolarCard2Icon,
   SolarTuning4Icon,
   SolarWalletMoneyIcon,
   SolarVideoLibraryIcon,
@@ -109,9 +107,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
 
   // Section 3: PLATAFORMA
   const platformItems = [
-    ...(isOwnerUser(user) ? [{ label: "Preços Start e Pro", href: "/admin/precos", icon: SolarSellerSubscriptionIcon }] : []),
-    { label: "Planos WebGran", href: "/admin/plans", icon: SolarBoxIcon },
-    { label: "Assinaturas WebGran", href: "/admin/subscriptions", icon: SolarCard2Icon },
+    ...(isOwnerUser(user) ? [{ label: "Start e Pro", href: "/admin/precos", icon: SolarSellerSubscriptionIcon }] : []),
     { label: "Recursos & Features", href: "/admin/features", icon: SolarTuning4Icon },
     { label: "Gateways dos Vendedores", href: "/admin/seller-gateways", icon: SolarWalletMoneyIcon },
     // Agente de IA: só a conta proprietária configura (chave do OpenRouter)

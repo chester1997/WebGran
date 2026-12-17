@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import { getCurrentStore } from "@/lib/auth";
 import { verifyPlatformV2ActionAccess } from "@/lib/bots/owner-guard";
 import { decrypt, encrypt } from "@/lib/encryption";
-import { LOCKED_MESSAGE } from "@/lib/plans/plans";
+import { LOCKED_MESSAGE, type PlanFeature } from "@/lib/plans/plans";
 import { planLocks } from "@/lib/plans/plan-service";
 import { num, rows, str } from "@/lib/integrations/db-util";
 import { processDeliveries } from "@/lib/integrations/events";
@@ -19,12 +19,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Erro com texto feito para o vendedor ler. */
 class Invalid extends Error {}
 
-/** Vendedor logado (fora do Start), sempre na própria loja. */
-async function run<T extends object>(fn: (storeId: string) => Promise<T>): Promise<Res<T>> {
+/** Vendedor logado (com o recurso no plano), sempre na própria loja. */
+async function run<T extends object>(feature: PlanFeature, fn: (storeId: string) => Promise<T>): Promise<Res<T>> {
   try {
     const access = await verifyPlatformV2ActionAccess();
     if (!access.authorized) return { ok: false, error: access.error || "Sem permissão." };
-    if (await planLocks(access.user?.id)) return { ok: false, error: LOCKED_MESSAGE };
+    if (await planLocks(access.user?.id, feature)) return { ok: false, error: LOCKED_MESSAGE };
     const store = await getCurrentStore();
     if (!store) return { ok: false, error: "Loja não encontrada." };
     return { ok: true, ...(await fn(store.id)) };
@@ -54,7 +54,7 @@ async function ownBot(storeId: string, botId: unknown) {
 /* ---------------- Traqueamento ---------------- */
 
 export async function saveTrackingAction(input: { provider: Provider; scope: string; externalId: string; token: string }) {
-  return run(async (storeId) => {
+  return run("tracking", async (storeId) => {
     if (!PROVIDERS.includes(input.provider)) throw new Invalid("Plataforma inválida.");
     const scope = input.scope === "all" || input.scope === "web" ? input.scope : await ownBot(storeId, input.scope);
     const externalId = input.provider === "utmify" ? null : text(input.externalId, 64, "ID do pixel");
@@ -76,7 +76,7 @@ export async function saveTrackingAction(input: { provider: Provider; scope: str
 }
 
 export async function removeTrackingAction(integrationId: string) {
-  return run(async (storeId) => {
+  return run("tracking", async (storeId) => {
     await rows(sql`DELETE FROM tracking_integrations WHERE id = ${id(integrationId)} AND store_id = ${storeId}`);
     return {};
   });
@@ -85,7 +85,7 @@ export async function removeTrackingAction(integrationId: string) {
 /* ---------------- Links ---------------- */
 
 export async function saveLinkAction(input: { id?: string; name: string; botId: string; utm: Record<string, string> }) {
-  return run(async (storeId) => {
+  return run("links", async (storeId) => {
     const name = text(input.name, 80, "nome do link");
     const bot = await ownBot(storeId, input.botId);
     const all = cleanParams((k) => input.utm?.[k]);
@@ -106,14 +106,14 @@ export async function saveLinkAction(input: { id?: string; name: string; botId: 
 }
 
 export async function setLinkActiveAction(linkId: string, active: boolean) {
-  return run(async (storeId) => {
+  return run("links", async (storeId) => {
     await rows(sql`UPDATE tracking_links SET active = ${Boolean(active)} WHERE id = ${id(linkId)} AND store_id = ${storeId}`);
     return {};
   });
 }
 
 export async function setLinkBackupAction(linkId: string, backupBotId: string | null, useBackup: boolean) {
-  return run(async (storeId) => {
+  return run("links", async (storeId) => {
     const backup = backupBotId ? await ownBot(storeId, backupBotId) : null;
     const done = await rows(sql`
       UPDATE tracking_links SET backup_bot_id = ${backup}::uuid, use_backup = ${Boolean(backup && useBackup)}
@@ -124,7 +124,7 @@ export async function setLinkBackupAction(linkId: string, backupBotId: string | 
 }
 
 export async function deleteLinkAction(linkId: string) {
-  return run(async (storeId) => {
+  return run("links", async (storeId) => {
     await rows(sql`DELETE FROM tracking_links WHERE id = ${id(linkId)} AND store_id = ${storeId}`);
     return {};
   });
@@ -135,7 +135,7 @@ export async function deleteLinkAction(linkId: string) {
 const health = (url: string, secret: string) => sendWebhook(url, secret, "health_check", crypto.randomUUID(), { event: "health_check", time: Date.now() });
 
 export async function saveWebhookAction(input: { id?: string; name: string; url: string; events: string[] }) {
-  return run(async (storeId) => {
+  return run("webhooks", async (storeId) => {
     const name = text(input.name, 80, "nome do webhook");
     const parsed = parseWebhookUrl(input.url);
     if (!parsed.ok) throw new Invalid(parsed.error);
@@ -162,21 +162,21 @@ export async function saveWebhookAction(input: { id?: string; name: string; url:
 }
 
 export async function setWebhookActiveAction(webhookId: string, active: boolean) {
-  return run(async (storeId) => {
+  return run("webhooks", async (storeId) => {
     await rows(sql`UPDATE seller_webhooks SET active = ${Boolean(active)} WHERE id = ${id(webhookId)} AND store_id = ${storeId}`);
     return {};
   });
 }
 
 export async function deleteWebhookAction(webhookId: string) {
-  return run(async (storeId) => {
+  return run("webhooks", async (storeId) => {
     await rows(sql`DELETE FROM seller_webhooks WHERE id = ${id(webhookId)} AND store_id = ${storeId}`);
     return {};
   });
 }
 
 export async function testWebhookAction(webhookId: string) {
-  return run(async (storeId) => {
+  return run("webhooks", async (storeId) => {
     const [w] = await rows(sql`SELECT url, secret_encrypted FROM seller_webhooks WHERE id = ${id(webhookId)} AND store_id = ${storeId}`);
     if (!w) throw new Invalid("Webhook não encontrado.");
     const h = await health(String(w.url), decrypt(String(w.secret_encrypted)));
@@ -187,7 +187,7 @@ export async function testWebhookAction(webhookId: string) {
 
 /** Histórico e chave de assinatura de um webhook. */
 export async function webhookDetailsAction(webhookId: string): Promise<Res<{ secret: string; deliveries: DeliveryRow[] }>> {
-  return run(async (storeId) => {
+  return run("webhooks", async (storeId) => {
     const [w] = await rows(sql`SELECT secret_encrypted FROM seller_webhooks WHERE id = ${id(webhookId)} AND store_id = ${storeId}`);
     if (!w) throw new Invalid("Webhook não encontrado.");
     const list = await rows(sql`
@@ -210,7 +210,7 @@ export async function webhookDetailsAction(webhookId: string): Promise<Res<{ sec
 }
 
 export async function retryDeliveryAction(deliveryId: string) {
-  return run(async (storeId) => {
+  return run("webhooks", async (storeId) => {
     await rows(sql`
       UPDATE integration_deliveries SET status = 'pending', attempts = 0, next_attempt_at = now()
       WHERE id = ${id(deliveryId)} AND store_id = ${storeId} AND status IN ('failed', 'pending')`);

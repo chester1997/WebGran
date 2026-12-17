@@ -5,7 +5,6 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { SellerCommissionService } from "@/lib/commission/seller-commission-service";
 import { getPlanView } from "@/lib/plans/plan-service";
-import { PLAN_NAME } from "@/lib/plans/plans";
 import SettingsClient from "./SettingsClient";
 import SettingsClientV2 from "./SettingsClientV2";
 import { hasPlatformV2 } from "@/lib/bots/owner-guard";
@@ -24,7 +23,7 @@ export default async function SettingsPage() {
     console.error("Error fetching user profile record:", err);
   }
 
-  // Taxa que vale para esta conta: plano Start/Pro, taxa personalizada, indicação ou padrão da plataforma
+  // Taxa que vale para esta conta: plano mensal, taxa personalizada, indicação ou padrão da plataforma
   let transactionFee = {
     isAvailable: false,
     formattedFee: "Indisponível",
@@ -51,7 +50,7 @@ export default async function SettingsPage() {
   }
 
   const planView = await getPlanView(seller.id);
-  const monthlyPlan = planView.plan !== "free" && planView.until ? { name: PLAN_NAME[planView.plan], until: planView.until } : null;
+  const monthlyPlan = planView.plan !== "free" && planView.until ? { name: planView.planName, until: planView.until } : null;
 
   // Redesign V2: só a conta proprietária vê; lojistas continuam na versão clássica.
   const Client = hasPlatformV2(seller) ? SettingsClientV2 : SettingsClient;

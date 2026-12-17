@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { isOwnerUser } from "@/lib/bots/owner-guard";
+import { findCoupon } from "@/lib/plans/plan-coupons";
 import { isPaidPlan, plansEnabledFor, type PlanId } from "@/lib/plans/plans";
 import { PlatformPixError } from "@/lib/billing/platform-pix";
 import * as Plans from "@/lib/plans/plan-service";
@@ -18,6 +19,7 @@ async function run<T extends object>(fn: (user: { id: string; name?: string | nu
     const r = await fn(user);
     return typeof r === "string" ? { ok: false, error: r } : { ok: true, ...r };
   } catch (e) {
+    if (e instanceof Plans.PlanError) return { ok: false, error: e.message };
     console.error("[assinatura]", (e as Error)?.message);
     if (owner && e instanceof PlatformPixError) return { ok: false, error: `A PushinPay recusou o Pix: ${e.message}` };
     return { ok: false, error: "Não foi possível concluir agora. Tente de novo em instantes." };
@@ -33,11 +35,17 @@ export async function chooseFreeAction() {
   });
 }
 
-export async function createPlanPixAction(plan: unknown) {
+export async function createPlanPixAction(plan: unknown, coupon: unknown = null) {
   return run(async (user) => {
     if (!isPaidPlan(plan)) return "Plano inválido.";
-    if (plan === "start" && (await Plans.currentPlan(user.id)).plan === "pro") return "Você está no Pro. Dá para mudar para o Start quando ele vencer.";
-    return { pix: await Plans.createPlanPix(user.id, plan) };
+    return { pix: await Plans.createPlanPix(user.id, plan, typeof coupon === "string" ? coupon : null) };
+  });
+}
+
+export async function applyCouponAction(code: unknown) {
+  return run(async (user) => {
+    const r = await findCoupon(user.id, code);
+    return r.coupon ? { coupon: r.coupon } : r.error;
   });
 }
 

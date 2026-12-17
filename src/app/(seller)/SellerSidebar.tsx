@@ -9,7 +9,7 @@ import { ChevronDown, ChevronUp, Lock, X } from "lucide-react";
 import SidebarNavItem from "@/components/layout/SidebarNavItem";
 import type { PlanNotice } from "@/lib/plans/plan-notice";
 import { canUseWebStore, isOwnerUser, hasPlatformV2 } from "@/lib/bots/owner-guard";
-import { plansVisible } from "@/lib/plans/plans";
+import { plansVisible, type PlanFeature } from "@/lib/plans/plans";
 import SalesVolumeCardV2 from "./SalesVolumeCardV2";
 import {
   SolarSellerDashboardIcon,
@@ -48,11 +48,13 @@ export interface SellerProfileData {
   email: string;
   avatarUrl: string | null;
   role?: string;
-  /** Plano em vigor (free, start ou pro) */
+  /** Plano em vigor (free ou o id de um plano pago) */
   plan?: string;
+  /** Recursos fora do plano da conta */
+  lockedFeatures?: PlanFeature[];
   /** Conta nova que ainda não escolheu o plano */
   mustChoosePlan?: boolean;
-  /** Start/Pro para vencer em até 3 dias, ou que acabou de vencer */
+  /** Plano pago para vencer em até 3 dias, ou que acabou de vencer */
   planNotice?: PlanNotice | null;
 }
 
@@ -100,9 +102,9 @@ export default function SellerSidebar({
 
   // Integrações
   const integrationItems = [
-    { name: "Traqueamento", href: "/seller/integracoes/traqueamento", icon: SolarSellerTrackingIcon },
-    { name: "Links de Traqueamento", href: "/seller/integracoes/links", icon: SolarSellerTrackingLinksIcon },
-    { name: "Webhooks", href: "/seller/integracoes/webhooks", icon: SolarSellerWebhooksIcon },
+    { name: "Traqueamento", href: "/seller/integracoes/traqueamento", icon: SolarSellerTrackingIcon, feature: "tracking" as const },
+    { name: "Links de Traqueamento", href: "/seller/integracoes/links", icon: SolarSellerTrackingLinksIcon, feature: "links" as const },
+    { name: "Webhooks", href: "/seller/integracoes/webhooks", icon: SolarSellerWebhooksIcon, feature: "webhooks" as const },
   ];
 
   // Subitens de Conta
@@ -121,7 +123,7 @@ export default function SellerSidebar({
   const canUseRepost = isOwnerUser(sellerProfile);
   const webStore = canUseWebStore(sellerProfile);
   // Plano Start: Integrações, Biblioteca de Vídeos e Meus Fluxos ficam com cadeado
-  const lockIcon = sellerProfile?.plan === "start" ? <Lock className="w-3.5 h-3.5 shrink-0 text-zinc-500" aria-label="Disponível no Pro" /> : null;
+  const lockIcon = (feature: PlanFeature) => (sellerProfile?.lockedFeatures?.includes(feature) ? <Lock className="w-3.5 h-3.5 shrink-0 text-zinc-500" aria-label="Fora do seu plano" /> : null);
   const isBotsRouteActive = pathname === "/seller/bots" || pathname.startsWith("/seller/bots/");
 
   const visibleBotSubItems = botTelegramSubItems.filter((item) => {
@@ -338,7 +340,7 @@ export default function SellerSidebar({
                 onClick={(e) => handleLinkClick(e, "/seller/videos")}
                 icon={SolarSellerVideosIcon}
                 accent="blue"
-              >{lockIcon}</SidebarNavItem>
+              >{lockIcon("videos")}</SidebarNavItem>
             </div>
           </div>
         )}
@@ -363,7 +365,7 @@ export default function SellerSidebar({
                   onClick={(e) => handleLinkClick(e, "/seller/fluxos")}
                   icon={SolarSellerFlowsIcon}
                   accent="blue"
-                >{lockIcon}</SidebarNavItem>
+                >{lockIcon("flows")}</SidebarNavItem>
               )}
               {/* Repost: em teste, só a conta proprietária */}
               {canUseRepost && (
@@ -433,7 +435,7 @@ export default function SellerSidebar({
                   onClick={(e) => handleLinkClick(e, item.href)}
                   icon={item.icon}
                   accent="blue"
-                >{lockIcon}</SidebarNavItem>
+                >{lockIcon(item.feature)}</SidebarNavItem>
               ))}
             </div>
           </div>
