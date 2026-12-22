@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/integrations/db-util", () => ({ rows: vi.fn(), str: (v: unknown) => (v == null ? null : String(v)) }));
+vi.mock("@/lib/integrations/db-util", () => ({ rows: vi.fn(async () => []), str: (v: unknown) => (v == null ? null : String(v)) }));
 vi.mock("@/db", () => ({ db: {} }));
 
 import { authorizeUrl, needsRefresh, pkce } from "../networks";
@@ -42,19 +42,19 @@ describe("conferência do post", () => {
 });
 
 describe("login e acesso", () => {
-  it("monta o endereço de login de cada rede", () => {
+  it("monta o endereço de login de cada rede (chave da Vercel como reserva)", async () => {
     process.env.X_CLIENT_ID = "xid"; process.env.X_CLIENT_SECRET = "s";
     process.env.INSTAGRAM_APP_ID = "ig"; process.env.INSTAGRAM_APP_SECRET = "s";
     process.env.TIKTOK_CLIENT_KEY = "tt"; process.env.TIKTOK_CLIENT_SECRET = "s";
     process.env.NEXT_PUBLIC_APP_URL = "https://webgran.online";
     const { challenge } = pkce();
-    const x = new URL(authorizeUrl("x", "st", challenge));
+    const x = new URL(await authorizeUrl("x", "st", challenge));
     expect(x.origin + x.pathname).toBe("https://x.com/i/oauth2/authorize");
     expect(x.searchParams.get("redirect_uri")).toBe("https://www.webgran.online/api/social/callback/x");
     expect(x.searchParams.get("scope")).toContain("media.write");
     expect(x.searchParams.get("code_challenge_method")).toBe("S256");
-    expect(new URL(authorizeUrl("instagram", "st", challenge)).searchParams.get("scope")).toBe("instagram_business_basic,instagram_business_content_publish");
-    expect(new URL(authorizeUrl("tiktok", "st", challenge)).searchParams.get("client_key")).toBe("tt");
+    expect(new URL(await authorizeUrl("instagram", "st", challenge)).searchParams.get("scope")).toBe("instagram_business_basic,instagram_business_content_publish");
+    expect(new URL(await authorizeUrl("tiktok", "st", challenge)).searchParams.get("client_key")).toBe("tt");
   });
   it("renova antes de vencer", () => {
     const now = Date.now();
@@ -80,5 +80,49 @@ describe("imagem enviada", () => {
       expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", ew, eh]);
       expect(url).toMatch(/^https:\/\/cdn\.x\/stores\/loja-1\/social\/.+\.jpg$/);
     }
+  });
+});
+
+describe("limite do X por plano", () => {
+  it("conta o mês no horário de Brasília e respeita o plano", async () => {
+    vi.resetModules();
+    const rowsMock = vi.fn();
+    vi.doMock("@/lib/integrations/db-util", () => ({ rows: rowsMock, str: (v: unknown) => (v == null ? null : String(v)) }));
+    vi.doMock("@/lib/plans/plan-service", () => ({ currentPlan: async () => ({ plan: "one" }) }));
+    vi.doMock("../settings", () => ({ getSocialConfig: async () => ({ keys: {}, tiktokPublic: false, xLimits: { one: 90 } }) }));
+    const { xQuota } = await import("../service");
+    rowsMock.mockResolvedValueOnce([{ owner_id: "dono" }]).mockResolvedValueOnce([{ n: "12" }]);
+    expect(await xQuota("loja", new Date("2027-02-01T02:00:00Z"))).toEqual({ limit: 90, used: 12 });
+    // 01/02 às 2h UTC ainda é janeiro em Brasília
+    const range = rowsMock.mock.calls[1][0].queryChunks.filter((c: unknown) => c instanceof Date).map((d: Date) => d.toISOString());
+    expect(range).toEqual(["2027-01-01T03:00:00.000Z", "2027-02-01T03:00:00.000Z"]);
+    rowsMock.mockResolvedValueOnce([{ owner_id: "ead2ec50-ac72-4917-9d9c-1c68de270070" }]).mockResolvedValueOnce([{ n: "500" }]);
+    expect((await xQuota("loja-dono")).limit).toBeNull();
+  });
+});
+
+describe("chaves dos apps no admin", () => {
+  it("guarda criptografado, mantém o segredo quando vem vazio e a do admin vale antes da Vercel", async () => {
+    vi.resetModules();
+    process.env.NEXTAUTH_SECRET = "teste-chave";
+    const db: Record<string, string> = {};
+    vi.doMock("@/lib/integrations/db-util", () => ({
+      rows: async (q: { queryChunks: unknown[] }) => {
+        const vals = q.queryChunks.filter((c) => typeof c === "string" && !String(c).includes(" ")) as string[];
+        const text = q.queryChunks.map((c) => (typeof c === "object" && c && "value" in c ? (c as { value: string[] }).value.join("") : "")).join("");
+        if (text.startsWith("\n    INSERT")) { db[vals[0]] = vals[1]; return []; }
+        return Object.entries(db).filter(([k]) => vals.includes(k)).map(([key, value]) => ({ key, value }));
+      },
+    }));
+    vi.doUnmock("../settings");
+    const S = await import("../settings");
+    process.env.X_CLIENT_ID = "env-id"; process.env.X_CLIENT_SECRET = "env-secret";
+    await S.saveSocialKeys({ network: "x", id: "admin-id", secret: "segredo-12345678" });
+    expect(db.social_app_keys).not.toContain("segredo");
+    await S.saveSocialKeys({ network: "x", id: "admin-id-2", secret: "" });
+    expect((await S.getSocialConfig()).keys.x).toEqual({ id: "admin-id-2", secret: "segredo-12345678" });
+    expect((await S.socialConfigForAdmin()).keys.x).toEqual({ id: "admin-id-2", secretHint: "••••5678" });
+    await S.saveSocialKeys({ network: "x", id: "", secret: "", remove: true });
+    expect((await S.getSocialConfig()).keys.x).toEqual({ id: "env-id", secret: "env-secret" });
   });
 });

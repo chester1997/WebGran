@@ -1,13 +1,12 @@
 import "server-only";
 import crypto from "crypto";
+import { getSocialConfig } from "./settings";
 
 /**
  * As três redes do Automações → Redes sociais: login (OAuth), renovação do acesso e publicação de imagens.
- * Cada uma precisa do app criado no painel de desenvolvedor dela, com as chaves no ambiente da Vercel:
- *   X:         X_CLIENT_ID, X_CLIENT_SECRET                (developer.x.com, OAuth 2.0, app "Web App")
- *   Instagram: INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET      (developers.facebook.com, "API do Instagram com login do Instagram")
- *   TikTok:    TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET     (developers.tiktok.com, Login Kit + Content Posting API)
- * Endereço de retorno em cada app: <site>/api/social/callback/<x|instagram|tiktok>
+ * Cada uma usa o app do WebGran criado no painel de desenvolvedor dela (developer.x.com, developers.facebook.com
+ * com "API do Instagram com login do Instagram", developers.tiktok.com com Login Kit + Content Posting API).
+ * As chaves ficam no admin → Redes sociais (settings.ts). Endereço de retorno: <site>/api/social/callback/<rede>
  */
 
 export type Network = "x" | "instagram" | "tiktok";
@@ -35,22 +34,15 @@ export function appUrl(): string {
 }
 export const callbackUrl = (n: Network) => `${appUrl()}/api/social/callback/${n}`;
 
-const env = (n: Network) =>
-  n === "x"
-    ? { id: process.env.X_CLIENT_ID, secret: process.env.X_CLIENT_SECRET }
-    : n === "instagram"
-      ? { id: process.env.INSTAGRAM_APP_ID, secret: process.env.INSTAGRAM_APP_SECRET }
-      : { id: process.env.TIKTOK_CLIENT_KEY, secret: process.env.TIKTOK_CLIENT_SECRET };
-
-/** O app da rede está configurado na Vercel? */
-export const networkReady = (n: Network) => {
-  const e = env(n);
-  return !!(e.id && e.secret);
-};
-function creds(n: Network) {
-  const e = env(n);
-  if (!e.id || !e.secret) throw new SocialError(`O app do ${NETWORK_NAME[n]} ainda não foi configurado.`);
-  return { id: e.id, secret: e.secret };
+/** Redes com o app configurado no admin. */
+export async function readyNetworks(): Promise<Network[]> {
+  const { keys } = await getSocialConfig();
+  return NETWORKS.filter((n) => !!keys[n]);
+}
+async function creds(n: Network) {
+  const k = (await getSocialConfig()).keys[n];
+  if (!k) throw new SocialError(`O app do ${NETWORK_NAME[n]} ainda não foi configurado.`);
+  return k;
 }
 
 /* ---------------- Login ---------------- */
@@ -74,8 +66,8 @@ export const pkce = () => {
 };
 
 /** Endereço da tela de login da rede. */
-export function authorizeUrl(n: Network, state: string, challenge: string): string {
-  const { id } = creds(n);
+export async function authorizeUrl(n: Network, state: string, challenge: string): Promise<string> {
+  const { id } = await creds(n);
   const u =
     n === "x"
       ? new URL("https://x.com/i/oauth2/authorize")
@@ -122,7 +114,7 @@ function errorText(b: Record<string, unknown>): string {
 
 /** Troca o código do login pelos tokens e lê o perfil conectado. */
 export async function exchangeCode(n: Network, code: string, verifier: string): Promise<{ tokens: Tokens; profile: Profile }> {
-  const { id, secret } = creds(n);
+  const { id, secret } = await creds(n);
   if (n === "x") {
     const t = await json(
       await fetch("https://api.x.com/2/oauth2/token", {
@@ -173,7 +165,7 @@ export async function exchangeCode(n: Network, code: string, verifier: string): 
 
 /** Renova o acesso. O X e o TikTok devolvem um refresh novo a cada vez; o Instagram renova o próprio acesso (60 dias). */
 export async function refreshTokens(n: Network, t: Tokens): Promise<Tokens> {
-  const { id, secret } = creds(n);
+  const { id, secret } = await creds(n);
   if (n === "instagram") {
     const r = await json(await fetch(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(t.access)}`), n, "renovar");
     return { access: String(r.access_token), refresh: null, expiresAt: after(r.expires_in), refreshExpiresAt: null };
@@ -292,12 +284,12 @@ async function publishInstagram(access: string, accountId: string, p: Publish): 
   return { id, url };
 }
 
-/** Sem a auditoria do TikTok, o post só pode sair como privado. Depois de aprovado, ligue TIKTOK_PUBLIC=1 na Vercel. */
+/** Sem a auditoria do TikTok, o post só pode sair como privado. Depois de aprovado, ligue "App aprovado" no admin → Redes sociais. */
 async function publishTikTok(access: string, p: Publish): Promise<Published> {
   const auth = { Authorization: `Bearer ${access}`, "Content-Type": "application/json; charset=UTF-8" };
   const info = await json(await fetch("https://open.tiktokapis.com/v2/post/publish/creator_info/query/", { method: "POST", headers: auth }), "tiktok", "perfil");
   const options = ((info.data as Record<string, unknown>)?.privacy_level_options || []) as string[];
-  const privacy = process.env.TIKTOK_PUBLIC === "1" && options.includes("PUBLIC_TO_EVERYONE") ? "PUBLIC_TO_EVERYONE" : "SELF_ONLY";
+  const privacy = (await getSocialConfig()).tiktokPublic && options.includes("PUBLIC_TO_EVERYONE") ? "PUBLIC_TO_EVERYONE" : "SELF_ONLY";
   const [first, ...rest] = p.caption.split("\n");
   const r = await json(
     await fetch("https://open.tiktokapis.com/v2/post/publish/content/init/", {

@@ -39,7 +39,7 @@ import {
   SolarCupStarIcon,
   SolarRankingIcon,
 } from "@/components/icons/solar";
-import { SolarMagicStickBoldDuotone, SolarSellerSubscriptionIcon } from "@/components/icons/solar/seller-icons";
+import { SolarGalleryWideBoldDuotone, SolarMagicStickBoldDuotone, SolarSellerSubscriptionIcon } from "@/components/icons/solar/seller-icons";
 import { isOwnerUser } from "@/lib/bots/owner-guard";
 
 interface AdminUser {
@@ -111,6 +111,7 @@ export default function AdminSidebar({ user }: AdminSidebarProps) {
     { label: "Recursos & Features", href: "/admin/features", icon: SolarTuning4Icon },
     { label: "Gateways dos Vendedores", href: "/admin/seller-gateways", icon: SolarWalletMoneyIcon },
     // Agente de IA: só a conta proprietária configura (chave do OpenRouter)
+    ...(isOwnerUser(user) ? [{ label: "Redes sociais", href: "/admin/redes-sociais", icon: SolarGalleryWideBoldDuotone }] : []),
     ...(isOwnerUser(user) ? [{ label: "Agente de IA", href: "/admin/ia", icon: SolarMagicStickBoldDuotone }] : []),
   ];
 

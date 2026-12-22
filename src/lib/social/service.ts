@@ -1,12 +1,14 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { decrypt, encrypt } from "@/lib/encryption";
+import { isOwnerUser } from "@/lib/bots/owner-guard";
 import { rows, str, type Row } from "@/lib/integrations/db-util";
 import { getStorageProvider } from "@/lib/storage/provider";
 import {
-  appUrl, isNetwork, MAX_IMAGES, MAX_TEXT, NETWORK_NAME, NETWORKS, needsRefresh, networkReady, publish, refreshTokens, SocialError,
+  appUrl, isNetwork, MAX_IMAGES, MAX_TEXT, NETWORK_NAME, needsRefresh, publish, readyNetworks, refreshTokens, SocialError,
   type Network, type Profile, type Tokens,
 } from "./networks";
+import { getSocialConfig } from "./settings";
 
 /* ---------------- Contas ---------------- */
 
@@ -84,18 +86,47 @@ export interface SocialState {
   available: Network[];
   slots: string[];
   posts: SocialPostView[];
+  /** Posts no X este mês: o X cobra cada post do crédito do WebGran, então cada plano tem um limite */
+  x: XQuota;
+}
+
+/* ---------------- Limite do X por plano ---------------- */
+
+export interface XQuota { limit: number | null; used: number }
+const BRT_MS = -3 * 3_600_000;
+/** Começo e fim do mês (horário de Brasília) de uma data */
+function monthOf(d: Date): [Date, Date] {
+  const l = new Date(d.getTime() + BRT_MS);
+  return [new Date(Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), 1) - BRT_MS), new Date(Date.UTC(l.getUTCFullYear(), l.getUTCMonth() + 1, 1) - BRT_MS)];
+}
+/** Limite do plano do dono da loja (null = sem limite: a conta proprietária) e quantos posts no X já há no mês da data. */
+export async function xQuota(storeId: string, at = new Date()): Promise<XQuota> {
+  const [s] = await rows(sql`SELECT owner_id FROM stores WHERE id = ${storeId}`);
+  const owner = s?.owner_id ? String(s.owner_id) : "";
+  const [from, to] = monthOf(at);
+  // Conta o que está na fila e o que saiu no X; post que falhou no X não conta
+  const [u] = await rows(sql`
+    SELECT count(*) AS n FROM social_posts
+    WHERE store_id = ${storeId} AND networks @> '["x"]'::jsonb AND run_at >= ${from} AND run_at < ${to}
+      AND (status IN ('pending', 'sending') OR results -> 'x' ->> 'status' = 'done')`);
+  const used = Number(u?.n ?? 0) || 0;
+  if (!owner || isOwnerUser({ id: owner })) return { limit: null, used };
+  const { currentPlan } = await import("@/lib/plans/plan-service");
+  const plan = (await currentPlan(owner)).plan;
+  return { limit: (await getSocialConfig()).xLimits[plan] ?? 0, used };
 }
 
 export async function getSocialState(storeId: string): Promise<SocialState> {
-  const available = NETWORKS.filter(networkReady);
+  const available = await readyNetworks();
   try {
-    const [accounts, posts, [s]] = await Promise.all([
+    const [accounts, posts, [s], x] = await Promise.all([
       rows(sql`SELECT network, name, avatar_url, status, last_error FROM social_accounts WHERE store_id = ${storeId}`),
       rows(sql`
         (SELECT * FROM social_posts WHERE store_id = ${storeId} AND status IN ('pending', 'sending') ORDER BY run_at LIMIT 100)
         UNION ALL
         (SELECT * FROM social_posts WHERE store_id = ${storeId} AND status NOT IN ('pending', 'sending') ORDER BY run_at DESC LIMIT 30)`),
       rows(sql`SELECT value FROM system_settings WHERE key = ${slotsKey(storeId)}`),
+      xQuota(storeId),
     ]);
     const slots = s ? cleanSlots(JSON.parse(String(s.value))) : DEFAULT_SLOTS;
     return {
@@ -104,10 +135,11 @@ export async function getSocialState(storeId: string): Promise<SocialState> {
       slots: slots.length ? slots : DEFAULT_SLOTS,
       accounts: accounts.filter((a) => isNetwork(a.network)).map((a) => ({ network: a.network as Network, name: String(a.name), avatarUrl: str(a.avatar_url), status: a.status === "active" ? "active" : "expired", lastError: str(a.last_error) })),
       posts: posts.map(toPost),
+      x,
     };
   } catch (e) {
     if (!/does not exist/i.test((e as Error)?.message || "")) console.error("[social] estado:", (e as Error)?.message);
-    return { ready: false, available, accounts: [], slots: DEFAULT_SLOTS, posts: [] };
+    return { ready: false, available, accounts: [], slots: DEFAULT_SLOTS, posts: [], x: { limit: 0, used: 0 } };
   }
 }
 
@@ -161,6 +193,11 @@ export async function createPost(storeId: string, p: PostInput): Promise<SocialP
     const taken = await rows(sql`SELECT run_at FROM social_posts WHERE store_id = ${storeId} AND status IN ('pending', 'sending') AND run_at > now()`);
     runAt = nextFreeSlot(slots, taken.map((t) => new Date(t.run_at as string)));
   } else runAt = new Date(p.when);
+  if (p.networks.includes("x")) {
+    const q = await xQuota(storeId, runAt);
+    if (q.limit !== null && q.used >= q.limit)
+      throw new SocialError(q.limit ? `Seu plano inclui ${q.limit} posts no X por mês, e esse mês já está completo. Tire o X deste post.` : "Seu plano não inclui posts no X. Tire o X deste post.");
+  }
   const [r] = await rows(sql`
     INSERT INTO social_posts (store_id, images, caption, networks, run_at)
     VALUES (${storeId}, ${JSON.stringify(p.images)}::jsonb, ${p.caption.trim()}, ${JSON.stringify(p.networks)}::jsonb, ${runAt}) RETURNING *`);

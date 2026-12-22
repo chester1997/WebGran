@@ -117,7 +117,7 @@ export default function SocialClient({ state }: { state: SocialState }) {
         </div>
       </section>
 
-      <Composer connected={connected} slots={state.slots} upcoming={upcoming} onError={(m) => setToast({ type: "error", message: m })} onDone={(m) => { setToast({ type: "success", message: m }); router.refresh(); }} />
+      <Composer connected={connected} x={state.x} slots={state.slots} upcoming={upcoming} onError={(m) => setToast({ type: "error", message: m })} onDone={(m) => { setToast({ type: "success", message: m }); router.refresh(); }} />
 
       <Slots key={state.slots.join()} saved={state.slots} busy={busy} onSave={(slots) => act(() => saveSlotsAction(slots), "Horários da fila salvos.")} />
 
@@ -207,13 +207,15 @@ function PostRow({ post, children }: { post: SocialPostView; children?: React.Re
   );
 }
 
-function Composer({ connected, slots, upcoming, onError, onDone }: { connected: Network[]; slots: string[]; upcoming: SocialPostView[]; onError: (m: string) => void; onDone: (m: string) => void }) {
+function Composer({ connected, x, slots, upcoming, onError, onDone }: { connected: Network[]; x: SocialState["x"]; slots: string[]; upcoming: SocialPostView[]; onError: (m: string) => void; onDone: (m: string) => void }) {
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(0);
   const [caption, setCaption] = useState("");
   // Toda rede conectada vem marcada; aqui ficam só as que o lojista desmarcou
   const [off, setOff] = useState<Network[]>([]);
-  const nets = connected.filter((n) => !off.includes(n));
+  // X sem posts sobrando no mês (o limite vem do plano) não pode ser marcado
+  const xFull = x.limit !== null && x.used >= x.limit;
+  const nets = connected.filter((n) => !off.includes(n) && !(n === "x" && xFull));
   const [mode, setMode] = useState<"queue" | "now" | "date">("queue");
   const [date, setDate] = useState("");
   const [busy, start] = useTransition();
@@ -298,14 +300,20 @@ function Composer({ connected, slots, upcoming, onError, onDone }: { connected: 
           <div className="flex flex-wrap gap-2">
             {ORDER.filter((n) => connected.includes(n)).map((n) => {
               const on = nets.includes(n);
+              const blocked = n === "x" && xFull;
               return (
-                <button key={n} type="button" aria-pressed={on} onClick={() => setOff(on ? [...off, n] : off.filter((x) => x !== n))}
-                  className={`inline-flex h-10 items-center gap-2 rounded-[6px] border px-3.5 text-[13.5px] transition-colors ${on ? "border-[#3b82f6]/60 bg-[#3b82f6]/12 text-white" : "border-white/10 text-zinc-400 hover:border-white/20"}`}>
+                <button key={n} type="button" aria-pressed={on} disabled={blocked} onClick={() => setOff(on ? [...off, n] : off.filter((x) => x !== n))}
+                  className={`inline-flex h-10 items-center gap-2 rounded-[6px] border px-3.5 text-[13.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${on ? "border-[#3b82f6]/60 bg-[#3b82f6]/12 text-white" : "border-white/10 text-zinc-400 hover:border-white/20"}`}>
                   {on ? <Check className="h-4 w-4 text-[#60a5fa]" /> : <Plus className="h-4 w-4" />}{NAME[n]}
                 </button>
               );
             })}
           </div>
+          {connected.includes("x") && x.limit !== null && (
+            <p className={`mt-2 text-[12.5px] ${xFull ? "text-amber-200" : "text-zinc-500"}`}>
+              {x.limit === 0 ? "Seu plano não inclui posts no X." : `X: ${x.used} de ${x.limit} posts neste mês${xFull ? ". O limite do mês acabou." : "."}`}
+            </p>
+          )}
         </div>
 
         <div>
