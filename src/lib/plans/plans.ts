@@ -1,14 +1,17 @@
 import { isOwnerUser, OWNER_USER_ID } from "@/lib/bots/owner-guard";
 
 /**
- * Assinatura da plataforma: Free (com taxa por venda) e os planos pagos criados no admin (Start, Pro...). Liberada para todos,
- * inclusive a escolha de plano no cadastro. Para voltar a ser só da conta proprietária, troque para false.
+ * Assinatura da plataforma: Free (com taxa por venda) e os planos pagos criados no admin.
+ * Escondida dos lojistas desde 22/12/2026 (todos ficam na taxa por venda); só a conta proprietária vê.
+ * Quem já tinha pago continua sem taxa até o fim do período (isFeeFreeAt). Para liberar a todos de novo, troque para true.
  * Arquivo seguro para o navegador; o que mexe no banco fica em plan-service, plan-catalog e plan-coupons.
  */
-export const PLANS_RELEASED: boolean = true;
+export const PLANS_RELEASED: boolean = false;
 
-export const plansEnabledFor = (userId?: string | null): boolean => !!userId && (PLANS_RELEASED || userId === OWNER_USER_ID);
-export const plansVisible = (user?: { id?: string; email?: string | null } | null): boolean => !!user?.id && (PLANS_RELEASED || isOwnerUser(user));
+/** Os testes simulam a Assinatura liberada com WEBGRAN_TEST_PLANS=1 */
+const released = () => PLANS_RELEASED || process.env.WEBGRAN_TEST_PLANS === "1";
+export const plansEnabledFor = (userId?: string | null): boolean => !!userId && (released() || userId === OWNER_USER_ID);
+export const plansVisible = (user?: { id?: string; email?: string | null } | null): boolean => !!user?.id && (released() || isOwnerUser(user));
 
 /** "free" ou o id de um plano do catálogo. No banco também existe "pending": conta nova que ainda não escolheu. */
 export type PlanId = string;

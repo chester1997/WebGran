@@ -1,3 +1,5 @@
+// Estes testes valem com a Assinatura liberada para todos
+process.env.WEBGRAN_TEST_PLANS = "1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rows = vi.fn();

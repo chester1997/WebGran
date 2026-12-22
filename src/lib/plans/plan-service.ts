@@ -85,7 +85,7 @@ export function storeLockedRecent(storeId: string, now = Date.now()): Promise<Pl
 
 /** Nesta data a conta estava no Start/Pro? (venda sem taxa) */
 export async function isFeeFreeAt(userId: string, at: Date): Promise<boolean> {
-  if (!plansEnabledFor(userId)) return false;
+  // Vale mesmo com a Assinatura escondida: quem já pagou não volta a pagar taxa antes do fim do período
   try {
     // Uma falha passageira do banco não pode cobrar taxa de quem paga mensalidade: tenta de novo antes de desistir
     const r = await readRow(userId).catch(() => readRow(userId));
