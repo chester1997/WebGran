@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
   if (!process.env.CRON_SECRET) return NextResponse.json({ error: "CRON_SECRET não configurado." }, { status: 503 });
   if (!isAuthorized(authHeader)) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
+  const started = Date.now();
   try {
     const { processFlowJobs } = await import("@/lib/flows/flow-jobs");
     // Integrações: entregas pendentes (webhooks e pixels). Falha aqui não para a fila dos fluxos.
@@ -34,7 +35,14 @@ export async function GET(req: NextRequest) {
     } catch (err) {
       console.warn("[cron/flow-jobs] Avisos de plano:", (err as Error)?.message);
     }
-    const result = await processFlowJobs({ budgetMs: 40_000 });
+    // Redes sociais: posts agendados que chegaram na hora
+    try {
+      const { processSocialPosts } = await import("@/lib/social/service");
+      await processSocialPosts({ budgetMs: 15_000 });
+    } catch (err) {
+      console.warn("[cron/flow-jobs] Redes sociais:", (err as Error)?.message);
+    }
+    const result = await processFlowJobs({ budgetMs: Math.max(10_000, 45_000 - (Date.now() - started)) });
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
     console.error("[cron/flow-jobs] Falhou:", (err as Error)?.message);

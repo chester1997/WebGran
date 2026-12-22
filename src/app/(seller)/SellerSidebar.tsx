@@ -381,6 +381,17 @@ export default function SellerSidebar({
                   accent="blue"
                 >{lockIcon("repost")}</SidebarNavItem>
               )}
+              {/* Redes sociais: em teste, só a conta proprietária */}
+              {isOwnerUser(sellerProfile) && (
+                <SidebarNavItem
+                  href="/seller/automacoes/redes-sociais"
+                  label="Redes sociais"
+                  isActive={pathname.startsWith("/seller/automacoes/redes-sociais")}
+                  onClick={(e) => handleLinkClick(e, "/seller/automacoes/redes-sociais")}
+                  icon={SolarSellerBannersIcon}
+                  accent="blue"
+                />
+              )}
               {webStore && (
                 <SidebarNavItem
                   href="/seller/loja-web"
