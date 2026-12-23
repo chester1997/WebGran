@@ -28,10 +28,10 @@ export async function reconcilePayments(opts: { budgetMs?: number; sweepOld?: bo
   const deadline = Date.now() + (opts.budgetMs ?? 12_000);
   const result: ReconcileResult = { checked: 0, recovered: [], redelivered: [], errors: 0 };
 
-  // O Pix do Mercado Pago vale 24h: olhamos as últimas 26h. A varredura antiga (até 7 dias) pega um pedaço por hora
+  // O Pix do Mercado Pago vale 24h: olhamos as últimas 26h. A varredura antiga (até 30 dias) pega um pedaço por hora
   // (os pedidos criados naquela hora do dia), então cada um é conferido uma vez por dia.
   const window = opts.sweepOld
-    ? sql`created_at BETWEEN now() - interval '7 days' AND now() - interval '26 hours' AND extract(hour FROM created_at) = extract(hour FROM now())`
+    ? sql`created_at BETWEEN now() - interval '30 days' AND now() - interval '26 hours' AND extract(hour FROM created_at) = extract(hour FROM now())`
     : sql`created_at BETWEEN now() - interval '26 hours' AND now() - interval '2 minutes'`;
   const pending = await rows(sql`
     SELECT id FROM orders
