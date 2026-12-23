@@ -24,7 +24,7 @@ import { db } from "@/db";
 import { repostAccounts, repostLogs, repostRules, repostWorkerHeartbeat } from "@/db/schema";
 import { repostDecrypt as decrypt } from "@/lib/repost/crypto";
 import { storeLocked } from "@/lib/plans/plan-service";
-import { decidePost, normalizeOptions, plainText, CAPTION_LIMIT, MESSAGE_LIMIT, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
+import { decidePost, GENERAL_TOPIC, normalizeOptions, plainText, topicRoute, CAPTION_LIMIT, MESSAGE_LIMIT, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
 
 const API_ID = Number(process.env.TELEGRAM_API_ID || 0);
 const API_HASH = process.env.TELEGRAM_API_HASH || "";
@@ -92,7 +92,17 @@ function kindOf(m: Api.Message): "photo" | "video" | "document" | "text" | null 
   return null;
 }
 
-function wanted(o: RepostOptions, m: Api.Message) {
+/** Em qual tópico do supergrupo a mensagem está (grupo sem tópicos: sempre o Geral) */
+function topicOf(m: Api.Message): number {
+  const r = m.replyTo;
+  if (!(r instanceof Api.MessageReplyHeader) || !r.forumTopic) return GENERAL_TOPIC;
+  return r.replyToTopId || r.replyToMsgId || GENERAL_TOPIC;
+}
+
+/** Tópico do destino: no Telegram, postar num tópico é responder à mensagem que o criou (o Geral não precisa) */
+const replyTopic = (d: RepostChat) => (d.topic && d.topic.id !== GENERAL_TOPIC ? new Api.InputReplyToMessage({ replyToMsgId: d.topic.id }) : undefined);
+
+function wanted(o: Pick<RepostOptions, "photos" | "videos" | "documents" | "text">, m: Api.Message) {
   const k = kindOf(m);
   return (k === "photo" && o.photos) || (k === "video" && o.videos) || (k === "document" && o.documents) || (k === "text" && o.text);
 }
@@ -100,27 +110,28 @@ function wanted(o: RepostOptions, m: Api.Message) {
 const htmlOf = (m: Api.Message) => (m.message ? HTMLParser.unparse(m.message, m.entities || []) : "");
 
 // ── Envio para um destino ──────────────────────────────────────────────────
-async function sendText(client: TelegramClient, peer: Api.TypeInputPeer, html: string, noWebpage: boolean) {
+async function sendText(client: TelegramClient, peer: Api.TypeInputPeer, html: string, noWebpage: boolean, replyTo?: Api.InputReplyToMessage) {
   const [text, entities] = HTMLParser.parse(html);
   if (!text.trim()) return;
   for (let i = 0; i < text.length; i += MESSAGE_LIMIT) {
     const part = i === 0 && text.length <= MESSAGE_LIMIT ? { text, entities } : { text: text.slice(i, i + MESSAGE_LIMIT), entities: [] };
-    await client.invoke(new Api.messages.SendMessage({ peer, message: part.text, entities: part.entities, noWebpage, randomId: generateRandomBigInt() }));
+    await client.invoke(new Api.messages.SendMessage({ peer, replyTo, message: part.text, entities: part.entities, noWebpage, randomId: generateRandomBigInt() }));
   }
 }
 
 /** Copia a mídia reaproveitando o arquivo (sem baixar) */
-async function sendNative(client: TelegramClient, peer: Api.TypeInputPeer, msgs: Api.Message[], caption: string) {
+async function sendNative(client: TelegramClient, peer: Api.TypeInputPeer, msgs: Api.Message[], caption: string, replyTo?: Api.InputReplyToMessage) {
   const [text, entities] = HTMLParser.parse(caption);
   if (msgs.length === 1) {
     await client.invoke(
-      new Api.messages.SendMedia({ peer, media: toInputMedia(msgs[0]), message: text, entities, randomId: generateRandomBigInt() }),
+      new Api.messages.SendMedia({ peer, replyTo, media: toInputMedia(msgs[0]), message: text, entities, randomId: generateRandomBigInt() }),
     );
     return;
   }
   await client.invoke(
     new Api.messages.SendMultiMedia({
       peer,
+      replyTo,
       multiMedia: msgs.map(
         (m, i) =>
           new Api.InputSingleMedia({ media: toInputMedia(m), randomId: generateRandomBigInt(), message: i === 0 ? text : "", entities: i === 0 ? entities : [] }),
@@ -142,7 +153,7 @@ function toInputMedia(m: Api.Message): Api.TypeInputMedia {
 }
 
 /** Conteúdo protegido: baixa e reenvia */
-async function sendDownloaded(client: TelegramClient, peer: Api.TypeInputPeer, msgs: Api.Message[], caption: string) {
+async function sendDownloaded(client: TelegramClient, peer: Api.TypeInputPeer, msgs: Api.Message[], caption: string, replyTo?: Api.InputReplyToMessage) {
   const files: CustomFile[] = [];
   const attrs: Api.TypeDocumentAttribute[][] = [];
   for (const m of msgs) {
@@ -164,6 +175,7 @@ async function sendDownloaded(client: TelegramClient, peer: Api.TypeInputPeer, m
     attributes: files.length === 1 ? attrs[0] : (attrs as never),
     supportsStreaming: true,
     workers: 4,
+    ...(replyTo ? { replyTo: replyTo.replyToMsgId } : {}),
   });
 }
 
@@ -173,7 +185,10 @@ async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]) {
   const lastId = Math.max(...msgs.map((m) => m.id));
   const firstCaption = msgs.find((m) => m.message)?.message ? htmlOf(msgs.find((m) => m.message)!) : "";
   const preview = plainText(firstCaption).slice(0, 140) || null;
-  const items = msgs.filter((m) => wanted(o, m));
+  // Supergrupo com tópicos escolhidos: cada tópico tem suas mídias e seus destinos (quem não foi escolhido nem chega aqui)
+  const route = topicRoute(o, topicOf(msgs[0]), rule.dests);
+  const dests = route?.dests || [];
+  const items = route ? msgs.filter((m) => wanted(route.types, m)) : [];
 
   const finish = async (status: "sent" | "skipped" | "error", detail: string | null, ok = 0) => {
     await db
@@ -181,7 +196,7 @@ async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]) {
       .set({
         lastMessageId: sql`GREATEST(${repostRules.lastMessageId}, ${lastId})`,
         lastRunAt: new Date(),
-        ...(status === "sent" ? { sentCount: sql`${repostRules.sentCount} + 1`, lastError: ok < rule.dests.length ? detail : null } : {}),
+        ...(status === "sent" ? { sentCount: sql`${repostRules.sentCount} + 1`, lastError: ok < dests.length ? detail : null } : {}),
         ...(status === "skipped" ? { skippedCount: sql`${repostRules.skippedCount} + 1` } : {}),
         ...(status === "error" ? { errorCount: sql`${repostRules.errorCount} + 1`, lastError: detail } : {}),
       })
@@ -195,7 +210,7 @@ async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]) {
         detail,
         preview,
         destsOk: ok,
-        destsTotal: rule.dests.length,
+        destsTotal: dests.length,
       });
     }
     rule.lastMessageId = Math.max(rule.lastMessageId, lastId);
@@ -212,24 +227,25 @@ async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]) {
 
   let ok = 0;
   const errors: string[] = [];
-  for (const dest of rule.dests) {
+  for (const dest of dests) {
     const peer = inputPeer(dest);
+    const into = replyTopic(dest);
     try {
-      if (isText) await sendText(conn.client, peer, caption, noWebpage);
+      if (isText) await sendText(conn.client, peer, caption, noWebpage, into);
       else {
         const cap = longCaption ? "" : caption;
         try {
-          await sendNative(conn.client, peer, items.slice(0, 10), cap);
+          await sendNative(conn.client, peer, items.slice(0, 10), cap, into);
         } catch (e) {
           if (!/FORWARDS_RESTRICTED|MEDIA_EMPTY|FILE_REFERENCE/.test(errText(e))) throw e;
-          await sendDownloaded(conn.client, peer, items.slice(0, 10), cap);
+          await sendDownloaded(conn.client, peer, items.slice(0, 10), cap, into);
         }
-        if (longCaption) await sendText(conn.client, peer, caption, true);
+        if (longCaption) await sendText(conn.client, peer, caption, true, into);
       }
       ok++;
     } catch (e) {
       const m = errText(e);
-      errors.push(`${dest.title}: ${friendlySendError(m)}`);
+      errors.push(`${dest.title}${into ? ` (${dest.topic!.title})` : ""}: ${friendlySendError(m)}`);
       log(`[regra ${rule.id}] erro em ${dest.title}:`, m);
     }
     await sleep(o.delaySec * 1000);
@@ -241,6 +257,8 @@ async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]) {
 function friendlySendError(m: string) {
   if (/CHAT_WRITE_FORBIDDEN|CHAT_ADMIN_REQUIRED|CHAT_SEND_.*FORBIDDEN/.test(m)) return "a conta não pode postar aqui";
   if (/CHANNEL_PRIVATE|CHANNEL_INVALID|PEER_ID_INVALID/.test(m)) return "a conta não está mais neste canal";
+  if (/TOPIC_CLOSED/.test(m)) return "o tópico está fechado";
+  if (/TOPIC_DELETED|REPLY_MESSAGE_ID_INVALID|MSG_ID_INVALID/.test(m)) return "o tópico não existe mais";
   if (/SLOWMODE_WAIT/.test(m)) return "modo lento do grupo";
   if (/FLOOD/.test(m)) return "limite do Telegram, tentando de novo depois";
   return m;
@@ -282,10 +300,18 @@ async function checkRule(conn: Conn, rule: Rule) {
     if (tail[0].groupedId && groups.length > 1 && (full || now - Math.max(...tail.map((m) => m.date)) < 4)) groups.pop();
     else if (tail[0].groupedId && !full && now - Math.max(...tail.map((m) => m.date)) < 4) groups.pop();
 
+    let ignored = false;
     for (const g of groups) {
       if (!conns.get(conn.accountId)?.rules.has(rule.id)) return; // desligada no meio
+      if (!topicRoute(rule.options, topicOf(g[0]), rule.dests)) {
+        // tópico não escolhido: só anda para a frente, sem contar como pulado
+        rule.lastMessageId = Math.max(rule.lastMessageId, ...g.map((m) => m.id));
+        ignored = true;
+        continue;
+      }
       await processGroup(conn, rule, g);
     }
+    if (ignored) await db.update(repostRules).set({ lastMessageId: sql`GREATEST(${repostRules.lastMessageId}, ${rule.lastMessageId})` }).where(eq(repostRules.id, rule.id));
     // histórico: ainda tem mais, segue sem esperar a próxima volta
     if (full && groups.length) setTimeout(() => enqueue(conn, rule), 500);
   } catch (e) {
@@ -315,6 +341,8 @@ const isMedia = (m: Api.Message) => {
  */
 async function startPoint(conn: Conn, rule: Rule, peer: Api.TypeInputPeer): Promise<number> {
   const o = rule.options;
+  // Com tópicos escolhidos, a contagem de mídias olha só para eles
+  const counts = (m: Api.Message) => isMedia(m) && !!topicRoute(o, topicOf(m), rule.dests);
   if (o.historyMode === "new") {
     const [latest] = await conn.client.getMessages(peer, { limit: 1 });
     return latest?.id || 0;
@@ -326,7 +354,7 @@ async function startPoint(conn: Conn, rule: Rule, peer: Api.TypeInputPeer): Prom
       if (!(m instanceof Api.Message)) continue;
       const g = m.groupedId ? String(m.groupedId) : null;
       if (count >= o.historyCount && (!group || g !== group)) return m.id;
-      if (isMedia(m)) count++;
+      if (counts(m)) count++;
       group = g;
     }
     return -1;
@@ -339,7 +367,7 @@ async function startPoint(conn: Conn, rule: Rule, peer: Api.TypeInputPeer): Prom
     if (!(m instanceof Api.Message)) continue;
     const g = m.groupedId ? String(m.groupedId) : null;
     if (count >= o.skipFirst && (!group || g !== group)) return lastId;
-    if (isMedia(m)) count++;
+    if (counts(m)) count++;
     group = g;
     lastId = m.id;
   }

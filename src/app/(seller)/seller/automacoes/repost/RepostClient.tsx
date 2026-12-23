@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { Button, Card, ConfirmDialog, Switch, Toast } from "@/components/seller-v2";
 import SellerPageHeader from "@/components/layout/SellerPageHeader";
-import { DEFAULT_OPTIONS, DEFAULT_SALES_TERMS, previewRules, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
+import { DEFAULT_OPTIONS, DEFAULT_SALES_TERMS, previewRules, topicsError, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
 import type { RepostRuleView, RepostState } from "@/lib/repost/service";
 import type { ChatOption } from "@/lib/repost/telegram-account";
 import {
@@ -36,11 +36,13 @@ import {
   deleteRuleAction,
   disconnectAction,
   listChatsAction,
+  listTopicsAction,
   saveRuleAction,
   saveKeysAction,
   sendCodeAction,
   toggleRuleAction,
 } from "./actions";
+import { destLabel, DestTopics, SourceTopics, type TopicsState } from "./TopicRoutes";
 
 type ToastState = { type: "success" | "error"; message: string } | null;
 
@@ -423,7 +425,7 @@ function ChatPicker({
   const hidden = mode === "many" ? chats.filter((c) => !c.canPost).length : 0;
 
   const toggle = (c: ChatOption) => {
-    const plain: RepostChat = { id: c.id, accessHash: c.accessHash, kind: c.kind, title: c.title, username: c.username };
+    const plain: RepostChat = { id: c.id, accessHash: c.accessHash, kind: c.kind, title: c.title, username: c.username, ...(c.forum ? { forum: true } : {}) };
     if (mode === "one") return onChange([plain]);
     onChange(ids.has(c.id) ? selected.filter((s) => s.id !== c.id) : [...selected, plain]);
   };
@@ -433,7 +435,7 @@ function ChatPicker({
       <div className="flex items-center gap-2 border-b border-white/[0.06] px-3">
         <Search className="h-4 w-4 text-zinc-500" />
         <input className="h-10 flex-1 bg-transparent text-[13.5px] text-white placeholder:text-zinc-500 outline-none" placeholder="Buscar canal ou grupo" value={q} onChange={(e) => setQ(e.target.value)} />
-        {mode === "many" && <span className="text-[12px] text-zinc-400">{selected.length} escolhido{selected.length === 1 ? "" : "s"}</span>}
+        {mode === "many" && <span className="text-[12px] text-zinc-400">{ids.size} escolhido{ids.size === 1 ? "" : "s"}</span>}
       </div>
       <ul className="max-h-[260px] overflow-y-auto p-1.5">
         {list.length === 0 && <li className="px-3 py-6 text-center text-[12.5px] text-zinc-500">Nada encontrado.</li>}
@@ -457,6 +459,7 @@ function ChatPicker({
                   <span className="block truncate text-[13.5px] text-white">{c.title}</span>
                   <span className="block truncate text-[11.5px] text-zinc-500">
                     {c.type}
+                    {c.forum ? " com tópicos" : ""}
                     {c.username ? ` · @${c.username}` : ""}
                   </span>
                 </span>
@@ -500,14 +503,49 @@ function RuleEditor({
   const o = d.options;
   const setO = (patch: Partial<RepostOptions>) => setD((p) => ({ ...p, options: { ...p.options, ...patch } }));
   const fullOptions = useMemo<RepostOptions>(() => ({ ...o, excludeTerms: linesToList(excl), removeLines: linesToList(rmLines), salesTerms: linesToList(salesTerms) }), [o, excl, rmLines, salesTerms]);
+
+  // Supergrupos com tópicos (a origem e os destinos): busca a lista de cada um uma vez
+  const [topicsOf, setTopicsOf] = useState<Record<string, TopicsState>>({});
+  const asked = useRef(new Set<string>());
+  // A lista atual do Telegram manda; antes de ela chegar, vale o que está salvo no repost
+  const withForum = (c: RepostChat): RepostChat => {
+    const now = chats?.find((x) => x.id === c.id);
+    return now ? { ...c, accessHash: now.accessHash, forum: !!now.forum } : c;
+  };
+  const source = d.source[0] ? withForum(d.source[0]) : null;
+  const forumDests = [...new Map(d.dests.map((x) => [x.id, withForum(x)])).values()].filter((x) => x.forum);
+  const [byTopic, setByTopic] = useState(initial.options.topics.length > 0);
+  const useTopics = byTopic && !!source?.forum;
+  const loadTopics = useCallback(async (chat: RepostChat) => {
+    const res = await listTopicsAction(chat).catch(() => ({ ok: false, error: "Sem conexão.", topics: undefined }));
+    setTopicsOf((all) => ({ ...all, [chat.id]: res.ok && res.topics ? res.topics : { error: res.error || "Não foi possível buscar os tópicos." } }));
+  }, []);
+  const needed = [...(useTopics && source ? [source] : []), ...forumDests];
+  useEffect(() => {
+    for (const c of needed) {
+      if (asked.current.has(c.id)) continue;
+      asked.current.add(c.id);
+      void loadTopics(c);
+    }
+  });
+  const retryTopics = (c: RepostChat) => {
+    setTopicsOf((all) => ({ ...all, [c.id]: undefined }));
+    void loadTopics(c);
+  };
+
   const test = useMemo(() => (sample.trim() ? previewRules(fullOptions, sample) : null), [fullOptions, sample]);
 
   const save = async () => {
     if (!d.source[0]) return onToast({ type: "error", message: "Escolha o canal de origem." });
     if (!d.dests.length) return onToast({ type: "error", message: "Escolha pelo menos um destino." });
-    if (!o.photos && !o.videos && !o.documents && !o.text) return onToast({ type: "error", message: "Marque pelo menos um tipo de post." });
+    const topics = useTopics ? o.topics : [];
+    if (useTopics) {
+      if (!topics.length) return onToast({ type: "error", message: "Marque pelo menos um tópico, ou volte para o grupo todo." });
+      const problem = topicsError({ ...fullOptions, topics }, d.dests);
+      if (problem) return onToast({ type: "error", message: problem });
+    } else if (!o.photos && !o.videos && !o.documents && !o.text) return onToast({ type: "error", message: "Marque pelo menos um tipo de post." });
     setSaving(true);
-    const res = await saveRuleAction({ id: d.id, name: d.name, source: d.source[0], dests: d.dests, options: fullOptions, active: d.active });
+    const res = await saveRuleAction({ id: d.id, name: d.name, source: source!, dests: d.dests.map(withForum), options: { ...fullOptions, topics }, active: d.active });
     setSaving(false);
     if (!res.ok) return onToast({ type: "error", message: res.error || "Não foi possível salvar." });
     onToast({ type: "success", message: d.active ? "Repost salvo e ligado." : "Repost salvo." });
@@ -552,7 +590,12 @@ function RuleEditor({
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-start">
             <div>
               <p className={label}>De onde pegar (origem)</p>
-              <ChatPicker chats={chats} mode="one" selected={d.source} onChange={(v) => setD({ ...d, source: v, dests: d.dests.filter((x) => x.id !== v[0]?.id) })} />
+              <ChatPicker chats={chats} mode="one" selected={d.source} onChange={(v) => {
+                // outro grupo tem outros tópicos: a escolha recomeça
+                const same = v[0]?.id === d.source[0]?.id;
+                if (!same) setByTopic(false);
+                setD({ ...d, source: v, dests: d.dests.filter((x) => x.id !== v[0]?.id), options: same ? o : { ...o, topics: [] } });
+              }} />
               <p className={hint}>Qualquer canal ou grupo que a conta segue.</p>
             </div>
             <ArrowRight className="mx-auto hidden h-5 w-5 text-[#60a5fa] lg:mt-24 lg:block" />
@@ -563,10 +606,38 @@ function RuleEditor({
             </div>
           </div>
         )}
+        {forumDests.length > 0 && (
+          <div className="mt-4 grid gap-3 lg:grid-cols-2">
+            {forumDests.map((c) => (
+              <DestTopics
+                key={c.id}
+                chat={c}
+                topics={topicsOf[c.id]}
+                selected={d.dests.filter((x) => x.id === c.id)}
+                onChange={(v) => setD({ ...d, dests: [...d.dests.filter((x) => x.id !== c.id), ...v] })}
+                onRetry={() => retryTopics(c)}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* Tipos */}
-      <section>
+      {/* Tópicos do supergrupo de origem */}
+      {source?.forum && (
+        <section>
+          <h3 className="mb-1 text-[14px] font-semibold text-white">Tópicos de {source.title}</h3>
+          <p className="mb-3 text-[12.5px] text-zinc-400">Pegue o grupo inteiro ou escolha os tópicos, com a mídia e os destinos de cada um.</p>
+          <div className="mb-4 flex flex-wrap gap-2">
+            <button type="button" aria-pressed={!byTopic} onClick={() => setByTopic(false)} className={chip(!byTopic)}>Grupo todo</button>
+            <button type="button" aria-pressed={byTopic} onClick={() => setByTopic(true)} className={chip(byTopic)}>Escolher tópicos</button>
+          </div>
+          {byTopic && <SourceTopics topics={topicsOf[source.id]} value={o.topics} onChange={(topics) => setO({ topics })} dests={d.dests} onRetry={() => retryTopics(source)} />}
+          {byTopic && d.id && <p className={hint}>Tópico marcado depois só pega os posts novos dele. Para trazer os antigos, crie outro repost com esse tópico.</p>}
+        </section>
+      )}
+
+      {/* Tipos: com tópicos escolhidos, cada tópico tem os seus */}
+      <section hidden={useTopics}>
         <h3 className="mb-3 text-[14px] font-semibold text-white">O que repostar</h3>
         <div className="flex flex-wrap gap-2">
           {types.map((t) => {
@@ -869,9 +940,9 @@ function RuleRow({ rule, canRun, onEdit, onToast }: { rule: RepostRuleView; canR
             <p className="truncate text-[14.5px] font-semibold text-white">{rule.name}</p>
           </div>
           <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12.5px] text-zinc-400">
-            <span className="text-zinc-200">{rule.source.title}</span>
+            <span className="text-zinc-200">{rule.source.title}{rule.options.topics.length > 0 && ` (${rule.options.topics.length === 1 ? rule.options.topics[0].title : `${rule.options.topics.length} tópicos`})`}</span>
             <ArrowRight className="h-3.5 w-3.5 text-[#60a5fa]" />
-            {rule.dests.length === 1 ? rule.dests[0].title : `${rule.dests.length} destinos`}
+            {rule.dests.length === 1 ? destLabel(rule.dests[0]) : `${rule.dests.length} destinos`}
           </p>
         </div>
         <div className="flex items-center gap-1">

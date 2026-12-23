@@ -1,10 +1,11 @@
 import "server-only";
 import { TelegramClient, Api, sessions } from "telegram";
+import bigInt from "big-integer";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { repostAccounts, repostRules } from "@/db/schema";
 import { repostEncrypt as encrypt, repostDecrypt as decrypt, repostKeyConfigured } from "./crypto";
-import type { RepostChat } from "./rules";
+import { GENERAL_TOPIC, type RepostChat } from "./rules";
 
 /**
  * Conta pessoal do Telegram do Repost (GramJS = Telethon em JavaScript).
@@ -209,7 +210,7 @@ export async function listChats(storeId: string): Promise<{ ok: boolean; chats?:
         const isGroup = Boolean(e.megagroup);
         const admin = Boolean(e.creator || e.adminRights?.postMessages);
         const canPost = isGroup ? !e.defaultBannedRights?.sendMessages || admin : admin;
-        out.push({ id: String(e.id), accessHash: e.accessHash ? String(e.accessHash) : null, kind: "channel", title: e.title, username: e.username || null, canPost, type: isGroup ? "grupo" : "canal" });
+        out.push({ id: String(e.id), accessHash: e.accessHash ? String(e.accessHash) : null, kind: "channel", title: e.title, username: e.username || null, canPost, type: isGroup ? "grupo" : "canal", ...(e.forum ? { forum: true } : {}) });
       } else if (e instanceof Api.Chat && !e.deactivated) {
         out.push({ id: String(e.id), accessHash: null, kind: "chat", title: e.title, username: null, canPost: true, type: "grupo" });
       }
@@ -220,6 +221,40 @@ export async function listChats(storeId: string): Promise<{ ok: boolean; chats?:
       await db.update(repostAccounts).set({ status: "expired", updatedAt: new Date() }).where(eq(repostAccounts.storeId, storeId));
       return { ok: false, error: "A sessão foi encerrada no Telegram. Conecte a conta de novo." };
     }
+    return { ok: false, error: friendly(e) };
+  } finally {
+    await close(client);
+  }
+}
+
+export type TopicOption = { id: number; title: string; closed: boolean };
+
+/** Tópicos de um supergrupo que a conta segue */
+export async function listTopics(storeId: string, chat: RepostChat): Promise<{ ok: boolean; topics?: TopicOption[]; error?: string }> {
+  const acc = await getAcc(storeId);
+  const creds = credsOf(acc);
+  if (!acc?.sessionEnc || acc.status !== "active") return { ok: false, error: "Conecte a conta primeiro." };
+  if (!creds) return { ok: false, error: NO_KEYS };
+  if (!chat.id || !chat.accessHash) return { ok: false, error: "Atualize a lista de grupos e tente de novo." };
+  const client = await openClient(creds, acc.sessionEnc);
+  try {
+    const channel = new Api.InputChannel({ channelId: bigInt(chat.id), accessHash: bigInt(chat.accessHash) });
+    const found = new Map<number, TopicOption>();
+    let offset = { offsetDate: 0, offsetId: 0, offsetTopic: 0 };
+    for (let page = 0; page < 10; page++) {
+      const res = await client.invoke(new Api.channels.GetForumTopics({ channel, limit: 100, ...offset }));
+      const list = res.topics.filter((t): t is Api.ForumTopic => t instanceof Api.ForumTopic);
+      const before = found.size;
+      for (const t of list) found.set(t.id, { id: t.id, title: t.title, closed: Boolean(t.closed) });
+      const last = list[list.length - 1];
+      if (!last || found.size === before || found.size >= res.count) break;
+      const top = res.messages.find((m) => m.id === last.topMessage);
+      offset = { offsetDate: top && "date" in top ? Number(top.date) : last.date, offsetId: last.topMessage, offsetTopic: last.id };
+    }
+    // Geral primeiro; os outros na ordem do Telegram
+    return { ok: true, topics: [...found.values()].sort((a, b) => Number(b.id === GENERAL_TOPIC) - Number(a.id === GENERAL_TOPIC)) };
+  } catch (e) {
+    if (/CHANNEL_FORUM_MISSING/.test(msgOf(e))) return { ok: false, error: "Este grupo não tem mais tópicos." };
     return { ok: false, error: friendly(e) };
   } finally {
     await close(client);

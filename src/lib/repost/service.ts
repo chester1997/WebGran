@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { repostAccounts, repostLogs, repostRules, repostWorkerHeartbeat } from "@/db/schema";
-import { normalizeOptions, type RepostChat, type RepostOptions } from "./rules";
+import { destKey, normalizeOptions, topicsError, type RepostChat, type RepostOptions } from "./rules";
 import { envCreds } from "./telegram-account";
 import { repostKeyConfigured } from "./crypto";
 
@@ -96,12 +96,14 @@ export async function getRepostState(storeId: string): Promise<RepostState> {
   }
 }
 
-const cleanChat = (c: RepostChat): RepostChat => ({
+export const cleanChat = (c: RepostChat): RepostChat => ({
   id: String(c.id).replace(/\D/g, ""),
   accessHash: c.accessHash ? String(c.accessHash).replace(/[^\d-]/g, "") : null,
   kind: c.kind === "chat" ? "chat" : "channel",
   title: String(c.title || "").slice(0, 200),
   username: c.username ? String(c.username).slice(0, 64) : null,
+  ...(c.forum ? { forum: true } : {}),
+  ...(c.forum && Number(c.topic?.id) > 0 ? { topic: { id: Math.floor(Number(c.topic!.id)), title: String(c.topic!.title || "").slice(0, 200) } } : {}),
 });
 
 export type RuleInput = { id?: string; name: string; source: RepostChat; dests: RepostChat[]; options: unknown; active: boolean };
@@ -112,13 +114,17 @@ export async function saveRule(storeId: string, input: RuleInput): Promise<{ ok:
   if (!input.source?.id) return { ok: false, error: "Escolha o canal de origem." };
   const source = cleanChat(input.source);
   const dests = (input.dests || []).map(cleanChat).filter((d) => d.id && d.id !== source.id);
-  const unique = [...new Map(dests.map((d) => [d.id, d])).values()].slice(0, 100);
+  const unique = [...new Map(dests.map((d) => [destKey(d), d])).values()].slice(0, 100);
   if (!unique.length) return { ok: false, error: "Escolha pelo menos um destino." };
+  const options = normalizeOptions(input.options);
+  if (!source.forum) options.topics = [];
+  const topicProblem = topicsError(options, unique);
+  if (topicProblem) return { ok: false, error: topicProblem };
   const values = {
     name: (input.name || "").trim().slice(0, 80) || source.title,
     source,
     dests: unique,
-    options: normalizeOptions(input.options),
+    options,
     active: Boolean(input.active),
     updatedAt: new Date(),
   };

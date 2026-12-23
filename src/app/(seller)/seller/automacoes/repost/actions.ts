@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { getCurrentStore } from "@/lib/auth";
 import { verifyPlatformV2ActionAccess } from "@/lib/bots/owner-guard";
 import { planLocks } from "@/lib/plans/plan-service";
+import type { RepostChat } from "@/lib/repost/rules";
 import { LOCKED_MESSAGE } from "@/lib/plans/plans";
-import { confirmCode, confirmPassword, disconnectAccount, friendly, listChats, saveApiKeys, startLogin, type ChatOption } from "@/lib/repost/telegram-account";
-import { deleteRule, saveRule, setRuleActive, type RuleInput } from "@/lib/repost/service";
+import { confirmCode, confirmPassword, disconnectAccount, friendly, listChats, listTopics, saveApiKeys, startLogin, type ChatOption, type TopicOption } from "@/lib/repost/telegram-account";
+import { cleanChat, deleteRule, saveRule, setRuleActive, type RuleInput } from "@/lib/repost/service";
 
 type Res<T = object> = { ok: boolean; error?: string } & Partial<T>;
 const fail = <T,>(error: string) => ({ ok: false, error }) as Res<T>;
@@ -62,6 +63,10 @@ export async function disconnectAction() {
 
 export async function listChatsAction() {
   return run<{ chats: ChatOption[] }>((storeId) => listChats(storeId));
+}
+
+export async function listTopicsAction(chat: RepostChat) {
+  return run<{ topics: TopicOption[] }>((storeId) => listTopics(storeId, cleanChat(chat)));
 }
 
 export async function saveRuleAction(input: RuleInput) {

@@ -3,7 +3,35 @@
  * A legenda chega em HTML do Telegram (<b>, <a href>…) para manter a formatação e os links escondidos.
  */
 
-export type RepostChat = { id: string; accessHash?: string | null; kind: "channel" | "chat" | "user"; title: string; username?: string | null };
+export type RepostChat = {
+  id: string;
+  accessHash?: string | null;
+  kind: "channel" | "chat" | "user";
+  title: string;
+  username?: string | null;
+  /** Supergrupo com tópicos */
+  forum?: boolean;
+  /** Só em destino: em qual tópico postar (sem isso, vai no Geral) */
+  topic?: { id: number; title: string } | null;
+};
+
+/** O tópico "Geral" de todo supergrupo */
+export const GENERAL_TOPIC = 1;
+
+/** Um tópico da origem: o que pegar dele e para onde mandar */
+export type RepostTopic = {
+  id: number;
+  title: string;
+  photos: boolean;
+  videos: boolean;
+  documents: boolean;
+  text: boolean;
+  /** Chaves (destKey) dos destinos deste tópico; null = todos os destinos do repost */
+  dests: string[] | null;
+};
+
+/** O mesmo grupo pode ser destino mais de uma vez, um para cada tópico dele */
+export const destKey = (d: Pick<RepostChat, "id" | "topic">) => (d.topic && d.topic.id !== GENERAL_TOPIC ? `${d.id}:${d.topic.id}` : d.id);
 
 export type RepostOptions = {
   photos: boolean;
@@ -33,6 +61,8 @@ export type RepostOptions = {
   historyCount: number;
   /** No histórico completo: pula as N primeiras mídias (as mais antigas) */
   skipFirst: number;
+  /** Supergrupo: só estes tópicos, cada um com seu filtro e destinos. Vazio = o grupo todo */
+  topics: RepostTopic[];
 };
 
 export const DEFAULT_SALES_TERMS = ["pix", "r$", "compre", "comprovante", "combo"];
@@ -56,6 +86,7 @@ export const DEFAULT_OPTIONS: RepostOptions = {
   historyMode: "new",
   historyCount: 100,
   skipFirst: 0,
+  topics: [],
 };
 
 const int = (v: unknown, min: number, max: number, def: number) => {
@@ -68,6 +99,46 @@ const lines = (v: unknown) =>
     .map((x) => String(x ?? "").trim())
     .filter(Boolean)
     .slice(0, 50);
+
+function normalizeTopics(raw: unknown): RepostTopic[] {
+  const seen = new Map<number, RepostTopic>();
+  for (const t of (Array.isArray(raw) ? raw : []) as Partial<RepostTopic>[]) {
+    const id = Math.floor(Number(t?.id));
+    if (!(id > 0) || seen.size >= 300) continue;
+    seen.set(id, {
+      id,
+      title: String(t.title ?? "").slice(0, 200),
+      photos: Boolean(t.photos),
+      videos: Boolean(t.videos),
+      documents: Boolean(t.documents),
+      text: Boolean(t.text),
+      dests: Array.isArray(t.dests) ? [...new Set(t.dests.map(String))].slice(0, 200) : null,
+    });
+  }
+  return [...seen.values()];
+}
+
+/** Para onde vai um post deste tópico e quais mídias valem. null = tópico não escolhido. */
+export function topicRoute<D extends Pick<RepostChat, "id" | "topic">>(
+  opts: RepostOptions,
+  topicId: number,
+  dests: D[],
+): { types: Pick<RepostOptions, "photos" | "videos" | "documents" | "text">; dests: D[] } | null {
+  if (!opts.topics.length) return { types: opts, dests };
+  const t = opts.topics.find((x) => x.id === topicId);
+  if (!t) return null;
+  const only = t.dests;
+  return { types: t, dests: only ? dests.filter((d) => only.includes(destKey(d))) : dests };
+}
+
+/** Problema na escolha dos tópicos, ou null */
+export function topicsError(opts: RepostOptions, dests: RepostChat[]): string | null {
+  for (const t of opts.topics) {
+    if (!t.photos && !t.videos && !t.documents && !t.text) return `Marque o que pegar do tópico "${t.title}".`;
+    if (!topicRoute(opts, t.id, dests)?.dests.length) return `Escolha para onde vai o tópico "${t.title}".`;
+  }
+  return null;
+}
 
 /** Normaliza o que vem do painel ou do banco */
 export function normalizeOptions(raw: unknown): RepostOptions {
@@ -95,6 +166,7 @@ export function normalizeOptions(raw: unknown): RepostOptions {
     historyMode: o.historyMode === "all" || o.historyMode === "last" ? o.historyMode : "new",
     historyCount: int(o.historyCount, 1, 100_000, DEFAULT_OPTIONS.historyCount),
     skipFirst: int(o.skipFirst, 0, 1_000_000, 0),
+    topics: normalizeTopics(o.topics),
   };
 }
 
