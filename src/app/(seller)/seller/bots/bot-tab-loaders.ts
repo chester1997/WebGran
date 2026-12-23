@@ -120,7 +120,7 @@ export async function loadBotTabData(
             }
             if (visibleProductIds.length === 0) return { allProducts: [] as any[], visibilityMap };
             const list = await db.query.products.findMany({
-              where: and(eq(products.storeId, store.id), inArray(products.id, visibleProductIds)),
+              where: and(eq(products.storeId, store.id), inArray(products.id, visibleProductIds), notWebProduct()),
               orderBy: [desc(products.createdAt)],
               with: {
                 category: true,

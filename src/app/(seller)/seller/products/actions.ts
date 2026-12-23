@@ -2,9 +2,10 @@
 
 import { requireSeller, getCurrentStore } from "@/lib/auth";
 import { db } from "@/db";
-import { products, productVideos, productCarousels, carouselProducts, productBotVisibility, telegramBots } from "@/db/schema";
+import { products, productVideos, productCarousels, carouselProducts, comboProducts, cartItems, productBotVisibility, telegramBots } from "@/db/schema";
 import { revalidatePath } from "next/cache";
-import { eq, and, count, inArray, min } from "drizzle-orm";
+import { eq, and, count, inArray, min, sql } from "drizzle-orm";
+import { DELETED, notDeleted } from "@/lib/webstore/scope";
 import { getStorageProvider, generateMultiTenantStoragePath } from "@/lib/storage/provider";
 import { checkLimit } from "@/lib/entitlements/entitlement-service";
 import { MediaLifecycleService } from "@/lib/storage/lifecycle-service";
@@ -111,7 +112,7 @@ export async function createProductAction(formData: FormData): Promise<CreatePro
     const prodCountRes = await db
       .select({ count: count() })
       .from(products)
-      .where(eq(products.storeId, store.id));
+      .where(and(eq(products.storeId, store.id), notDeleted()));
     const currentCount = prodCountRes[0]?.count || 0;
     const limitCheck = await checkLimit(seller.id, "max_products", currentCount);
     if (!limitCheck.allowed) {
@@ -818,6 +819,17 @@ export async function updateProductAction(productId: string, formData: FormData)
   return { success: true };
 }
 
+/** Alguém comprou, tem acesso ou gerou Pix deste produto (sozinho ou dentro de um combo)? */
+async function productHasSales(productId: string): Promise<boolean> {
+  const { rows } = await import("@/lib/integrations/db-util");
+  const [r] = await rows(sql`SELECT (
+    EXISTS (SELECT 1 FROM order_items WHERE product_id = ${productId})
+    OR EXISTS (SELECT 1 FROM accesses WHERE product_id = ${productId})
+    OR EXISTS (SELECT 1 FROM order_items WHERE combo_snapshot IS NOT NULL AND combo_snapshot::text LIKE ${`%${productId}%`})
+  ) AS sold`);
+  return r?.sold === true;
+}
+
 export async function deleteProductAction(productId: string) {
   await requireSeller();
   const store = await getCurrentStore();
@@ -830,7 +842,20 @@ export async function deleteProductAction(productId: string) {
     where: and(eq(products.id, productId), eq(products.storeId, store.id)),
   });
 
-  if (existing) {
+  // Produto que já foi vendido (ou tem Pix em aberto): não apaga a linha, porque o banco apagaria junto o acesso
+  // de quem pagou. Ele some do painel, da loja, dos carrosséis e dos combos, e os compradores continuam acessando.
+  if (existing && (await productHasSales(productId))) {
+    await db.transaction(async (tx) => {
+      await tx.update(products).set({
+        status: DELETED,
+        slug: `${existing.slug}-excluido-${productId.slice(0, 8)}`, // libera o endereço para um produto novo com o mesmo nome
+        updatedAt: new Date(),
+      }).where(and(eq(products.id, productId), eq(products.storeId, store.id)));
+      await tx.delete(carouselProducts).where(eq(carouselProducts.productId, productId));
+      await tx.delete(comboProducts).where(eq(comboProducts.productId, productId));
+      await tx.delete(cartItems).where(eq(cartItems.productId, productId));
+    });
+  } else if (existing) {
     await db.delete(products).where(and(eq(products.id, productId), eq(products.storeId, store.id)));
 
     // Cleanup images from Bunny Storage safely

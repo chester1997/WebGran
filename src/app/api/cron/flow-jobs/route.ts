@@ -21,6 +21,16 @@ export async function GET(req: NextRequest) {
   const started = Date.now();
   try {
     const { processFlowJobs } = await import("@/lib/flows/flow-jobs");
+    // Vendas: a cada 10 minutos confere no gateway os Pix pendentes e entrega o que ficou para trás
+    const minute = new Date().getUTCMinutes();
+    if (minute % 10 === 0) {
+      try {
+        const { reconcilePayments } = await import("@/lib/payments/pending-reconciliation");
+        await reconcilePayments({ budgetMs: 12_000, sweepOld: minute === 30 });
+      } catch (err) {
+        console.warn("[cron/flow-jobs] Conferência de pagamentos:", (err as Error)?.message);
+      }
+    }
     // Integrações: entregas pendentes (webhooks e pixels). Falha aqui não para a fila dos fluxos.
     try {
       const { processDeliveries } = await import("@/lib/integrations/events");

@@ -82,6 +82,7 @@ export class TelegramDeliveryService {
       const botService = new TelegramBotService(botToken);
       const member = await botService.getChatMember(telegramChatId, telegramUserId);
       const status = member?.status;
+      if (status === 'restricted') return member?.is_member === true;
       return status === 'member' || status === 'administrator' || status === 'creator';
     } catch {
       return false;
@@ -117,6 +118,15 @@ export class TelegramDeliveryService {
       inviteLink: linkObj.invite_link,
       expireDate: linkObj.expire_date || expireDateTimestamp || null
     };
+  }
+
+  /** Cancela um convite antigo. Nunca lança: o convite pode já ter sido usado ou criado por outro bot. */
+  static async revokeInvite(botToken: string, telegramChatId: string, inviteLink: string): Promise<void> {
+    try {
+      await new TelegramBotService(botToken).revokeChatInviteLink(telegramChatId, inviteLink);
+    } catch (err) {
+      console.warn("[TelegramDeliveryService] Convite antigo não cancelado:", (err as Error)?.message);
+    }
   }
 
   /**

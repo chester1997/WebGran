@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { db } from '@/db';
 import { sellerPaymentConnections, orders, stores, paymentWebhookEvents } from '@/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, inArray } from 'drizzle-orm';
 import { encrypt, decrypt } from '@/lib/encryption';
 import { CreatePaymentParams, PixPaymentResponse } from '../types';
 import { AccessDeliveryService } from '@/lib/delivery/access-delivery-service';
@@ -677,8 +677,18 @@ export class PushinPayProvider {
       ),
     });
 
+    // Evento repetido só é ignorado se o pedido já saiu de pendente. O evento é gravado antes da confirmação:
+    // se a primeira tentativa falhou no meio (PushinPay fora do ar, por exemplo), o reenvio precisa concluir a venda.
     if (existingEvent) {
-      return { success: true, alreadyProcessed: true };
+      const unfinished = rawStatus === 'paid' && Boolean(await db.query.orders.findFirst({
+        where: and(
+          inArray(orders.paymentId, [transactionId, transactionId.toLowerCase(), transactionId.toUpperCase()]),
+          eq(orders.paymentMethod, 'pushinpay'),
+          eq(orders.status, 'pending')
+        ),
+        columns: { id: true },
+      }));
+      if (!unfinished) return { success: true, alreadyProcessed: true };
     }
 
     // Record event

@@ -1,4 +1,4 @@
-import { notLike } from "drizzle-orm";
+import { and, ne, notLike } from "drizzle-orm";
 import { products } from "@/db/schema";
 
 /**
@@ -8,5 +8,11 @@ import { products } from "@/db/schema";
  */
 export const WEB_ACTIVE = "web_active";
 export const WEB_DRAFT = "web_draft";
-export const notWebProduct = () => notLike(products.status, "web_%");
+/**
+ * Produto excluído pelo vendedor que já teve venda. Some de todas as telas e da loja, mas a linha fica no banco:
+ * apagar a linha apagaria em cascata o acesso de quem já pagou.
+ */
+export const DELETED = "deleted";
+export const notDeleted = () => ne(products.status, DELETED);
+export const notWebProduct = () => and(notLike(products.status, "web_%"), notDeleted());
 export const isWebStatus = (s: string | null | undefined) => typeof s === "string" && s.startsWith("web_");

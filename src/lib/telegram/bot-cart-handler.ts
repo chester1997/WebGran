@@ -1092,7 +1092,8 @@ export async function formatAccessesMessage(
       const resolution = await AccessLifecycleService.resolveAccessDestination(
         acc.id,
         store.slug,
-        String(telegramUserId)
+        String(telegramUserId),
+        { renewInvite: false } // a lista não renova todos de uma vez; o convite é conferido no clique
       );
 
       if (resolution.destinationType === "PRODUCT_VIDEO" && resolution.destinationUrl) {
@@ -1108,7 +1109,9 @@ export async function formatAccessesMessage(
         inlineKeyboardRows.push([
           {
             text: `▶️ Acessar: ${shortTitle}`,
-            url: acc.inviteLink || resolution.destinationUrl,
+            url: resolution.destinationType === "INVITE"
+              ? `${new URL(miniAppUrl).origin}/api/telegram/access/redirect?accessId=${acc.id}&storeSlug=${store.slug}`
+              : resolution.destinationUrl || acc.inviteLink,
           },
         ]);
       } else {

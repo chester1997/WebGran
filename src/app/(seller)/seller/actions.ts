@@ -4,6 +4,7 @@ import { requireSeller, getCurrentStore } from "@/lib/auth";
 import { db } from "@/db";
 import { stores, products, categories, telegramBots } from "@/db/schema";
 import { and, eq, count } from "drizzle-orm";
+import { notDeleted } from "@/lib/webstore/scope";
 import { revalidatePath } from "next/cache";
 import { AnalyticsService } from "@/lib/analytics/analytics-service";
 import { checkLimit } from "@/lib/entitlements/entitlement-service";
@@ -116,7 +117,7 @@ export async function createProduct(formData: FormData) {
   const [prodCountRes] = await db
     .select({ value: count() })
     .from(products)
-    .where(eq(products.storeId, store.id));
+    .where(and(eq(products.storeId, store.id), notDeleted()));
   const currentCount = prodCountRes?.value ?? 0;
 
   const productCheck = await checkLimit(user.id, "max_products", currentCount);

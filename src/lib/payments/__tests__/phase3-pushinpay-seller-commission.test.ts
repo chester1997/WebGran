@@ -666,6 +666,8 @@ describe('Phase 3: PushinPay + SellerCommissionService Engine Integration Suite'
       id: 'existing-event-id',
       eventId: 'pushin_tx-123_paid',
     });
+    // Nenhum pedido ainda pendente para esta transação: a venda já foi concluída
+    dbMock.query.orders.findFirst.mockResolvedValue(undefined);
 
     const webhookResult = await provider.handleWebhook(
       'conn-1',
@@ -680,6 +682,15 @@ describe('Phase 3: PushinPay + SellerCommissionService Engine Integration Suite'
     expect(webhookResult.alreadyProcessed).toBe(true);
     // Should NOT trigger order updates
     expect(dbMock.update).not.toHaveBeenCalled();
+  });
+
+  it('11b. reenvio do aviso conclui a venda quando a primeira tentativa falhou e o pedido segue pendente', async () => {
+    dbMock.query.paymentWebhookEvents.findFirst.mockResolvedValue({ id: 'existing-event-id', eventId: 'pushin_tx-123_paid' });
+    dbMock.query.orders.findFirst.mockResolvedValue({ id: 'order-123', status: 'pending', paymentId: 'tx-123', paymentMethod: 'pushinpay', storeId: 'store-1', total: '100.00' });
+
+    const webhookResult = await provider.handleWebhook('conn-1', JSON.stringify({ id: 'tx-123', status: 'paid' }), {});
+
+    expect(webhookResult.alreadyProcessed).toBeUndefined();
   });
 
   // -------------------------------------------------------------------------

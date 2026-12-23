@@ -35,7 +35,7 @@ export class AccessLifecycleService {
    * Resolves the exact content destination URL or renews single-use invite link dynamically based on real Telegram membership & access validity.
    * Returns a structured AccessDestinationResult object.
    */
-  static async resolveAccessDestination(accessId: string, storeSlug?: string, expectedTelegramUserId?: string): Promise<AccessDestinationResult> {
+  static async resolveAccessDestination(accessId: string, storeSlug?: string, expectedTelegramUserId?: string, opts: { renewInvite?: boolean } = {}): Promise<AccessDestinationResult> {
     const accessRecord = await db.query.accesses.findFirst({
       where: eq(accesses.id, accessId),
       with: {
@@ -328,7 +328,15 @@ export class AccessLifecycleService {
       (isLifetime || (accessRecord.expiresAt && accessRecord.expiresAt.getTime() > now.getTime()))
     );
 
-    if (hasExplicitlyValidInvite || hasUnexpiredAccessWithoutInviteDate) {
+    // O convite vale para uma entrada só. Se o comprador não está no grupo, ele pode já ter sido usado (saiu, trocou de conta)
+    // e o Telegram mostraria "link expirado" para sempre. Por isso, passado um tempo da última entrega, geramos outro.
+    // Com o cliente identificado o novo sai em 2 minutos; pelo botão da mensagem (sem identificação), um por dia, para não virar link compartilhável.
+    const lastIssued = accessRecord.updatedAt ? new Date(accessRecord.updatedAt).getTime() : now.getTime();
+    const renewAfterMs = expectedTelegramUserId ? 2 * 60_000 : 24 * 3_600_000;
+    const shouldRenew = opts.renewInvite !== false && now.getTime() - lastIssued >= renewAfterMs;
+    const currentInvite = hasExplicitlyValidInvite || hasUnexpiredAccessWithoutInviteDate ? accessRecord.inviteLink : null;
+
+    if (currentInvite && !shouldRenew) {
       return {
         success: true,
         status: 'ACTIVE',
@@ -358,6 +366,19 @@ export class AccessLifecycleService {
         freshInviteExpiresAt = new Date(inviteObj.expireDate * 1000);
       }
     } catch (inviteErr: any) {
+      // Não deu para renovar agora: melhor entregar o convite que já existe do que nada
+      if (currentInvite) {
+        console.warn(`[AccessLifecycleService] Convite não renovado para ${accessRecord.id}:`, inviteErr?.message);
+        return {
+          success: true,
+          status: 'ACTIVE',
+          destinationType: 'INVITE',
+          destinationUrl: currentInvite,
+          expiresAt: accessRecord.expiresAt,
+          membershipStatus: memberStatusStr,
+          telegramUserId: customer?.telegramUserId || undefined,
+        };
+      }
       const errMsg = inviteErr.message || "Erro desconhecido ao gerar convite no Telegram.";
       console.error(`[AccessLifecycleService] Failed to generate Telegram invite for access ${accessRecord.id}:`, errMsg);
       return {
@@ -379,7 +400,10 @@ export class AccessLifecycleService {
       updatedAt: now,
     }).where(eq(accesses.id, accessRecord.id));
 
-    console.log(`[AccessLifecycleService] Fresh invite link generated for Access ${accessRecord.id}: ${freshInviteLink}`);
+    // O convite anterior deixa de valer: só existe um por compra
+    if (currentInvite) await TelegramDeliveryService.revokeInvite(botToken, telegramChatId, currentInvite);
+
+    console.log(`[AccessLifecycleService] Fresh invite link generated for Access ${accessRecord.id}`);
 
     return {
       success: true,

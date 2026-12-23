@@ -734,8 +734,8 @@ export default function ProductsListClientV2({
           productToDelete ? (
             <span>
               Tem certeza que deseja excluir o produto{" "}
-              <strong className="text-[#f4f4f5]">"{productToDelete.title}"</strong>? Esta ação é irreversível
-              e removerá o produto do catálogo e de todas as vitrines associadas.
+              <strong className="text-[#f4f4f5]">"{productToDelete.title}"</strong>? Ele sai do catálogo e de todas as vitrines,
+              e isso não pode ser desfeito. Quem já comprou continua com o acesso.
             </span>
           ) : (
             ""

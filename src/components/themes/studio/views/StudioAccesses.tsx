@@ -57,7 +57,7 @@ export async function StudioAccesses({ storeSlug }: { storeSlug: string }) {
         };
       }
       try {
-        const res = await AccessLifecycleService.resolveAccessDestination(acc.id, storeSlug);
+        const res = await AccessLifecycleService.resolveAccessDestination(acc.id, storeSlug, undefined, { renewInvite: false });
         return {
           access: acc,
           destinationUrl: res.destinationUrl,
