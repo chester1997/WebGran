@@ -28,7 +28,12 @@ const nextConfig: NextConfig = {
   // A raiz do site é a landing page (HTML estático em /public/lp)
   async rewrites() {
     return {
-      beforeFiles: [{ source: "/", destination: "/lp/index.html" }],
+      beforeFiles: [
+        { source: "/", destination: "/lp/index.html" },
+        { source: "/termos", destination: "/lp/termos.html" },
+        { source: "/privacidade", destination: "/lp/privacidade.html" },
+        { source: "/cookies", destination: "/lp/cookies.html" },
+      ],
       afterFiles: [],
       fallback: [],
     };
