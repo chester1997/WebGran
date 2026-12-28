@@ -416,6 +416,8 @@ async function* topicMessages(client: TelegramClient, peer: Api.TypeInputPeer, t
     yield* news;
     at = news[news.length - 1].id;
     left -= news.length;
+    // encostou no limite de baixo: não há mais nada (e pedir outra página daria erro na biblioteca)
+    if (!o.reverse && at - minId <= 1) return;
     if (left > 0) await sleep(1_000); // ritmo que o Telegram aceita sem reclamar
   }
 }

@@ -50,7 +50,9 @@ class FakeTelegram {
     return all.slice(0, o.limit ?? all.length).map((m) => build(id, m));
   }
   async getMessages(peer: Api.InputPeerChannel, o: object) {
-    const { replyTo } = o as { replyTo?: number };
+    const { replyTo, offsetId, minId } = o as { replyTo?: number; offsetId?: number; minId?: number };
+    // igual à biblioteca: sem espaço entre os dois limites, ela quebra em vez de devolver vazio
+    if (offsetId && minId && offsetId - minId <= 1) throw new Error("Request not set yet");
     const all = this.chats[String(peer.channelId)].filter((m) => !replyTo || m.topic === replyTo).length;
     return Object.assign(this.list(peer, o), { total: this.claims ?? all });
   }
@@ -143,6 +145,20 @@ describe("motor do repost", () => {
     tg.chats[SRC].push({ id: 9000, topic: 9, media: "5555" }, { id: 9001, topic: 2, media: "6666" });
     await work(s, 2);
     expect(inTopic(tg, 21).at(-1)).toBe("6666");
+    expect(noRepeats(tg)).toBe(true);
+  });
+
+  it("confere o destino de novo quando os posts novos vêm logo depois do último lido", async () => {
+    const s = setup(tg, { topics: [topic(2, 21)], batchSize: 10 });
+    s.rule.dests = [dest(21)];
+    for (let i = 0; i < 6; i++) {
+      await work(s, 2);
+      tg.chats[SRC].push({ id: 100 + i, topic: 2, media: String(100 + i) });
+      await vi.advanceTimersByTimeAsync(40 * 60_000);
+    }
+    await work(s, 3);
+    expect(inTopic(tg, 21).slice(-6)).toEqual(["100", "101", "102", "103", "104", "105"]);
+    expect(db.sets.some((x) => String(x.lastError ?? "").includes("Request not set"))).toBe(false);
     expect(noRepeats(tg)).toBe(true);
   });
 
