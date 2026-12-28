@@ -62,7 +62,7 @@ function Ago({ iso }: { iso: string | null }) {
   useEffect(() => {
     const tick = () => setText(ago(iso));
     tick();
-    const t = setInterval(tick, 30_000);
+    const t = setInterval(tick, 5_000);
     return () => clearInterval(t);
   }, [iso]);
   return <span suppressHydrationWarning>{text}</span>;
@@ -71,7 +71,8 @@ function Ago({ iso }: { iso: string | null }) {
 function ago(iso: string | null) {
   if (!iso) return "nunca";
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return "agora";
+  if (s < 10) return "agora";
+  if (s < 60) return `há ${Math.floor(s / 5) * 5} s`;
   if (s < 3600) return `há ${Math.floor(s / 60)} min`;
   if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
   return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -1097,20 +1098,60 @@ function RuleRow({ rule, canRun, onEdit, onToast }: { rule: RepostRuleView; canR
 // ─────────────────────────────────────────────────────────────────────────────
 // Página
 // ─────────────────────────────────────────────────────────────────────────────
-export default function RepostClient({ state, initialChats = null }: { state: RepostState; initialChats?: ChatOption[] | null }) {
+const LIVE_MS = 3_000;
+
+/** Estado da página, atualizado ao vivo enquanto a aba está aberta e há repost ligado */
+function useLive(page: RepostState): { state: RepostState; live: boolean } {
+  const [last, setLast] = useState<{ page: RepostState; state: RepostState } | null>(null);
+  const [failed, setFailed] = useState(false);
+  // depois de salvar ou ligar, a página traz um estado novo: o que foi lido antes dele não vale mais
+  const state = last?.page === page ? last.state : page;
+  const on = state.rules.some((r) => r.active);
+  useEffect(() => {
+    if (!on) return;
+    const ctrl = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      if (document.visibilityState === "visible") {
+        try {
+          const res = await fetch("/api/seller/repost/live", { cache: "no-store", signal: ctrl.signal });
+          if (!res.ok) throw new Error(String(res.status));
+          const next = (await res.json()) as RepostState;
+          if (ctrl.signal.aborted) return;
+          // leitura do banco falhou: fica com o que já está na tela
+          if (next.ready) setLast({ page, state: next });
+          setFailed(false);
+        } catch {
+          if (ctrl.signal.aborted) return;
+          setFailed(true);
+        }
+      }
+      timer = setTimeout(tick, LIVE_MS);
+    };
+    // voltou para a aba: atualiza na hora
+    const onShow = () => {
+      if (document.visibilityState !== "visible" || !timer) return;
+      clearTimeout(timer);
+      timer = setTimeout(tick, 0);
+    };
+    timer = setTimeout(tick, LIVE_MS);
+    document.addEventListener("visibilitychange", onShow);
+    return () => {
+      ctrl.abort();
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onShow);
+    };
+  }, [on, page]);
+  return { state, live: on && !failed };
+}
+
+export default function RepostClient({ state: page, initialChats = null }: { state: RepostState; initialChats?: ChatOption[] | null }) {
+  const { state, live } = useLive(page);
   const [toast, setToast] = useState<ToastState>(null);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [chats, setChats] = useState<ChatOption[] | null>(initialChats);
   const [loadingChats, setLoadingChats] = useState(false);
   const connected = state.account?.status === "active";
-  // Enquanto verifica, envia o histórico ou pausa, a tela se atualiza sozinha
-  const pageRouter = useRouter();
-  const busy = !editing && state.rules.some((r) => r.active && r.options.historyMode !== "new");
-  useEffect(() => {
-    if (!busy) return;
-    const t = setInterval(() => document.visibilityState === "visible" && pageRouter.refresh(), 10_000);
-    return () => clearInterval(t);
-  }, [busy, pageRouter]);
   const ruleNames = new Map(state.rules.map((r) => [r.id, r.name]));
   const activeCount = state.rules.filter((r) => r.active).length;
 
@@ -1244,13 +1285,21 @@ export default function RepostClient({ state, initialChats = null }: { state: Re
         </Card>
 
         <Card padding="lg">
-          <SectionTitle icon={<Send className="h-[18px] w-[18px]" />} title="Últimos envios" />
+          <SectionTitle icon={<Send className="h-[18px] w-[18px]" />} title="Últimos envios" right={live && state.worker.online ? (
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#60a5fa]">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#3b82f6] opacity-60 motion-reduce:hidden" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#3b82f6]" />
+              </span>
+              Ao vivo
+            </span>
+          ) : undefined} />
           {state.logs.length === 0 ? (
             <p className="text-[12.5px] text-zinc-500">Os posts repostados aparecem aqui.</p>
           ) : (
             <ul className="-mx-1 max-h-[520px] space-y-1 overflow-y-auto">
               {state.logs.map((l) => (
-                <li key={l.id} className="rounded-md px-1 py-2">
+                <li key={l.id} className="rounded-md px-1 py-2 opacity-100 transition-opacity duration-300 starting:opacity-0">
                   <div className="flex items-center justify-between gap-2 text-[12px]">
                     <span
                       className={`inline-flex items-center gap-1 font-semibold ${
