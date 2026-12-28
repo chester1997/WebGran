@@ -8,12 +8,12 @@ import type { TopicOption } from "@/lib/repost/telegram-account";
 /** undefined = ainda buscando */
 export type TopicsState = TopicOption[] | { error: string } | undefined;
 
-const pill = (on: boolean) =>
+export const pill = (on: boolean) =>
   `h-8 max-w-full truncate rounded-md border px-3 text-[12.5px] font-medium transition-colors ${on ? "border-[#3b82f6]/50 bg-[#3b82f6]/15 text-[#bfdbfe]" : "border-white/10 text-zinc-400 hover:text-white"}`;
 
 export const destLabel = (d: RepostChat) => (d.topic ? `${d.title} › ${d.topic.title}` : d.title);
 
-function Status({ topics, onRetry }: { topics: TopicsState; onRetry: () => void }) {
+export function Status({ topics, onRetry }: { topics: TopicsState; onRetry: () => void }) {
   if (!topics) return <p className="flex items-center gap-2 text-[13px] text-zinc-400"><Loader2 className="h-4 w-4 animate-spin" /> Buscando os tópicos…</p>;
   if ("error" in topics)
     return (
@@ -24,7 +24,7 @@ function Status({ topics, onRetry }: { topics: TopicsState; onRetry: () => void 
   return null;
 }
 
-const MEDIA: { key: "photos" | "videos" | "documents" | "text"; label: string }[] = [
+export const MEDIA: { key: "photos" | "videos" | "documents" | "text"; label: string }[] = [
   { key: "photos", label: "Fotos" },
   { key: "videos", label: "Vídeos" },
   { key: "documents", label: "Arquivos" },

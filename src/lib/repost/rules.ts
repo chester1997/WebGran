@@ -63,6 +63,8 @@ export type RepostOptions = {
   skipFirst: number;
   /** Supergrupo: só estes tópicos, cada um com seu filtro e destinos. Vazio = o grupo todo */
   topics: RepostTopic[];
+  /** Criado em "Ligar tópicos": cada tópico aponta direto para quem recebe */
+  linked: boolean;
 };
 
 export const DEFAULT_SALES_TERMS = ["pix", "r$", "compre", "comprovante", "combo"];
@@ -87,6 +89,7 @@ export const DEFAULT_OPTIONS: RepostOptions = {
   historyCount: 100,
   skipFirst: 0,
   topics: [],
+  linked: false,
 };
 
 const int = (v: unknown, min: number, max: number, def: number) => {
@@ -140,6 +143,44 @@ export function topicsError(opts: RepostOptions, dests: RepostChat[]): string | 
   return null;
 }
 
+/** Chave de um tópico dentro de um grupo de destino (o Geral é o próprio grupo) */
+export const linkKey = (chatId: string, topicId: number) => (topicId === GENERAL_TOPIC ? chatId : `${chatId}:${topicId}`);
+
+/** Liga um tópico da origem a um grupo (ou tópico dele). key null = desliga. Sem destino, o tópico sai da lista. */
+export function setTopicLink(topics: RepostTopic[], from: { id: number; title: string }, chatId: string, key: string | null): RepostTopic[] {
+  const cur = topics.find((t) => t.id === from.id);
+  const dests = [...(cur?.dests ?? []).filter((k) => k !== chatId && !k.startsWith(`${chatId}:`)), ...(key ? [key] : [])];
+  if (!dests.length) return topics.filter((t) => t.id !== from.id);
+  if (cur) return topics.map((t) => (t.id === from.id ? { ...t, dests } : t));
+  return [...topics, { id: from.id, title: from.title, photos: true, videos: true, documents: false, text: false, dests }];
+}
+
+const nameKey = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Pares de tópicos com o mesmo nome (sem ligar para acento, maiúscula e emoji). Nome repetido fica de fora. */
+export function matchTopicsByName<T extends { id: number; title: string }>(from: T[], to: T[]): [T, T][] {
+  const only = (list: T[], k: string) => {
+    const hits = list.filter((t) => nameKey(t.title) === k);
+    return hits.length === 1 ? hits[0] : null;
+  };
+  return from.flatMap((f) => {
+    const k = nameKey(f.title);
+    const hit = k && only(from, k) ? only(to, k) : null;
+    return hit ? [[f, hit] as [T, T]] : [];
+  });
+}
+
+/** Monta a lista de destinos do repost a partir das ligações */
+export function linkedDests(topics: RepostTopic[], groups: RepostChat[], titleOf: (chatId: string, topicId: number) => string | undefined): RepostChat[] {
+  const keys = [...new Set(topics.flatMap((t) => t.dests ?? []))];
+  return keys.flatMap((k) => {
+    const [chatId, topicId] = k.split(":");
+    const g = groups.find((x) => x.id === chatId);
+    if (!g) return [];
+    return [{ ...g, topic: topicId ? { id: Number(topicId), title: titleOf(chatId, Number(topicId)) ?? "Tópico" } : null }];
+  });
+}
+
 /** Normaliza o que vem do painel ou do banco */
 export function normalizeOptions(raw: unknown): RepostOptions {
   const o = (raw && typeof raw === "object" ? raw : {}) as Partial<RepostOptions>;
@@ -167,6 +208,7 @@ export function normalizeOptions(raw: unknown): RepostOptions {
     historyCount: int(o.historyCount, 1, 100_000, DEFAULT_OPTIONS.historyCount),
     skipFirst: int(o.skipFirst, 0, 1_000_000, 0),
     topics: normalizeTopics(o.topics),
+    linked: o.linked === true,
   };
 }
 

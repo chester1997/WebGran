@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { Button, Card, ConfirmDialog, Switch, Toast } from "@/components/seller-v2";
 import SellerPageHeader from "@/components/layout/SellerPageHeader";
-import { DEFAULT_OPTIONS, DEFAULT_SALES_TERMS, previewRules, topicsError, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
+import { DEFAULT_OPTIONS, DEFAULT_SALES_TERMS, destKey, linkedDests, previewRules, setTopicLink, topicsError, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
 import type { RepostRuleView, RepostState } from "@/lib/repost/service";
 import type { ChatOption } from "@/lib/repost/telegram-account";
 import {
@@ -43,6 +43,7 @@ import {
   toggleRuleAction,
 } from "./actions";
 import { destLabel, DestTopics, SourceTopics, type TopicsState } from "./TopicRoutes";
+import { TopicLinks } from "./TopicLinks";
 
 type ToastState = { type: "success" | "error"; message: string } | null;
 
@@ -410,17 +411,20 @@ function ChatPicker({
   selected,
   onChange,
   exclude,
+  onlyForum,
 }: {
   chats: ChatOption[];
   mode: "one" | "many";
   selected: RepostChat[];
   onChange: (v: RepostChat[]) => void;
   exclude?: string;
+  /** Só supergrupos com tópicos */
+  onlyForum?: boolean;
 }) {
   const [q, setQ] = useState("");
   const ids = new Set(selected.map((s) => s.id));
   const list = chats
-    .filter((c) => (mode === "many" ? c.canPost : true) && c.id !== exclude)
+    .filter((c) => (mode === "many" ? c.canPost : true) && c.id !== exclude && (!onlyForum || c.forum))
     .filter((c) => !q || c.title.toLowerCase().includes(q.toLowerCase()) || (c.username || "").toLowerCase().includes(q.toLowerCase().replace(/^@/, "")));
   const hidden = mode === "many" ? chats.filter((c) => !c.canPost).length : 0;
 
@@ -438,7 +442,7 @@ function ChatPicker({
         {mode === "many" && <span className="text-[12px] text-zinc-400">{ids.size} escolhido{ids.size === 1 ? "" : "s"}</span>}
       </div>
       <ul className="max-h-[260px] overflow-y-auto p-1.5">
-        {list.length === 0 && <li className="px-3 py-6 text-center text-[12.5px] text-zinc-500">Nada encontrado.</li>}
+        {list.length === 0 && <li className="px-3 py-6 text-center text-[12.5px] text-zinc-500">{onlyForum && !q ? "Nenhum supergrupo com tópicos nesta conta." : "Nada encontrado."}</li>}
         {list.map((c) => {
           const on = ids.has(c.id);
           return (
@@ -494,7 +498,9 @@ function RuleEditor({
   onToast: (t: ToastState) => void;
 }) {
   const router = useRouter();
-  const [d, setD] = useState<Draft>(initial);
+  const linked = initial.options.linked;
+  // Ligando tópicos, os destinos são os grupos; o tópico de cada um fica nas ligações
+  const [d, setD] = useState<Draft>(() => (linked ? { ...initial, dests: [...new Map(initial.dests.map((x) => [x.id, { ...x, topic: null }])).values()] } : initial));
   const [excl, setExcl] = useState(initial.options.excludeTerms.join("\n"));
   const [rmLines, setRmLines] = useState(initial.options.removeLines.join("\n"));
   const [salesTerms, setSalesTerms] = useState(initial.options.salesTerms.join("\n"));
@@ -515,7 +521,7 @@ function RuleEditor({
   const source = d.source[0] ? withForum(d.source[0]) : null;
   const forumDests = [...new Map(d.dests.map((x) => [x.id, withForum(x)])).values()].filter((x) => x.forum);
   const [byTopic, setByTopic] = useState(initial.options.topics.length > 0);
-  const useTopics = byTopic && !!source?.forum;
+  const useTopics = (byTopic || linked) && !!source?.forum;
   const loadTopics = useCallback(async (chat: RepostChat) => {
     const res = await listTopicsAction(chat).catch(() => ({ ok: false, error: "Sem conexão.", topics: undefined }));
     setTopicsOf((all) => ({ ...all, [chat.id]: res.ok && res.topics ? res.topics : { error: res.error || "Não foi possível buscar os tópicos." } }));
@@ -533,19 +539,35 @@ function RuleEditor({
     void loadTopics(c);
   };
 
+  // Nome do tópico de destino: o atual no Telegram ou, se ele sumiu, o que estava salvo
+  const savedTitle = (key: string) => initial.dests.find((x) => destKey(x) === key)?.topic?.title;
+  const destTitle = (chatId: string, topicId: number) => {
+    const list = topicsOf[chatId];
+    return (Array.isArray(list) ? list.find((t) => t.id === topicId)?.title : undefined) ?? savedTitle(`${chatId}:${topicId}`);
+  };
+
   const test = useMemo(() => (sample.trim() ? previewRules(fullOptions, sample) : null), [fullOptions, sample]);
 
   const save = async () => {
     if (!d.source[0]) return onToast({ type: "error", message: "Escolha o canal de origem." });
     if (!d.dests.length) return onToast({ type: "error", message: "Escolha pelo menos um destino." });
+    if (linked && !useTopics) return onToast({ type: "error", message: "Este grupo não tem tópicos. Escolha outro ou crie um repost comum." });
     const topics = useTopics ? o.topics : [];
+    let dests = d.dests.map(withForum);
+    if (linked) {
+      if (!topics.length) return onToast({ type: "error", message: "Ligue pelo menos um tópico a quem vai receber." });
+      const idle = dests.find((g) => !topics.some((t) => t.dests?.some((k) => k === g.id || k.startsWith(`${g.id}:`))));
+      if (idle) return onToast({ type: "error", message: `Nenhum tópico está ligado a "${idle.title}". Ligue um ou tire dos destinos.` });
+      dests = linkedDests(topics, dests, destTitle);
+      if (dests.length > 100) return onToast({ type: "error", message: "São no máximo 100 destinos por repost." });
+    }
     if (useTopics) {
       if (!topics.length) return onToast({ type: "error", message: "Marque pelo menos um tópico, ou volte para o grupo todo." });
-      const problem = topicsError({ ...fullOptions, topics }, d.dests);
+      const problem = topicsError({ ...fullOptions, topics }, dests);
       if (problem) return onToast({ type: "error", message: problem });
     } else if (!o.photos && !o.videos && !o.documents && !o.text) return onToast({ type: "error", message: "Marque pelo menos um tipo de post." });
     setSaving(true);
-    const res = await saveRuleAction({ id: d.id, name: d.name, source: source!, dests: d.dests.map(withForum), options: { ...fullOptions, topics }, active: d.active });
+    const res = await saveRuleAction({ id: d.id, name: d.name, source: source!, dests, options: { ...fullOptions, topics }, active: d.active });
     setSaving(false);
     if (!res.ok) return onToast({ type: "error", message: res.error || "Não foi possível salvar." });
     onToast({ type: "success", message: d.active ? "Repost salvo e ligado." : "Repost salvo." });
@@ -563,7 +585,7 @@ function RuleEditor({
   return (
     <Card padding="lg" className="space-y-7 ring-1 ring-[#3b82f6]/30">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[16px] font-semibold text-white">{d.id ? "Editar repost" : "Novo repost"}</h2>
+        <h2 className="text-[16px] font-semibold text-white">{linked ? "Ligar tópicos" : d.id ? "Editar repost" : "Novo repost"}</h2>
         <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white">
           <X className="h-5 w-5" />
         </button>
@@ -571,7 +593,7 @@ function RuleEditor({
 
       <div className="max-w-[420px]">
         <label className={label} htmlFor="rp-name">Nome do repost</label>
-        <input id="rp-name" className={field} placeholder="Ex.: Canal da mentora → meus canais" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
+        <input id="rp-name" className={field} placeholder={linked ? "Ex.: Supergrupo A → Supergrupo B" : "Ex.: Canal da mentora → meus canais"} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
       </div>
 
       {/* Rota */}
@@ -590,23 +612,28 @@ function RuleEditor({
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-start">
             <div>
               <p className={label}>De onde pegar (origem)</p>
-              <ChatPicker chats={chats} mode="one" selected={d.source} onChange={(v) => {
+              <ChatPicker chats={chats} mode="one" onlyForum={linked} selected={d.source} onChange={(v) => {
                 // outro grupo tem outros tópicos: a escolha recomeça
                 const same = v[0]?.id === d.source[0]?.id;
                 if (!same) setByTopic(false);
                 setD({ ...d, source: v, dests: d.dests.filter((x) => x.id !== v[0]?.id), options: same ? o : { ...o, topics: [] } });
               }} />
-              <p className={hint}>Qualquer canal ou grupo que a conta segue.</p>
+              <p className={hint}>{linked ? "Só aparecem os supergrupos com tópicos." : "Qualquer canal ou grupo que a conta segue."}</p>
             </div>
             <ArrowRight className="mx-auto hidden h-5 w-5 text-[#60a5fa] lg:mt-24 lg:block" />
             <div>
               <p className={label}>Para onde enviar (destinos)</p>
-              <ChatPicker chats={chats} mode="many" selected={d.dests} onChange={(v) => setD({ ...d, dests: v })} exclude={d.source[0]?.id} />
-              <p className={hint}>Quantos quiser. A conta precisa poder postar neles.</p>
+              <ChatPicker chats={chats} mode="many" selected={d.dests} onChange={(v) => {
+                // tirou um grupo: as ligações dele saem junto
+                const gone = linked ? d.dests.filter((x) => !v.some((y) => y.id === x.id)) : [];
+                const topics = gone.reduce((acc, g) => acc.reduce((all, t) => setTopicLink(all, t, g.id, null), acc), o.topics);
+                setD({ ...d, dests: v, options: gone.length ? { ...o, topics } : o });
+              }} exclude={d.source[0]?.id} />
+              <p className={hint}>{linked ? "Supergrupos com tópicos, grupos comuns e canais. Quantos quiser." : "Quantos quiser. A conta precisa poder postar neles."}</p>
             </div>
           </div>
         )}
-        {forumDests.length > 0 && (
+        {!linked && forumDests.length > 0 && (
           <div className="mt-4 grid gap-3 lg:grid-cols-2">
             {forumDests.map((c) => (
               <DestTopics
@@ -622,8 +649,23 @@ function RuleEditor({
         )}
       </section>
 
+      {linked && (
+        <section>
+          <h3 className="mb-1 text-[14px] font-semibold text-white">Quem recebe cada tópico</h3>
+          {source && d.dests.length > 0 ? (
+            <>
+              <p className="mb-3 text-[12.5px] text-zinc-400">Em cada tópico de {source.title}, escolha para onde ele vai. O que ficar sem destino não é enviado.</p>
+              <TopicLinks source={source} groups={d.dests.map(withForum)} topicsOf={topicsOf} value={o.topics} onChange={(topics) => setO({ topics })} savedTitle={savedTitle} onRetry={retryTopics} />
+              {d.id && <p className={hint}>Tópico ligado depois só pega os posts novos dele. Para trazer os antigos, crie outra ligação com esse tópico.</p>}
+            </>
+          ) : (
+            <p className="rounded-md border border-dashed border-white/10 p-5 text-[13px] text-zinc-400">Escolha a origem e pelo menos um destino para ligar os tópicos.</p>
+          )}
+        </section>
+      )}
+
       {/* Tópicos do supergrupo de origem */}
-      {source?.forum && (
+      {!linked && source?.forum && (
         <section>
           <h3 className="mb-1 text-[14px] font-semibold text-white">Tópicos de {source.title}</h3>
           <p className="mb-3 text-[12.5px] text-zinc-400">Pegue o grupo inteiro ou escolha os tópicos, com a mídia e os destinos de cada um.</p>
@@ -944,6 +986,19 @@ function RuleRow({ rule, canRun, onEdit, onToast }: { rule: RepostRuleView; canR
             <ArrowRight className="h-3.5 w-3.5 text-[#60a5fa]" />
             {rule.dests.length === 1 ? destLabel(rule.dests[0]) : `${rule.dests.length} destinos`}
           </p>
+          {rule.options.linked && (
+            <ul className="mt-2 space-y-1 text-[12.5px] text-zinc-400">
+              {rule.options.topics.slice(0, 5).map((t) => {
+                const to = rule.dests.filter((x) => t.dests?.includes(destKey(x)));
+                return (
+                  <li key={t.id} className="truncate">
+                    {t.title} <span className="text-[#60a5fa]">→</span> {to.length > 2 ? `${to.length} destinos` : to.map(destLabel).join(", ")}
+                  </li>
+                );
+              })}
+              {rule.options.topics.length > 5 && <li>e mais {rule.options.topics.length - 5}</li>}
+            </ul>
+          )}
         </div>
         <div className="flex items-center gap-1">
           <Switch checked={active} onChange={toggle} />
@@ -1014,12 +1069,12 @@ export default function RepostClient({ state, initialChats = null }: { state: Re
     setChats(res.chats || []);
   };
 
-  const open = (rule?: RepostRuleView) => {
+  const open = (rule?: RepostRuleView, linked = false) => {
     if (!connected) return setToast({ type: "error", message: "Conecte a conta do Telegram primeiro." });
     setEditing(
       rule
         ? { id: rule.id, name: rule.name, source: [rule.source], dests: rule.dests, options: rule.options, active: rule.active }
-        : { name: "", source: [], dests: [], options: { ...DEFAULT_OPTIONS }, active: true },
+        : { name: "", source: [], dests: [], options: { ...DEFAULT_OPTIONS, linked }, active: true },
     );
     if (!chats && !loadingChats) void loadChats();
     requestAnimationFrame(() => document.getElementById("rp-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -1036,9 +1091,14 @@ export default function RepostClient({ state, initialChats = null }: { state: Re
           </span>
         }
         actions={
-          <Button onClick={() => open()} disabled={!state.ready} leftIcon={<Plus className="h-4 w-4" />}>
-            Novo repost
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => open(undefined, true)} disabled={!state.ready} leftIcon={<Link2 className="h-4 w-4" />}>
+              Ligar tópicos
+            </Button>
+            <Button onClick={() => open()} disabled={!state.ready} leftIcon={<Plus className="h-4 w-4" />}>
+              Novo repost
+            </Button>
+          </div>
         }
       />
 
@@ -1098,7 +1158,7 @@ export default function RepostClient({ state, initialChats = null }: { state: Re
       {editing && (
         <div id="rp-editor" className="scroll-mt-24">
           <RuleEditor
-            key={editing.id || "new"}
+            key={editing.id || (editing.options.linked ? "new-link" : "new")}
             initial={editing}
             chats={chats}
             loadingChats={loadingChats}
