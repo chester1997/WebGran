@@ -173,13 +173,18 @@ export async function startAfterCheck(storeId: string, id: string, epoch: string
   return done.length ? { ok: true } : { ok: false, error: "A verificação mudou. Atualize a página e confira de novo." };
 }
 
-/** Compara a origem com os destinos outra vez, sem enviar nada até o vendedor liberar */
-export async function recheckRule(storeId: string, id: string): Promise<{ ok: boolean; error?: string }> {
+/**
+ * Compara a origem com os destinos (de novo), sem enviar nada até o vendedor liberar.
+ * `resume`: o repost só mandava posts novos e passa a continuar de onde o destino parou.
+ */
+export async function recheckRule(storeId: string, id: string, resume = false): Promise<{ ok: boolean; error?: string }> {
   const cur = await db.query.repostRules.findFirst({ where: and(eq(repostRules.id, id), eq(repostRules.storeId, storeId)) });
   if (!cur) return { ok: false, error: "Regra não encontrada." };
-  const o = normalizeOptions(cur.options);
+  const o = normalizeOptions({ ...(cur.options as object), ...(resume ? { historyMode: "resume" } : {}) });
   if (!needsCheck(o)) return { ok: false, error: "Este repost só manda posts novos, não há o que verificar." };
-  await db.update(repostRules).set({ options: patchRun(restartRun(o, randomUUID())), lastMessageId: 0, lastError: null, active: true }).where(eq(repostRules.id, cur.id));
+  await db.update(repostRules).set({
+    options: sql`${JSON.stringify(o)}::jsonb || jsonb_build_object('run', COALESCE(${repostRules.options}->'run', '{}'::jsonb) || ${JSON.stringify(restartRun(o, randomUUID()))}::jsonb)`,
+    lastMessageId: 0, lastError: null, active: true }).where(eq(repostRules.id, cur.id));
   return { ok: true };
 }
 

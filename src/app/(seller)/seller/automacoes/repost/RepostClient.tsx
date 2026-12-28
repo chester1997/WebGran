@@ -732,6 +732,7 @@ function RuleEditor({
           ))}
         </div>
         {o.historyMode === "resume" && <p className={hint}>Compara {linked ? "cada tópico" : "a origem"} com o destino, acha o último post que já está lá e manda só o que vem depois. Vale também para o que você encaminhou por fora do WebGran.</p>}
+        {o.historyMode === "new" && <p className={hint}>Os posts que já existem na origem não são enviados. Para trazer os antigos sem repetir, use Continuar de onde parou.</p>}
         {o.historyMode === "last" && (
           <div className="mt-4 max-w-[420px]">
             <label className={label} htmlFor="rp-hcount">Quantas mídias antigas trazer</label>

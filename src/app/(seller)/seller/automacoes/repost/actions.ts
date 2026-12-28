@@ -84,8 +84,8 @@ export async function startAfterCheckAction(id: string, epoch: string, from: "co
   return run((storeId) => startAfterCheck(storeId, String(id), String(epoch), from === "gaps" ? "gaps" : "continue"));
 }
 
-export async function recheckRuleAction(id: string) {
-  return run((storeId) => recheckRule(storeId, String(id)));
+export async function recheckRuleAction(id: string, resume = false) {
+  return run((storeId) => recheckRule(storeId, String(id), resume === true));
 }
 
 export async function deleteRuleAction(id: string) {

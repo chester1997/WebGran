@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2, Pause, SearchCheck } from "lucide-react";
+import { ArrowRight, Loader2, Pause, Play, Radio, SearchCheck } from "lucide-react";
 import { Button } from "@/components/seller-v2/Button";
 import { destKey } from "@/lib/repost/rules";
 import { estimateMinutes, needsCheck, type CheckPair } from "@/lib/repost/run";
@@ -37,9 +37,10 @@ export function RunStatus({ rule, active, canRun, onToast }: { rule: RepostRuleV
 
   if (checked && run.phase === "check")
     return (
-      <p role="status" className="mt-3 flex items-center gap-2 rounded-md border border-[#3b82f6]/25 bg-[#3b82f6]/[0.07] px-3 py-2.5 text-[12.5px] text-[#bfdbfe]">
+      <p role="status" className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-[#3b82f6]/25 bg-[#3b82f6]/[0.07] px-3 py-2.5 text-[12.5px] text-[#bfdbfe]">
         {active ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <SearchCheck className="h-4 w-4 shrink-0" />}
-        {active ? run.progress || "A verificação começa em até 1 minuto. Nada sai antes dela." : "Ligue o repost para verificar o que já foi enviado."}
+        {active ? run.progress || "A verificação começa em até 1 minuto." : "Ligue o repost para verificar o que já foi enviado."}
+        {active && <span className="text-zinc-400">Quando terminar, o botão Iniciar aparece aqui.</span>}
       </p>
     );
 
@@ -51,7 +52,7 @@ export function RunStatus({ rule, active, canRun, onToast }: { rule: RepostRuleV
     const all = estimateMinutes(o, sum(run.report, "afterMsgs") + sum(run.report, "gapMsgs"));
     return (
       <div className="mt-3 rounded-md border border-[#3b82f6]/30 bg-black/20">
-        <p className="border-b border-white/[0.06] px-3.5 py-2.5 text-[13px] font-semibold text-white">Verificação pronta. Confira antes de começar</p>
+        <p className="border-b border-white/[0.06] px-3.5 py-2.5 text-[13px] font-semibold text-white">Verificação pronta. Confira e toque em Iniciar</p>
         <ul className="max-h-[360px] divide-y divide-white/[0.05] overflow-y-auto">
           {run.report.map((p) => {
             const from = o.topics.find((t) => t.id === p.topic)?.title ?? rule.source.title;
@@ -84,18 +85,18 @@ export function RunStatus({ rule, active, canRun, onToast }: { rule: RepostRuleV
           <div className="flex flex-wrap gap-2">
             {resume ? (
               <>
-                <Button size="sm" onClick={() => start("continue")} disabled={!!busy} isLoading={busy === "continue"}>
-                  {after > 0 ? `Continuar de onde parou (${n(after)})` : "Seguir só com os posts novos"}
+                <Button size="sm" leftIcon={<Play className="h-3.5 w-3.5" />} onClick={() => start("continue")} disabled={!!busy} isLoading={busy === "continue"}>
+                  {after > 0 ? `Iniciar de onde parou (${n(after)})` : "Iniciar só com os posts novos"}
                 </Button>
                 {gaps > 0 && (
                   <Button size="sm" variant="secondary" onClick={() => start("gaps")} disabled={!!busy} isLoading={busy === "gaps"}>
-                    Enviar tudo que falta ({n(after + gaps)})
+                    Iniciar com tudo que falta ({n(after + gaps)})
                   </Button>
                 )}
               </>
             ) : (
-              <Button size="sm" onClick={() => start("gaps")} disabled={!!busy} isLoading={busy === "gaps"}>
-                {after + gaps > 0 ? `Enviar o que falta (${n(after + gaps)})` : "Seguir só com os posts novos"}
+              <Button size="sm" leftIcon={<Play className="h-3.5 w-3.5" />} onClick={() => start("gaps")} disabled={!!busy} isLoading={busy === "gaps"}>
+                {after + gaps > 0 ? `Iniciar (${n(after + gaps)})` : "Iniciar só com os posts novos"}
               </Button>
             )}
             <Button size="sm" variant="ghost" onClick={recheck} disabled={!!busy} isLoading={busy === "recheck"}>
@@ -113,8 +114,27 @@ export function RunStatus({ rule, active, canRun, onToast }: { rule: RepostRuleV
     );
   }
 
+  if (o.historyMode === "new")
+    return (
+      <div className="mt-3 rounded-md border border-white/10 bg-black/20 px-3.5 py-3">
+        <p role="status" className="flex items-center gap-2 text-[12.5px] text-zinc-300">
+          <Radio className="h-4 w-4 shrink-0 text-[#60a5fa]" />
+          {active ? "Ligado e esperando o próximo post novo da origem. Os posts antigos não vão." : "Desligado. Ao ligar, só vão os posts novos da origem."}
+        </p>
+        <Button size="sm" className="mt-3" leftIcon={<Play className="h-3.5 w-3.5" />} onClick={() => act("resume", () => recheckRuleAction(rule.id, true), "Verificando o que já foi enviado. Nada sai até você iniciar.")} disabled={!!busy} isLoading={busy === "resume"}>
+          Trazer os antigos também
+        </Button>
+        <p className="mt-2 text-[12px] text-zinc-400">Primeiro ele compara com o destino e mostra o que falta. Você confere e só então inicia.</p>
+      </div>
+    );
+
   return (
     <>
+      {active && !run.pauseUntil && (
+        <p role="status" className="mt-3 flex items-center gap-2 text-[12.5px] text-zinc-300">
+          <Radio className="h-4 w-4 shrink-0 text-[#60a5fa]" /> Iniciado. Envia o que falta e depois segue com os posts novos.
+        </p>
+      )}
       {active && run.pauseUntil && (
         <p role="status" className="mt-3 flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2.5 text-[12.5px] text-zinc-300">
           <Pause className="h-4 w-4 shrink-0 text-[#60a5fa]" />
