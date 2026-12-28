@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2, Pause, Play, Radio, SearchCheck } from "lucide-react";
 import { Button } from "@/components/seller-v2/Button";
 import { destKey } from "@/lib/repost/rules";
-import { estimateMinutes, needsCheck, type CheckPair } from "@/lib/repost/run";
+import { estimateMinutes, isDoubtful, needsCheck, type CheckPair } from "@/lib/repost/run";
 import type { RepostRuleView } from "@/lib/repost/service";
-import { recheckRuleAction, startAfterCheckAction } from "./actions";
+import { recheckRuleAction, sendGapsAction, startAfterCheckAction } from "./actions";
 import { destLabel } from "./TopicRoutes";
 
 type Toast = { type: "success" | "error"; message: string } | null;
@@ -32,7 +32,7 @@ export function RunStatus({ rule, active, canRun, onToast }: { rule: RepostRuleV
     onToast(res.ok ? { type: "success", message } : { type: "error", message: res.error || "Não foi possível concluir." });
     if (res.ok) router.refresh();
   };
-  const recheck = () => act("recheck", () => recheckRuleAction(rule.id), "Verificando de novo. Nada sai até você liberar.");
+  const recheck = () => act("recheck", () => recheckRuleAction(rule.id), "Verificando de novo.");
   const start = (from: "continue" | "gaps") => act(from, () => startAfterCheckAction(rule.id, run.epoch, from), "Liberado. O envio começa em até 1 minuto.");
 
   if (checked && run.phase === "check")
@@ -40,7 +40,7 @@ export function RunStatus({ rule, active, canRun, onToast }: { rule: RepostRuleV
       <p role="status" className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-[#3b82f6]/25 bg-[#3b82f6]/[0.07] px-3 py-2.5 text-[12.5px] text-[#bfdbfe]">
         {active ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <SearchCheck className="h-4 w-4 shrink-0" />}
         {active ? run.progress || "A verificação começa em até 1 minuto." : "Ligue o repost para verificar o que já foi enviado."}
-        {active && <span className="text-zinc-400">Quando terminar, o botão Iniciar aparece aqui.</span>}
+        {active && <span className="text-zinc-400">Quando terminar, o envio começa sozinho.</span>}
       </p>
     );
 
@@ -48,11 +48,11 @@ export function RunStatus({ rule, active, canRun, onToast }: { rule: RepostRuleV
     const after = sum(run.report, "after");
     const gaps = sum(run.report, "gaps");
     const resume = o.historyMode === "resume";
-    const unknown = run.report.filter((p) => p.have === 0 && p.after > 0).length;
+    const unknown = run.report.filter(isDoubtful).length;
     const all = estimateMinutes(o, sum(run.report, "afterMsgs") + sum(run.report, "gapMsgs"));
     return (
       <div className="mt-3 rounded-md border border-[#3b82f6]/30 bg-black/20">
-        <p className="border-b border-white/[0.06] px-3.5 py-2.5 text-[13px] font-semibold text-white">Verificação pronta. Confira e toque em Iniciar</p>
+        <p className="border-b border-white/[0.06] px-3.5 py-2.5 text-[13px] font-semibold text-white">Confira antes de iniciar</p>
         <ul className="max-h-[360px] divide-y divide-white/[0.05] overflow-y-auto">
           {run.report.map((p) => {
             const from = o.topics.find((t) => t.id === p.topic)?.title ?? rule.source.title;
@@ -66,7 +66,7 @@ export function RunStatus({ rule, active, canRun, onToast }: { rule: RepostRuleV
                 </p>
                 <p className="mt-0.5 text-zinc-400">
                   {p.have === 0 ? (
-                    <span className="text-amber-200">{p.after > 0 ? `Nenhum post igual lá. Vai enviar ${p.after === 1 ? "1 post" : `todos os ${n(p.after)} posts`}.` : "Nenhum post igual lá e nada para enviar."}</span>
+                    <span className={isDoubtful(p) ? "text-amber-200" : ""}>{p.after > 0 ? `Nenhum post igual lá. Vai enviar ${p.after === 1 ? "1 post" : `todos os ${n(p.after)} posts`}.` : "Nenhum post igual lá e nada para enviar."}</span>
                   ) : (
                     <>
                       {posts(p.have)} já {p.have === 1 ? "está" : "estão"} lá · <span className="text-zinc-200">{p.after > 0 ? `${p.after === 1 ? "falta" : "faltam"} ${n(p.after)} depois do último` : "em dia"}</span>
@@ -80,13 +80,13 @@ export function RunStatus({ rule, active, canRun, onToast }: { rule: RepostRuleV
         </ul>
         <div className="space-y-3 border-t border-white/[0.06] px-3.5 py-3">
           {unknown > 0 && (
-            <p className="text-[12.5px] text-amber-200">Onde está em amarelo, não achei nada da origem e vai tudo desde o começo. Se você já encaminhou para lá, não comece: confira se ligou {unknown === 1 ? "o tópico certo" : "os tópicos certos"}.</p>
+            <p className="text-[12.5px] text-amber-200">Parei porque, onde está em amarelo, o destino já tem posts, mas nenhum igual aos da origem. Confira se {unknown === 1 ? "o tópico está certo" : "os tópicos estão certos"}. Se iniciar, vai tudo desde o começo.</p>
           )}
           <div className="flex flex-wrap gap-2">
             {resume ? (
               <>
                 <Button size="sm" leftIcon={<Play className="h-3.5 w-3.5" />} onClick={() => start("continue")} disabled={!!busy} isLoading={busy === "continue"}>
-                  {after > 0 ? `Iniciar de onde parou (${n(after)})` : "Iniciar só com os posts novos"}
+                  {unknown > 0 ? `Iniciar mesmo assim (${n(after)})` : after > 0 ? `Iniciar de onde parou (${n(after)})` : "Iniciar só com os posts novos"}
                 </Button>
                 {gaps > 0 && (
                   <Button size="sm" variant="secondary" onClick={() => start("gaps")} disabled={!!busy} isLoading={busy === "gaps"}>
@@ -121,10 +121,10 @@ export function RunStatus({ rule, active, canRun, onToast }: { rule: RepostRuleV
           <Radio className="h-4 w-4 shrink-0 text-[#60a5fa]" />
           {active ? "Ligado e esperando o próximo post novo da origem. Os posts antigos não vão." : "Desligado. Ao ligar, só vão os posts novos da origem."}
         </p>
-        <Button size="sm" className="mt-3" leftIcon={<Play className="h-3.5 w-3.5" />} onClick={() => act("resume", () => recheckRuleAction(rule.id, true), "Verificando o que já foi enviado. Nada sai até você iniciar.")} disabled={!!busy} isLoading={busy === "resume"}>
+        <Button size="sm" className="mt-3" leftIcon={<Play className="h-3.5 w-3.5" />} onClick={() => act("resume", () => recheckRuleAction(rule.id, true), "Verificando o que já foi enviado.")} disabled={!!busy} isLoading={busy === "resume"}>
           Trazer os antigos também
         </Button>
-        <p className="mt-2 text-[12px] text-zinc-400">Primeiro ele compara com o destino e mostra o que falta. Você confere e só então inicia.</p>
+        <p className="mt-2 text-[12px] text-zinc-400">Ele compara com o destino, envia só o que falta e segue com os posts novos.</p>
       </div>
     );
 
@@ -132,7 +132,12 @@ export function RunStatus({ rule, active, canRun, onToast }: { rule: RepostRuleV
     <>
       {active && !run.pauseUntil && (
         <p role="status" className="mt-3 flex items-center gap-2 text-[12.5px] text-zinc-300">
-          <Radio className="h-4 w-4 shrink-0 text-[#60a5fa]" /> Iniciado. Envia o que falta e depois segue com os posts novos.
+          <Radio className="h-4 w-4 shrink-0 text-[#60a5fa]" />
+          <span>
+            {checked && run.report.length > 0
+              ? `Iniciado: ${posts(sum(run.report, "have"))} já ${sum(run.report, "have") === 1 ? "estava" : "estavam"} no destino, ${n(sum(run.report, "after") + (run.from === "gaps" ? sum(run.report, "gaps") : 0))} para enviar. Depois segue com os posts novos.`
+              : "Iniciado. Envia o que falta e depois segue com os posts novos."}
+          </span>
         </p>
       )}
       {active && run.pauseUntil && (
@@ -142,6 +147,14 @@ export function RunStatus({ rule, active, canRun, onToast }: { rule: RepostRuleV
             {run.pauseReason === "telegram" ? "O Telegram pediu uma pausa" : `Pausa depois de ${n(run.count)} mensagens`}. Volta sozinho às{" "}
             {new Date(run.pauseUntil).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}.
           </span>
+        </p>
+      )}
+      {checked && run.from === "continue" && sum(run.report, "gaps") > 0 && (
+        <p className="mt-2 text-[12.5px] text-zinc-400">
+          {posts(sum(run.report, "gaps"))} mais {sum(run.report, "gaps") === 1 ? "antigo não está" : "antigos não estão"} no destino.{" "}
+          <button type="button" onClick={() => act("fill", () => sendGapsAction(rule.id, run.epoch), "Os que ficaram para trás também vão ser enviados.")} disabled={!!busy} className="font-medium text-[#60a5fa] hover:underline disabled:opacity-50">
+            Enviar também
+          </button>
         </p>
       )}
       {checked && (

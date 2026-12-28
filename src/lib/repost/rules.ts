@@ -169,17 +169,27 @@ export function setTopicLink(topics: RepostTopic[], from: { id: number; title: s
 
 const nameKey = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** Pares de tópicos com o mesmo nome (sem ligar para acento, maiúscula e emoji). Nome repetido fica de fora. */
+/** Palavras do nome, sem o plural ("DUBLADOS" = "DUBLADO") */
+const nameWords = (s: string) => nameKey(s).split(" ").filter(Boolean).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
+
+/**
+ * Pares de tópicos com o mesmo nome (sem ligar para acento, maiúscula, emoji e plural) ou com um nome
+ * dentro do outro ("REELS ASIÁTICOS" e "ASIATICOS"). Só liga quando não há dúvida: um para um.
+ */
 export function matchTopicsByName<T extends { id: number; title: string }>(from: T[], to: T[]): [T, T][] {
-  const only = (list: T[], k: string) => {
-    const hits = list.filter((t) => nameKey(t.title) === k);
-    return hits.length === 1 ? hits[0] : null;
-  };
-  return from.flatMap((f) => {
-    const k = nameKey(f.title);
-    const hit = k && only(from, k) ? only(to, k) : null;
-    return hit ? [[f, hit] as [T, T]] : [];
-  });
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((w, i) => w === b[i]);
+  const inside = (a: string[], b: string[]) => a.every((w) => b.includes(w)) || b.every((w) => a.includes(w));
+  const pairs: [T, T][] = [];
+  for (const like of [same, inside]) {
+    const left = from.filter((f) => nameWords(f.title).length && !pairs.some(([a]) => a === f));
+    const right = to.filter((t) => nameWords(t.title).length && !pairs.some(([, b]) => b === t));
+    const hits = (x: T, list: T[]) => list.filter((y) => like(nameWords(x.title), nameWords(y.title)));
+    pairs.push(...left.flatMap((f) => {
+      const [t, more] = hits(f, right);
+      return t && !more && hits(t, left).length === 1 ? [[f, t] as [T, T]] : [];
+    }));
+  }
+  return pairs;
 }
 
 /** Monta a lista de destinos do repost a partir das ligações */

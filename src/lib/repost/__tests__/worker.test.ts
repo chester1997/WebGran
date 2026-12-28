@@ -104,21 +104,39 @@ describe("motor do repost", () => {
     tg.chats[DST] = [["11", 21], ["13", 21], ["17", 21], ["12", 31], ["14", 31]].map(([media, t], i) => ({ id: 500 + i, topic: Number(t), media: String(media) }));
   });
 
-  it("verifica primeiro e não envia nada até liberar", async () => {
+  it("verifica tudo antes do primeiro envio e depois começa sozinho", async () => {
     const s = setup(tg);
-    await work(s, 3);
+    await work(s, 1);
     expect(tg.sent).toBe(0);
-    expect(s.rule.run.phase).toBe("ready");
+    expect(s.rule.run.phase).toBe("go");
     expect(s.rule.run.report).toMatchObject([
       { topic: 2, dest: `${DST}:21`, have: 3, resume: 17, after: 6, gaps: 1 },
       { topic: 3, dest: `${DST}:31`, have: 2, resume: 14, after: 8, gaps: 0 },
     ]);
   });
 
+  it("destino com conteúdo e nada igual: não envia, espera o vendedor conferir", async () => {
+    for (let i = 0; i < 6; i++) tg.chats[DST].push({ id: 700 + i, topic: 41, media: String(7000 + i) });
+    const s = setup(tg, { topics: [topic(2, 21), topic(3, 41)] });
+    s.rule.dests = [dest(21), dest(41)];
+    await work(s, 4);
+    expect(tg.sent).toBe(0);
+    expect(s.rule.run.phase).toBe("ready");
+    s.rule.run.phase = "go";
+    await work(s);
+    expect(inTopic(tg, 41)).toHaveLength(16);
+  });
+
+  it("tópico de destino vazio recebe tudo, sem perguntar", async () => {
+    const s = setup(tg, { topics: [topic(3, 51)] });
+    s.rule.dests = [dest(51)];
+    await work(s);
+    expect(inTopic(tg, 51)).toEqual(["12", "14", "16", "18", "20", "22", "24", "26", "28", "30"]);
+  });
+
   it("continua de onde cada tópico parou, no tópico certo e sem repetir", async () => {
     const s = setup(tg);
-    await work(s, 2);
-    s.rule.run.phase = "go";
+    await work(s, 1);
     await work(s);
     expect(inTopic(tg, 21)).toEqual(["11", "13", "17", "19", "21", "23", "25", "27", "29"]);
     expect(inTopic(tg, 31)).toEqual(["12", "14", "16", "18", "20", "22", "24", "26", "28", "30"]);
@@ -131,8 +149,9 @@ describe("motor do repost", () => {
 
   it("pode mandar também o que ficou para trás", async () => {
     const s = setup(tg);
-    await work(s, 2);
-    Object.assign(s.rule.run, { phase: "go", from: "gaps" });
+    await work(s);
+    Object.assign(s.rule.run, { epoch: "outro", from: "gaps" }); // "Enviar também"
+    s.rule.lastMessageId = 0;
     await work(s);
     expect(inTopic(tg, 21)).toContain("15");
     expect(inTopic(tg, 21)).toHaveLength(10);
@@ -141,9 +160,8 @@ describe("motor do repost", () => {
 
   it("o que a outra automação mandou depois da verificação também não repete", async () => {
     const s = setup(tg);
-    await work(s, 2);
+    await work(s, 1);
     tg.chats[DST].push({ id: 900, topic: 21, media: "19" }, { id: 901, topic: 31, media: "16" });
-    s.rule.run.phase = "go";
     await work(s);
     expect(noRepeats(tg)).toBe(true);
     expect(inTopic(tg, 21)).toHaveLength(9);
@@ -152,8 +170,7 @@ describe("motor do repost", () => {
   it("para no limite do lote, descansa e continua sem pular nem repetir", async () => {
     tg.chats[SRC] = source(40);
     const s = setup(tg, { batchSize: 10 });
-    await work(s, 2);
-    s.rule.run.phase = "go";
+    await work(s, 1);
     const first = forTests.checkRule(s.conn, s.rule);
     await vi.advanceTimersByTimeAsync(5 * 60_000);
     await first;
@@ -172,8 +189,7 @@ describe("motor do repost", () => {
 
   it("limite do Telegram: espera e volta no mesmo post", async () => {
     const s = setup(tg);
-    await work(s, 2);
-    s.rule.run.phase = "go";
+    await work(s, 1);
     tg.fail = { error: Object.assign(new Error("A wait of 900 seconds is required"), { seconds: 900 }) };
     await forTests.checkRule(s.conn, s.rule);
     expect(tg.sent).toBe(0);
@@ -186,8 +202,7 @@ describe("motor do repost", () => {
 
   it("conexão cai depois de o post chegar: confere o destino e não manda de novo", async () => {
     const s = setup(tg);
-    await work(s, 2);
-    s.rule.run.phase = "go";
+    await work(s, 1);
     tg.fail = { error: new Error("TIMEOUT"), after: true };
     await work(s);
     expect(inTopic(tg, 31)).toHaveLength(10);
@@ -196,8 +211,7 @@ describe("motor do repost", () => {
 
   it("motor reinicia no meio: relê o destino e não repete", async () => {
     const s = setup(tg, { batchSize: 10 });
-    await work(s, 2);
-    s.rule.run.phase = "go";
+    await work(s, 1);
     await work(s);
     const again = setup(tg);
     // o banco ficou para trás: volta com o último post antigo
@@ -210,8 +224,7 @@ describe("motor do repost", () => {
 
   it("tópico fechado: não passa por cima, espera e continua", async () => {
     const s = setup(tg);
-    await work(s, 2);
-    s.rule.run.phase = "go";
+    await work(s, 1);
     tg.fail = { error: new Error("TOPIC_CLOSED") };
     const p = forTests.checkRule(s.conn, s.rule);
     await vi.advanceTimersByTimeAsync(60_000);
@@ -226,9 +239,8 @@ describe("motor do repost", () => {
   it("álbum vai inteiro e conta cada mídia no lote", async () => {
     tg.chats[SRC] = [...source(4), { id: 30, topic: 2, media: "30", group: "7" }, { id: 31, topic: 2, media: "31", group: "7" }, { id: 40, topic: 3, media: "40" }];
     const s = setup(tg);
-    await work(s, 2);
+    await work(s, 1);
     expect(s.rule.run.report[0]).toMatchObject({ after: 1, afterMsgs: 2 });
-    s.rule.run.phase = "go";
     await work(s);
     expect(inTopic(tg, 21).slice(-2)).toEqual(["30", "31"]);
     expect(s.conn.window.count).toBe(3);

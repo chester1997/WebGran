@@ -9,8 +9,9 @@
  * - Escuta posts novos ao vivo e, por garantia, confere cada origem a cada 20 s.
  * - Cada regra guarda o último post tratado (last_message_id): se o motor cair, ao voltar ele
  *   recupera o que saiu enquanto estava fora. Na 1ª vez começa só dos posts novos.
- * - Com mensagens antigas para trazer, primeiro compara a origem com cada destino e espera o
- *   vendedor mandar começar. Antes de cada envio confere de novo, para não repetir.
+ * - Com mensagens antigas para trazer, primeiro compara a origem com cada destino e começa sozinho
+ *   de onde cada um parou (só espera o vendedor se o destino tiver conteúdo e nada bater).
+ *   Antes de cada envio confere de novo, para não repetir.
  * - A cada lote de mensagens (até 600) a conta descansa no mínimo 35 minutos.
  * - Copia sem "encaminhado de" (reaproveita a mídia, sem baixar). Se a origem tiver conteúdo
  *   protegido, baixa e reenvia.
@@ -28,7 +29,7 @@ import { repostAccounts, repostLogs, repostRules, repostWorkerHeartbeat } from "
 import { repostDecrypt as decrypt } from "@/lib/repost/crypto";
 import { storeLocked } from "@/lib/plans/plan-service";
 import { decidePost, destKey, GENERAL_TOPIC, linkKey, normalizeOptions, plainText, topicRoute, CAPTION_LIMIT, MESSAGE_LIMIT, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
-import { addItems, afterResume, CheckPlan, missingItems, needsCheck, normalizeRun, readFrom, takeSlot, type PostItem, type RepostRun, type SendWindow } from "@/lib/repost/run";
+import { addItems, afterResume, CheckPlan, isDoubtful, missingItems, needsCheck, normalizeRun, readFrom, takeSlot, type PostItem, type RepostRun, type SendWindow } from "@/lib/repost/run";
 
 const API_ID = Number(process.env.TELEGRAM_API_ID || 0);
 const API_HASH = process.env.TELEGRAM_API_HASH || "";
@@ -436,7 +437,7 @@ async function knownIn(conn: Conn, rule: Rule, dest: RepostChat): Promise<Set<st
 
 class Stopped extends Error {}
 
-/** Compara a origem inteira com cada destino e deixa o resultado na tela, esperando o "pode começar" */
+/** Compara a origem inteira com cada destino e libera o envio (ou espera o vendedor, se ficar em dúvida) */
 async function runCheck(conn: Conn, rule: Rule, peer: Api.TypeInputPeer) {
   const o = rule.options;
   const tell = async (progress: string) => {
@@ -484,8 +485,8 @@ async function runCheck(conn: Conn, rule: Rule, peer: Api.TypeInputPeer) {
   }
   if (group.length) flush(group);
   if (!stillOn(conn, rule)) return;
-  const report = plan.result();
-  await setRun(rule, { phase: "ready", progress: null, report, start }, { lastError: null });
+  const report = plan.result((key) => has(key).size);
+  await setRun(rule, { phase: report.some(isDoubtful) ? "ready" : "go", progress: null, report, start }, { lastError: null });
   log(`[regra ${rule.id}] verificação pronta:`, JSON.stringify(report.slice(0, 20)));
 }
 

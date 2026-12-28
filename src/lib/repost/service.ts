@@ -163,7 +163,17 @@ export async function saveRule(storeId: string, input: RuleInput): Promise<{ ok:
 
 const patchRun = (patch: object) => sql`jsonb_set(${repostRules.options}, '{run}', COALESCE(${repostRules.options}->'run', '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb)`;
 
-/** "Pode começar": libera o envio depois da verificação (só vale para a verificação que está na tela) */
+/** Volta ao começo da origem para mandar também os posts que ficaram para trás (sem repetir os que já estão lá) */
+export async function sendGaps(storeId: string, id: string, epoch: string): Promise<{ ok: boolean; error?: string }> {
+  const done = await db
+    .update(repostRules)
+    .set({ options: patchRun({ epoch: randomUUID(), from: "gaps" }), lastMessageId: 0, active: true, lastError: null })
+    .where(and(eq(repostRules.id, id), eq(repostRules.storeId, storeId), sql`${repostRules.options}->'run'->>'epoch' = ${epoch}`, sql`${repostRules.options}->'run'->>'phase' = 'go'`))
+    .returning({ id: repostRules.id });
+  return done.length ? { ok: true } : { ok: false, error: "O repost mudou. Atualize a página e tente de novo." };
+}
+
+/** Libera o envio quando a verificação ficou em dúvida (só vale para a verificação que está na tela) */
 export async function startAfterCheck(storeId: string, id: string, epoch: string, from: "continue" | "gaps"): Promise<{ ok: boolean; error?: string }> {
   const done = await db
     .update(repostRules)

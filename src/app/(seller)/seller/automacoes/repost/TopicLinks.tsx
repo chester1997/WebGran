@@ -81,13 +81,13 @@ export function TopicLinks({
             <span className="shrink-0 text-[12px] tabular-nums text-zinc-400">{value.length} de {rows.length} ligados</span>
             {forums.length > 0 && (
               <button type="button" onClick={match} disabled={!ready} className="inline-flex h-10 shrink-0 items-center gap-1.5 text-[12.5px] font-medium text-[#60a5fa] hover:underline disabled:opacity-50">
-                <Wand2 className="h-3.5 w-3.5" /> Ligar nomes iguais
+                <Wand2 className="h-3.5 w-3.5" /> Ligar nomes parecidos
               </button>
             )}
           </div>
           {matched !== null && (
             <p role="status" className="border-b border-white/[0.06] px-3.5 py-2 text-[12.5px] text-zinc-300">
-              {matched === 0 ? "Nenhum nome igual para ligar. Escolha em cada linha." : `${matched} ${matched === 1 ? "tópico ligado" : "tópicos ligados"} pelo nome. Confira antes de salvar.`}
+              {matched === 0 ? "Nenhum nome parecido para ligar. Escolha em cada linha." : `${matched} ${matched === 1 ? "tópico ligado" : "tópicos ligados"} pelo nome. Confira antes de salvar.`}
             </p>
           )}
           <ul className="max-h-[560px] divide-y divide-white/[0.05] overflow-y-auto">
@@ -119,7 +119,7 @@ export function TopicLinks({
                       const known = options.some((x) => linkKey(g.id, x.id) === cur);
                       return (
                         <label key={g.id} className="block min-w-0">
-                          <span className="mb-1 block truncate text-[12px] text-zinc-400">{g.title}</span>
+                          <span className="mb-1 block truncate text-[12px] text-zinc-400">Enviar para qual tópico de {g.title}?</span>
                           <span className="relative block">
                           <select
                             value={cur}
@@ -127,7 +127,7 @@ export function TopicLinks({
                             onChange={(e) => onChange(setTopicLink(value, t, g.id, e.target.value || null))}
                             className="h-10 w-full appearance-none truncate rounded-md border border-white/10 bg-[#0d0f14] pl-3 pr-9 text-[13.5px] text-white outline-none focus:border-[#3b82f6]/60 disabled:opacity-60"
                           >
-                            <option value="">{list ? "Não enviar" : "Buscando os tópicos…"}</option>
+                            <option value="">{list ? "Não enviar este tópico" : "Buscando os tópicos…"}</option>
                             {cur && !known && <option value={cur}>{savedTitle(cur) ?? "Geral"}{Array.isArray(list) ? " (não existe mais)" : ""}</option>}
                             {options.map((x) => (
                               <option key={x.id} value={linkKey(g.id, x.id)}>{x.title}{x.closed ? " (fechado)" : ""}{x.id === GENERAL_TOPIC && x.title !== "Geral" ? " (Geral)" : ""}</option>
@@ -140,7 +140,7 @@ export function TopicLinks({
                     })}
                     {plain.length > 0 && (
                       <div role="group" aria-label={`Grupos que recebem ${t.title}`}>
-                        <p className="mb-1 text-[12px] text-zinc-400">Grupos e canais</p>
+                        <p className="mb-1 text-[12px] text-zinc-400">{forums.length > 0 ? "Enviar também para" : "Enviar para"}</p>
                         <div className="flex flex-wrap gap-1.5">
                           {plain.length > 1 && (() => {
                             const all = plain.every((g) => keys.includes(g.id));

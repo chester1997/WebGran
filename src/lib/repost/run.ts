@@ -60,6 +60,8 @@ export type CheckPair = {
   /** Faltam antes desse ponto (ficaram para trás) */
   gaps: number;
   gapMsgs: number;
+  /** Quanto conteúdo o destino já tem, igual ou não (0 = vazio) */
+  there: number;
 };
 
 /** Repost do grupo todo não separa por tópico */
@@ -76,7 +78,7 @@ export class CheckPlan {
   private pair(topic: number, dest: string): Working {
     const k = pairKey(topic, dest);
     let p = this.pairs.get(k);
-    if (!p) this.pairs.set(k, (p = { topic, dest, have: 0, resume: 0, after: 0, afterMsgs: 0, gaps: 0, gapMsgs: 0, pending: [], planned: new Set() }));
+    if (!p) this.pairs.set(k, (p = { topic, dest, have: 0, resume: 0, after: 0, afterMsgs: 0, gaps: 0, gapMsgs: 0, there: 0, pending: [], planned: new Set() }));
     return p;
   }
 
@@ -106,9 +108,9 @@ export class CheckPlan {
     }
   }
 
-  result(): CheckPair[] {
+  result(there: (dest: string) => number = () => 0): CheckPair[] {
     return [...this.pairs.values()].map(({ pending, ...rest }) => {
-      const p: CheckPair = { topic: rest.topic, dest: rest.dest, have: rest.have, resume: rest.resume, after: 0, afterMsgs: 0, gaps: 0, gapMsgs: 0 };
+      const p: CheckPair = { topic: rest.topic, dest: rest.dest, have: rest.have, resume: rest.resume, after: 0, afterMsgs: 0, gaps: 0, gapMsgs: 0, there: there(rest.dest) };
       for (const [id, msgs] of pending) {
         if (id > p.resume) {
           p.after++;
@@ -128,7 +130,7 @@ export class CheckPlan {
 export type RepostRun = {
   /** Muda quando o repost recomeça; o motor não grava nada em cima de um recomeço */
   epoch: string;
-  /** check = comparando; ready = esperando o vendedor mandar começar; go = enviando */
+  /** check = comparando; ready = ficou em dúvida e espera o vendedor; go = enviando */
   phase: "check" | "ready" | "go";
   progress: string | null;
   report: CheckPair[];
@@ -161,6 +163,7 @@ export function normalizeRun(options: unknown): RepostRun {
       afterMsgs: num(p?.afterMsgs),
       gaps: num(p?.gaps),
       gapMsgs: num(p?.gapMsgs),
+      there: num(p?.there),
     })),
     start: num(r.start),
     from: r.from === "gaps" ? "gaps" : "continue",
@@ -171,7 +174,13 @@ export function normalizeRun(options: unknown): RepostRun {
   };
 }
 
-/** Com mensagens antigas para trazer, compara antes e só envia depois do "pode começar" */
+/**
+ * O destino já tem conteúdo e nada dele bate com a origem: pode ser o tópico errado, ou fotos reenviadas
+ * que não dá para reconhecer. Só neste caso o envio espera o vendedor conferir.
+ */
+export const isDoubtful = (p: CheckPair) => p.have === 0 && p.after > 0 && p.there > 4;
+
+/** Com mensagens antigas para trazer, compara com o destino antes de enviar */
 export const needsCheck = (o: RepostOptions) => o.checkDest && o.historyMode !== "new";
 
 /** O que muda no estado quando o repost (re)começa. O contador do lote continua. */

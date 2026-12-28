@@ -45,6 +45,19 @@ describe("ligar tópico com tópico", () => {
     expect(matchTopicsByName([{ id: 8, title: "🔥" }], [{ id: 9, title: "🎉" }])).toEqual([]);
   });
 
+  it("liga plural e nome dentro do outro, mas não chuta quando há dúvida", () => {
+    const names = (list: string[], base: number) => list.map((title, i) => ({ id: base + i, title }));
+    const a = names(["REELS AMERICANOS/LEGENDADO", "REELS ASIÁTICOS", "LGBT", "IA - CURTA METRAGEM", "REELS DUBLADOS"], 1);
+    const b = names(["IA - CURTA METRAGEM", "REELS DUBLADO", "LGBT", "REELS LEG", "ASIATICOS", "ANIME"], 20);
+    expect(Object.fromEntries(matchTopicsByName(a, b).map(([x, y]) => [x.title, y.title]))).toEqual({
+      "REELS ASIÁTICOS": "ASIATICOS",
+      LGBT: "LGBT",
+      "IA - CURTA METRAGEM": "IA - CURTA METRAGEM",
+      "REELS DUBLADOS": "REELS DUBLADO",
+    });
+    expect(matchTopicsByName(names(["REELS"], 1), names(["REELS A", "REELS B"], 5))).toEqual([]);
+  });
+
   it("cada tópico cai só no tópico ligado, e também em grupos comuns", () => {
     let topics = setTopicLink([], from[0], "50", linkKey("50", 21));
     topics = setTopicLink(topics, from[0], "60", "60");
