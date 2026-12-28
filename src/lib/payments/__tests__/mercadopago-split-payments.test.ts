@@ -119,6 +119,27 @@ describe('WebGran — Split de Pagamentos Mercado Pago & Taxa da Plataforma', ()
     expect(res.status).toBe('pending');
   });
 
+  it('Pix recusado na criação não devolve QR Code e guarda o motivo', async () => {
+    const { db } = await import('@/db');
+    vi.mocked(db.query.sellerPaymentConnections.findFirst).mockResolvedValueOnce({
+      id: 'conn-1',
+      sellerId: mockSellerId,
+      provider: 'mercado_pago',
+      status: 'active',
+      accessTokenEncrypted: encrypt(mockToken),
+    } as any);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ id: 77, status: 'rejected', status_detail: 'rejected_high_risk', point_of_interaction: { transaction_data: { qr_code: '000201' } } }),
+    } as Response);
+
+    await expect(provider.createPixPayment({ sellerId: mockSellerId, orderId: 'order-rej', amount: 6 })).rejects.toMatchObject({
+      name: 'PixRejectedError',
+      reason: 'rejected_high_risk',
+      message: expect.stringContaining('Mercado Pago recusou'),
+    });
+  });
+
   // 2. Venda de R$ 50,00 com taxa de R$ 0,50 no Checkout Pro (Preferences)
   it('2. Venda de R$ 50,00 inclui marketplace_fee de R$ 0,50 no Checkout Pro', async () => {
     const { db } = await import('@/db');

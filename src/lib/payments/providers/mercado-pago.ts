@@ -12,6 +12,14 @@ import {
   PixPaymentResponse 
 } from '../types';
 
+/** O Mercado Pago aceitou o pedido, mas já devolveu o Pix recusado: o QR Code não pode ser pago */
+export class PixRejectedError extends Error {
+  constructor(readonly reason: string) {
+    super('O Mercado Pago recusou este Pix. Fale com a loja para combinar o pagamento.');
+    this.name = 'PixRejectedError';
+  }
+}
+
 export class MercadoPagoProvider implements MarketplacePaymentProvider {
   /**
    * Generates a tamper-proof signed OAuth state with expiration and CSRF protection
@@ -686,6 +694,27 @@ export class MercadoPagoProvider implements MarketplacePaymentProvider {
       }
 
       throw new Error(`Mercado Pago PIX creation failed: ${data.message || JSON.stringify(data)}`);
+    }
+
+    // Recusado já na criação (análise de risco, conta do vendedor com pendência…): guarda o motivo e não mostra o QR Code
+    if (data.status === 'rejected' || data.status === 'cancelled') {
+      const reason = String(data.status_detail || data.status);
+      console.error('[MP Pix recusado na criação]', { orderId: params.orderId, paymentId: data.id, reason });
+      try {
+        await db.update(orders)
+          .set({
+            status: 'failed',
+            paymentId: data.id ? String(data.id) : null,
+            splitStatus: 'FAILED',
+            splitAmountCents: commission.effectiveFeeCents,
+            splitError: `PIX_RECUSADO_MP: ${reason}`.slice(0, 300),
+            updatedAt: new Date(),
+          })
+          .where(eq(orders.id, params.orderId));
+      } catch {
+        // Non-blocking error persistence
+      }
+      throw new PixRejectedError(reason);
     }
 
     // Extract QR code data from /v1/payments (or fallback if /v1/orders format)

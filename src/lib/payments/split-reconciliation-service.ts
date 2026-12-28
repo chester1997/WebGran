@@ -340,7 +340,7 @@ export class SplitReconciliationService {
         splitError: 'PAGAMENTO_REJEITADO',
         splitDetails: null,
         auditAction: 'FAILED',
-        divergenceReason: 'O pagamento foi rejeitado pelo Mercado Pago.',
+        divergenceReason: `O pagamento foi rejeitado pelo Mercado Pago${officialTx?.status_detail ? ` (motivo: ${officialTx.status_detail})` : ''}.`,
       };
     }
 

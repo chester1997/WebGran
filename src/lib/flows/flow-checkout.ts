@@ -191,6 +191,7 @@ export async function createPlanCheckout(input: PlanCheckoutInput): Promise<Plan
     return { success: true, orderId: order.id, total, pix: { qrCode: pix.qrCode, qrCodeBase64: pix.qrCodeBase64 || "", expiresAt: pix.expiresAt.toISOString() } };
   } catch (err) {
     if (isMissingTable(err)) return { success: false, error: "As vendas pelo fluxo ainda não foram ativadas nesta loja." };
+    if ((err as Error)?.name === "PixRejectedError") return { success: false, error: (err as Error).message };
     console.error("[flow-checkout] Falha ao gerar o Pix do plano:", (err as Error)?.message);
     return { success: false, error: "Não foi possível gerar o Pix agora. Tente de novo em instantes." };
   }
