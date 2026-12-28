@@ -38,13 +38,21 @@ class FakeTelegram {
   sent = 0;
   /** erro a lançar na próxima chamada de envio; `after` = o post chega e só depois dá erro */
   fail: { error: Error; after?: boolean } | null = null;
-  private list(peer: Api.InputPeerChannel, o: { minId?: number; limit?: number; reverse?: boolean }) {
+  /** leituras do grupo inteiro (sem tópico), por grupo */
+  whole: Record<string, number> = {};
+  /** mensagens que o Telegram diz ter no tópico (padrão: as que existem) */
+  claims: number | null = null;
+  hideInTopic = 0;
+  private list(peer: Api.InputPeerChannel, o: { minId?: number; offsetId?: number; limit?: number; reverse?: boolean; replyTo?: number }) {
     const id = String(peer.channelId);
-    const all = this.chats[id].filter((m) => m.id > (o.minId ?? 0)).sort((a, b) => (o.reverse ? a.id - b.id : b.id - a.id));
+    if (!o.replyTo) this.whole[id] = (this.whole[id] ?? 0) + Math.min(o.limit ?? Infinity, this.chats[id].filter((m) => m.id > (o.minId ?? 0)).length);
+    const all = this.chats[id].filter((m) => m.id > (o.minId ?? 0) && (!o.offsetId || m.id < o.offsetId) && (!o.replyTo || (m.topic === o.replyTo && m.id !== this.hideInTopic))).sort((a, b) => (o.reverse ? a.id - b.id : b.id - a.id));
     return all.slice(0, o.limit ?? all.length).map((m) => build(id, m));
   }
   async getMessages(peer: Api.InputPeerChannel, o: object) {
-    return this.list(peer, o);
+    const { replyTo } = o as { replyTo?: number };
+    const all = this.chats[String(peer.channelId)].filter((m) => !replyTo || m.topic === replyTo).length;
+    return Object.assign(this.list(peer, o), { total: this.claims ?? all });
   }
   async *iterMessages(peer: Api.InputPeerChannel, o: object) {
     yield* this.list(peer, o);
@@ -113,6 +121,51 @@ describe("motor do repost", () => {
       { topic: 2, dest: `${DST}:21`, have: 3, resume: 17, after: 6, gaps: 1 },
       { topic: 3, dest: `${DST}:31`, have: 2, resume: 14, after: 8, gaps: 0 },
     ]);
+  });
+
+  it("lê só os tópicos escolhidos, nunca o supergrupo inteiro", async () => {
+    // 3 mil mensagens de outros tópicos dos dois lados, antes, no meio e depois
+    const noise = (from: number, t: number) => Array.from({ length: 1000 }, (_, i) => ({ id: from + i, topic: t, media: String(90_000 + from + i) }));
+    const lgbt = Array.from({ length: 450 }, (_, i) => ({ id: 2000 + i * 3, topic: 2, media: String(i + 1) }));
+    tg.chats[SRC] = [...noise(1, 9), ...lgbt, ...noise(5000, 9), { id: 6500, topic: 2, media: "999" }, ...noise(7000, 8)];
+    tg.chats[DST] = [...noise(1, 77), ...lgbt.slice(0, 250).map((m, i) => ({ id: 3000 + i, topic: 21, media: m.media })), ...noise(5000, 77)];
+    const s = setup(tg, { topics: [topic(2, 21)] });
+    s.rule.dests = [dest(21)];
+    await work(s, 1);
+    expect(s.rule.run).toMatchObject({ phase: "go", report: [{ have: 250, after: 201, gaps: 0 }] });
+    expect(tg.whole).toEqual({});
+    await work(s, 20);
+    expect(inTopic(tg, 21)).toEqual([...lgbt.map((m) => m.media), "999"]);
+    expect(tg.whole[DST]).toBeUndefined();
+    expect(tg.whole[SRC]).toBeLessThan(1500);
+    expect(s.rule.lastMessageId).toBe(7999);
+    // em dia: segue com os posts novos
+    tg.chats[SRC].push({ id: 9000, topic: 9, media: "5555" }, { id: 9001, topic: 2, media: "6666" });
+    await work(s, 2);
+    expect(inTopic(tg, 21).at(-1)).toBe("6666");
+    expect(noRepeats(tg)).toBe(true);
+  });
+
+  it("dois tópicos atrasados em ritmos diferentes: nada fica para trás", async () => {
+    const a = Array.from({ length: 330 }, (_, i) => ({ id: 1000 + i, topic: 2, media: String(i + 1) }));
+    const b = Array.from({ length: 130 }, (_, i) => ({ id: 1001.5 + i * 20, topic: 3, media: String(5000 + i) })).map((m) => ({ ...m, id: Math.floor(m.id) + 10_000 }));
+    tg.chats[SRC] = [...a, ...b.map((m, i) => ({ ...m, id: 1330 + i }))];
+    tg.chats[DST] = [];
+    const s = setup(tg, { batchSize: 600 });
+    await work(s, 25);
+    expect(inTopic(tg, 21)).toEqual(a.map((m) => m.media));
+    expect(inTopic(tg, 31)).toEqual(b.map((m) => m.media));
+  });
+
+  it("se o Telegram entregar o tópico pela metade, confere no grupo inteiro e não repete", async () => {
+    tg.claims = 500;
+    tg.hideInTopic = 502; // o post "17" não aparece na leitura do tópico
+    const s = setup(tg);
+    await work(s, 1);
+    expect(tg.whole[DST]).toBeGreaterThan(0);
+    expect(s.rule.run.report[0]).toMatchObject({ have: 3, resume: 17 });
+    await work(s);
+    expect(noRepeats(tg)).toBe(true);
   });
 
   it("destino com conteúdo e nada igual: não envia, espera o vendedor conferir", async () => {

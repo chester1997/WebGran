@@ -12,6 +12,7 @@
  * - Com mensagens antigas para trazer, primeiro compara a origem com cada destino e começa sozinho
  *   de onde cada um parou (só espera o vendedor se o destino tiver conteúdo e nada bater).
  *   Antes de cada envio confere de novo, para não repetir.
+ * - Com tópicos escolhidos, lê só esses tópicos (nos dois lados), não o supergrupo inteiro.
  * - A cada lote de mensagens (até 600) a conta descansa no mínimo 35 minutos.
  * - Copia sem "encaminhado de" (reaproveita a mídia, sem baixar). Se a origem tiver conteúdo
  *   protegido, baixa e reenvia.
@@ -37,6 +38,7 @@ const SYNC_MS = 30_000;
 const POLL_MS = 20_000;
 const REFRESH_MS = 60_000; // de quanto em quanto tempo olha o que chegou no destino por fora
 const LIVE_DEPTH = 300; // repost só de posts novos: basta comparar com o fim do destino
+const PAGE = 100; // máximo que o Telegram entrega por vez
 const MAX_DOWNLOAD = 1_500 * 1024 * 1024; // conteúdo protegido: baixa até 1,5 GB
 
 type Rule = {
@@ -50,7 +52,7 @@ type Rule = {
   lastMessageId: number;
 };
 
-/** O que já existe num grupo de destino, separado por tópico (destKey) */
+/** O que já existe num destino (scopeOf: um tópico, ou o grupo inteiro separado por destKey) */
 type DestIndex = { sets: Map<string, Set<string>>; lastId: number; at: number; full: boolean };
 
 type Creds = { apiId: number; apiHash: string };
@@ -299,7 +301,7 @@ async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]): Promis
       }
       ok++;
       already.add(destKey(dest));
-      const set = conn.index.get(dest.id)?.sets.get(destKey(dest));
+      const set = conn.index.get(scopeOf(dest))?.sets.get(destKey(dest));
       if (set) addItems(set, described);
     } catch (e) {
       const m = errText(e);
@@ -316,7 +318,7 @@ async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]): Promis
         const r = retries.get(rule.id);
         const n = r?.post === lastId ? r.n + 1 : 1;
         retries.set(rule.id, { post: lastId, n });
-        const idx = conn.index.get(dest.id);
+        const idx = conn.index.get(scopeOf(dest));
         if (idx) idx.at = 0;
         if (n <= 5) {
           log(`[regra ${rule.id}] conexão falhou no post ${lastId}, tentativa ${n}`);
@@ -393,28 +395,72 @@ function describe(m: Api.Message): PostItem {
   return { kind, text: m.message || "" };
 }
 
+/** Tópico que dá para ler sozinho. O Geral não: as mensagens dele ficam soltas no grupo. */
+const ownTopic = (d: RepostChat) => (d.forum && d.topic && d.topic.id !== GENERAL_TOPIC ? d.topic.id : 0);
+/** O que ler para conhecer um destino: só o tópico, ou o grupo inteiro */
+const scopeOf = (d: RepostChat) => (ownTopic(d) ? destKey(d) : d.id);
+/** Tópicos escolhidos na origem, quando dá para ler só eles */
+const sourceTopics = (o: RepostOptions) => (o.topics.length && o.topics.every((t) => t.id !== GENERAL_TOPIC) ? o.topics.map((t) => t.id) : null);
+
+/** Mensagens de um tópico só, página por página, até a página vir vazia */
+async function* topicMessages(client: TelegramClient, peer: Api.TypeInputPeer, topicId: number, o: { minId?: number; limit?: number; reverse?: boolean; onTotal?: (n: number) => void } = {}) {
+  const minId = o.minId ?? 0;
+  let at = o.reverse ? minId : 0;
+  let left = o.limit ?? Infinity;
+  while (left > 0) {
+    const limit = Math.min(PAGE, left);
+    const page = await client.getMessages(peer, { replyTo: topicId, limit, ...(o.reverse ? { reverse: true, minId: at } : { minId, ...(at ? { offsetId: at } : {}) }) });
+    o.onTotal?.(page.total ?? 0);
+    const news = [...page].filter((m) => (o.reverse ? m.id > at : m.id > minId && (!at || m.id < at))).sort((a, b) => (o.reverse ? a.id - b.id : b.id - a.id));
+    if (!news.length) return;
+    yield* news;
+    at = news[news.length - 1].id;
+    left -= news.length;
+    if (left > 0) await sleep(1_000); // ritmo que o Telegram aceita sem reclamar
+  }
+}
+
 /** Lê o destino (inteiro, ou só o fim dele) e depois só o que chegou de novo */
-async function loadIndex(conn: Conn, dest: RepostChat, full: boolean, onRead?: (n: number) => Promise<void>): Promise<DestIndex> {
-  let idx = conn.index.get(dest.id);
+async function loadIndex(conn: Conn, dest: RepostChat, full: boolean, onRead?: (n: number, total: number) => Promise<void>): Promise<DestIndex> {
+  const scope = scopeOf(dest);
+  const topicId = ownTopic(dest);
+  let idx = conn.index.get(scope);
   if (idx && (idx.full || !full) && Date.now() - idx.at < REFRESH_MS) return idx;
   const fresh = !idx || (full && !idx.full);
   if (fresh) idx = { sets: new Map(), lastId: 0, at: 0, full };
   const minId = idx!.lastId;
   let n = 0;
   let lastId = minId;
-  for await (const m of conn.client.iterMessages(inputPeer(dest), fresh ? (full ? {} : { limit: LIVE_DEPTH }) : { minId })) {
+  let total = 0;
+  const range = fresh ? (full ? {} : { limit: LIVE_DEPTH }) : { minId };
+  const list = topicId ? topicMessages(conn.client, inputPeer(dest), topicId, { ...range, onTotal: (t) => (total ||= t) }) : conn.client.iterMessages(inputPeer(dest), range);
+  for await (const m of list) {
     lastId = Math.max(lastId, m.id);
     if (m instanceof Api.Message && kindOf(m)) {
-      const key = dest.forum ? linkKey(dest.id, topicOf(m)) : dest.id;
+      const key = topicId ? scope : dest.forum ? linkKey(dest.id, topicOf(m)) : dest.id;
       let set = idx!.sets.get(key);
       if (!set) idx!.sets.set(key, (set = new Set()));
       addItems(set, [describe(m)]);
     }
-    if (++n % 1000 === 0) await onRead?.(n);
+    if (++n % (topicId ? 200 : 1000) === 0) await onRead?.(n, total);
+  }
+  // tópico entregue pela metade faria repetir: confere no grupo inteiro
+  if (topicId && fresh && full && n < total * 0.9 - 5) {
+    log(`[conta ${conn.accountId}] tópico ${scope}: vieram ${n} de ${total}, lendo o grupo inteiro`);
+    const set = idx!.sets.get(scope) ?? new Set<string>();
+    idx!.sets.set(scope, set);
+    let seen = 0;
+    for await (const m of conn.client.iterMessages(inputPeer(dest), {})) {
+      if (m instanceof Api.Message && kindOf(m) && topicOf(m) === topicId) {
+        lastId = Math.max(lastId, m.id);
+        addItems(set, [describe(m)]);
+      }
+      if (++seen % 1000 === 0) await onRead?.(seen, 0);
+    }
   }
   idx!.lastId = lastId;
   idx!.at = Date.now();
-  conn.index.set(dest.id, idx!);
+  conn.index.set(scope, idx!);
   return idx!;
 }
 
@@ -444,12 +490,14 @@ async function runCheck(conn: Conn, rule: Rule, peer: Api.TypeInputPeer) {
     if (!stillOn(conn, rule)) throw new Stopped();
     await setRun(rule, { progress });
   };
-  const chats = [...new Map(rule.dests.map((d) => [d.id, d])).values()];
+  const of = (n: number, total: number) => `${n.toLocaleString("pt-BR")}${total > n ? ` de ${total.toLocaleString("pt-BR")}` : ""} mensagens`;
+  // só os destinos que recebem algum tópico, e só o tópico que recebe
+  const chats = [...new Map(rule.dests.map((d) => [scopeOf(d), d])).values()];
   for (const [i, d] of chats.entries()) {
-    const label = `Lendo ${d.title}${chats.length > 1 ? ` (${i + 1} de ${chats.length})` : ""}`;
+    const label = `Lendo ${d.title}${ownTopic(d) ? ` › ${d.topic!.title}` : ""}${chats.length > 1 ? ` (${i + 1} de ${chats.length})` : ""}`;
     await tell(`${label}…`);
     try {
-      await loadIndex(conn, d, true, (n) => tell(`${label}: ${n.toLocaleString("pt-BR")} mensagens`));
+      await loadIndex(conn, d, true, (n, total) => tell(`${label}: ${of(n, total)}`));
     } catch (e) {
       if (e instanceof Stopped) throw e;
       throw new Error(`não foi possível ler "${d.title}" (${errText(e)})`);
@@ -461,7 +509,7 @@ async function runCheck(conn: Conn, rule: Rule, peer: Api.TypeInputPeer) {
   if (o.topics.length) for (const t of o.topics) plan.touch(t.id, topicRoute(o, t.id, rule.dests)!.dests);
   else plan.touch(0, rule.dests);
   const empty = new Set<string>();
-  const has = (key: string) => conn.index.get(key.split(":")[0])?.sets.get(key) ?? empty;
+  const has = (key: string) => (conn.index.get(key) ?? conn.index.get(key.split(":")[0]))?.sets.get(key) ?? empty;
   const flush = (g: Api.Message[]) => {
     const topicId = topicOf(g[0]);
     const route = topicRoute(o, topicId, rule.dests);
@@ -472,18 +520,26 @@ async function runCheck(conn: Conn, rule: Rule, peer: Api.TypeInputPeer) {
     const decision = decidePost(o, withText ? htmlOf(withText) : "", isText);
     plan.add({ id: Math.max(...g.map((m) => m.id)), topicId, items: items.map((m) => ({ ...describe(m), ...(isText && !decision.skip ? { sent: plainText(decision.caption) } : {}) })), blocked: !!decision.skip }, route.dests, has);
   };
-  let group: Api.Message[] = [];
-  let n = 0;
-  for await (const m of conn.client.iterMessages(peer, { reverse: true, minId: Math.max(0, start) })) {
-    if (++n % 1000 === 0) await tell(`Comparando com a origem: ${n.toLocaleString("pt-BR")} mensagens`);
-    if (!(m instanceof Api.Message)) continue;
-    if (group.length && !(m.groupedId && String(group[0].groupedId) === String(m.groupedId))) {
-      flush(group);
-      group = [];
+  const minId = Math.max(0, start);
+  const only = sourceTopics(o);
+  for (const [i, topicId] of (only ?? [0]).entries()) {
+    const name = o.topics.find((t) => t.id === topicId)?.title;
+    const label = `Comparando com a origem${topicId ? ` › ${name}${only!.length > 1 ? ` (${i + 1} de ${only!.length})` : ""}` : ""}`;
+    let group: Api.Message[] = [];
+    let n = 0;
+    let total = 0;
+    for await (const m of topicId ? topicMessages(conn.client, peer, topicId, { reverse: true, minId, onTotal: (t) => (total ||= t) }) : conn.client.iterMessages(peer, { reverse: true, minId })) {
+      if (++n % (topicId ? 200 : 1000) === 0) await tell(`${label}: ${of(n, minId ? 0 : total)}`);
+      if (!(m instanceof Api.Message)) continue;
+      if (group.length && !(m.groupedId && String(group[0].groupedId) === String(m.groupedId))) {
+        flush(group);
+        group = [];
+      }
+      group.push(m);
     }
-    group.push(m);
+    if (group.length) flush(group);
+    if (topicId && !minId && n < total * 0.9 - 5) log(`[regra ${rule.id}] origem ${name}: vieram ${n} de ${total}`);
   }
-  if (group.length) flush(group);
   if (!stillOn(conn, rule)) return;
   const report = plan.result((key) => has(key).size);
   await setRun(rule, { phase: report.some(isDoubtful) ? "ready" : "go", progress: null, report, start }, { lastError: null });
@@ -519,12 +575,11 @@ async function checkRule(conn: Conn, rule: Rule) {
       log(`[regra ${rule.id}] começando depois do post ${id} (${rule.options.historyMode})`);
       if (id >= 0 && rule.options.historyMode === "new") return;
     }
-    const BATCH = 100;
-    const msgs = (await conn.client.getMessages(peer, { minId: Math.max(0, rule.lastMessageId), limit: BATCH, reverse: true })).filter(
-      (m): m is Api.Message => m instanceof Api.Message,
-    );
-    if (!msgs.length) return;
-    const full = msgs.length >= BATCH;
+    const { msgs, full, upTo } = await nextPosts(conn, rule, peer);
+    if (!msgs.length) {
+      if (upTo > rule.lastMessageId) await skipTo(rule, upTo);
+      return;
+    }
 
     // agrupa álbuns; o último álbum, se ainda estiver chegando, fica para a próxima volta
     const groups: Api.Message[][] = [];
@@ -535,6 +590,7 @@ async function checkRule(conn: Conn, rule: Rule) {
     }
     const now = Date.now() / 1000;
     const tail = groups[groups.length - 1];
+    const before = groups.length;
     // álbum no fim: pode estar chegando, ou cortado pelo tamanho do lote
     if (tail[0].groupedId && groups.length > 1 && (full || now - Math.max(...tail.map((m) => m.date)) < 4)) groups.pop();
     else if (tail[0].groupedId && !full && now - Math.max(...tail.map((m) => m.date)) < 4) groups.pop();
@@ -559,8 +615,10 @@ async function checkRule(conn: Conn, rule: Rule) {
         ignored = true;
       }
     }
-    if (ignored) await db.update(repostRules).set({ lastMessageId: sql`GREATEST(${repostRules.lastMessageId}, ${rule.lastMessageId})` }).where(mine(rule));
+    if (ignored) await skipTo(rule, rule.lastMessageId);
     if (stopped) return;
+    // tudo tratado até aqui: o que veio nos outros tópicos fica para trás
+    if (groups.length === before && upTo > rule.lastMessageId) await skipTo(rule, upTo);
     // histórico: ainda tem mais, segue sem esperar a próxima volta
     if (full && groups.length) setTimeout(() => enqueue(conn, rule), 500);
   } catch (e) {
@@ -580,6 +638,40 @@ async function checkRule(conn: Conn, rule: Rule) {
   }
 }
 
+/** Anda para a frente sem contar como enviado nem pulado */
+async function skipTo(rule: Rule, id: number) {
+  rule.lastMessageId = Math.max(rule.lastMessageId, id);
+  await db.update(repostRules).set({ lastMessageId: sql`GREATEST(${repostRules.lastMessageId}, ${rule.lastMessageId})` }).where(mine(rule));
+}
+
+/**
+ * Próximos posts da origem, do mais antigo para o mais novo. `full` = ainda tem mais depois.
+ * Em dia, basta o fim do grupo. Atrasado e com tópicos escolhidos, busca só nesses tópicos;
+ * `upTo` = até onde dá para andar quando acabar de tratar estes posts.
+ */
+async function nextPosts(conn: Conn, rule: Rule, peer: Api.TypeInputPeer): Promise<{ msgs: Api.Message[]; full: boolean; upTo: number }> {
+  const minId = Math.max(0, rule.lastMessageId);
+  const real = (list: Iterable<unknown>) => [...list].filter((m): m is Api.Message => m instanceof Api.Message);
+  const only = sourceTopics(rule.options);
+  const all = await conn.client.getMessages(peer, { minId, limit: PAGE, reverse: true });
+  if (!only || all.length < PAGE) return { msgs: real(all), full: all.length >= PAGE, upTo: all.length ? Math.max(...all.map((m) => m.id)) : 0 };
+  // o último post do grupo é visto antes dos tópicos: o que chegar durante a leitura fica para a próxima volta
+  const [latest] = await conn.client.getMessages(peer, { limit: 1 });
+  let upTo = latest?.id ?? 0;
+  let full = false;
+  const found: Api.Message[] = [];
+  for (const topicId of only) {
+    const page = [...(await conn.client.getMessages(peer, { replyTo: topicId, minId, limit: PAGE, reverse: true }))].filter((m) => m.id > minId);
+    if (page.length >= PAGE) {
+      // este tópico tem mais: os outros não podem passar na frente dele
+      full = true;
+      upTo = Math.min(upTo, Math.max(...page.map((m) => m.id)));
+    }
+    found.push(...real(page));
+  }
+  return { msgs: found.filter((m) => m.id <= upTo).sort((a, b) => a.id - b.id), full, upTo };
+}
+
 const isMedia = (m: Api.Message) => {
   const k = kindOf(m);
   return k === "photo" || k === "video" || k === "document";
@@ -594,6 +686,8 @@ const isMedia = (m: Api.Message) => {
 async function startPoint(conn: Conn, rule: Rule, peer: Api.TypeInputPeer): Promise<number> {
   const o = rule.options;
   // Com tópicos escolhidos, a contagem de mídias olha só para eles
+  const only = sourceTopics(o);
+  const read = (reverse: boolean) => (only?.length === 1 ? topicMessages(conn.client, peer, only[0], { reverse }) : conn.client.iterMessages(peer, { reverse }));
   const counts = (m: Api.Message) => isMedia(m) && !!topicRoute(o, topicOf(m), rule.dests);
   if (o.historyMode === "new") {
     const [latest] = await conn.client.getMessages(peer, { limit: 1 });
@@ -602,7 +696,7 @@ async function startPoint(conn: Conn, rule: Rule, peer: Api.TypeInputPeer): Prom
   if (o.historyMode === "last") {
     let count = 0;
     let group: string | null = null;
-    for await (const m of conn.client.iterMessages(peer, {})) {
+    for await (const m of read(false)) {
       if (!(m instanceof Api.Message)) continue;
       const g = m.groupedId ? String(m.groupedId) : null;
       if (count >= o.historyCount && (!group || g !== group)) return m.id;
@@ -615,7 +709,7 @@ async function startPoint(conn: Conn, rule: Rule, peer: Api.TypeInputPeer): Prom
   let count = 0;
   let group: string | null = null;
   let lastId = -1;
-  for await (const m of conn.client.iterMessages(peer, { reverse: true })) {
+  for await (const m of read(true)) {
     if (!(m instanceof Api.Message)) continue;
     const g = m.groupedId ? String(m.groupedId) : null;
     if (count >= o.skipFirst && (!group || g !== group)) return lastId;
