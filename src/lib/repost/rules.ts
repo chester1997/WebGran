@@ -56,8 +56,8 @@ export type RepostOptions = {
   /** Posts de venda (Pix, preço, "compre"…) da origem */
   salesMode: "forward" | "block" | "strip";
   salesTerms: string[];
-  /** Por onde começa: só os novos, todo o histórico ou as últimas N mídias */
-  historyMode: "new" | "all" | "last";
+  /** Por onde começa: só os novos, de onde o destino parou, todo o histórico ou as últimas N mídias */
+  historyMode: "new" | "resume" | "all" | "last";
   historyCount: number;
   /** No histórico completo: pula as N primeiras mídias (as mais antigas) */
   skipFirst: number;
@@ -65,7 +65,16 @@ export type RepostOptions = {
   topics: RepostTopic[];
   /** Criado em "Ligar tópicos": cada tópico aponta direto para quem recebe */
   linked: boolean;
+  /** Não manda o que já está no destino (com histórico, compara tudo antes de começar) */
+  checkDest: boolean;
+  /** Pausa a conta a cada N mensagens enviadas (até 600)… */
+  batchSize: number;
+  /** …por estes minutos (nunca menos de 35) */
+  pauseMin: number;
 };
+
+export const MAX_BATCH = 600;
+export const MIN_PAUSE = 35;
 
 export const DEFAULT_SALES_TERMS = ["pix", "r$", "compre", "comprovante", "combo"];
 
@@ -90,6 +99,9 @@ export const DEFAULT_OPTIONS: RepostOptions = {
   skipFirst: 0,
   topics: [],
   linked: false,
+  checkDest: true,
+  batchSize: MAX_BATCH,
+  pauseMin: MIN_PAUSE,
 };
 
 const int = (v: unknown, min: number, max: number, def: number) => {
@@ -204,11 +216,14 @@ export function normalizeOptions(raw: unknown): RepostOptions {
     delaySec: Math.min(30, Math.max(1, Number(o.delaySec) || DEFAULT_OPTIONS.delaySec)),
     salesMode: o.salesMode === "forward" || o.salesMode === "strip" ? o.salesMode : "block",
     salesTerms: Array.isArray(o.salesTerms) ? lines(o.salesTerms) : DEFAULT_SALES_TERMS,
-    historyMode: o.historyMode === "all" || o.historyMode === "last" ? o.historyMode : "new",
+    historyMode: o.historyMode === "all" || o.historyMode === "last" || o.historyMode === "resume" ? o.historyMode : "new",
     historyCount: int(o.historyCount, 1, 100_000, DEFAULT_OPTIONS.historyCount),
     skipFirst: int(o.skipFirst, 0, 1_000_000, 0),
     topics: normalizeTopics(o.topics),
     linked: o.linked === true,
+    checkDest: o.historyMode === "resume" || (o.checkDest ?? DEFAULT_OPTIONS.checkDest),
+    batchSize: int(o.batchSize, 10, MAX_BATCH, MAX_BATCH),
+    pauseMin: int(o.pauseMin, MIN_PAUSE, 1440, MIN_PAUSE),
   };
 }
 

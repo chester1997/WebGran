@@ -7,7 +7,7 @@ import { planLocks } from "@/lib/plans/plan-service";
 import type { RepostChat } from "@/lib/repost/rules";
 import { LOCKED_MESSAGE } from "@/lib/plans/plans";
 import { confirmCode, confirmPassword, disconnectAccount, friendly, listChats, listTopics, saveApiKeys, startLogin, type ChatOption, type TopicOption } from "@/lib/repost/telegram-account";
-import { cleanChat, deleteRule, saveRule, setRuleActive, type RuleInput } from "@/lib/repost/service";
+import { cleanChat, deleteRule, recheckRule, saveRule, setRuleActive, startAfterCheck, type RuleInput } from "@/lib/repost/service";
 
 type Res<T = object> = { ok: boolean; error?: string } & Partial<T>;
 const fail = <T,>(error: string) => ({ ok: false, error }) as Res<T>;
@@ -78,6 +78,14 @@ export async function toggleRuleAction(id: string, active: boolean) {
     await setRuleActive(storeId, String(id), Boolean(active));
     return { ok: true };
   });
+}
+
+export async function startAfterCheckAction(id: string, epoch: string, from: "continue" | "gaps") {
+  return run((storeId) => startAfterCheck(storeId, String(id), String(epoch), from === "gaps" ? "gaps" : "continue"));
+}
+
+export async function recheckRuleAction(id: string) {
+  return run((storeId) => recheckRule(storeId, String(id)));
 }
 
 export async function deleteRuleAction(id: string) {

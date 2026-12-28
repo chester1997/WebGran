@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { Button, Card, ConfirmDialog, Switch, Toast } from "@/components/seller-v2";
 import SellerPageHeader from "@/components/layout/SellerPageHeader";
-import { DEFAULT_OPTIONS, DEFAULT_SALES_TERMS, destKey, linkedDests, previewRules, setTopicLink, topicsError, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
+import { DEFAULT_OPTIONS, MAX_BATCH, MIN_PAUSE, normalizeOptions, DEFAULT_SALES_TERMS, destKey, linkedDests, previewRules, setTopicLink, topicsError, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
 import type { RepostRuleView, RepostState } from "@/lib/repost/service";
 import type { ChatOption } from "@/lib/repost/telegram-account";
 import {
@@ -44,6 +44,8 @@ import {
 } from "./actions";
 import { destLabel, DestTopics, SourceTopics, type TopicsState } from "./TopicRoutes";
 import { TopicLinks } from "./TopicLinks";
+import { RunStatus } from "./RunStatus";
+import { needsCheck } from "@/lib/repost/run";
 
 type ToastState = { type: "success" | "error"; message: string } | null;
 
@@ -477,6 +479,17 @@ function ChatPicker({
   );
 }
 
+/** Número com limite: deixa digitar à vontade e ajusta ao sair do campo */
+function NumberField({ id, min, max, value, onChange }: { id: string; min: number; max: number; value: number; onChange: (v: number) => void }) {
+  const [text, setText] = useState(String(value));
+  const commit = () => {
+    const n = Math.min(max, Math.max(min, Math.round(Number(text)) || min));
+    setText(String(n));
+    onChange(n);
+  };
+  return <input id={id} type="number" inputMode="numeric" min={min} max={max} className={`${field} max-w-[96px]`} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Editor de regra
 // ─────────────────────────────────────────────────────────────────────────────
@@ -570,7 +583,7 @@ function RuleEditor({
     const res = await saveRuleAction({ id: d.id, name: d.name, source: source!, dests, options: { ...fullOptions, topics }, active: d.active });
     setSaving(false);
     if (!res.ok) return onToast({ type: "error", message: res.error || "Não foi possível salvar." });
-    onToast({ type: "success", message: d.active ? "Repost salvo e ligado." : "Repost salvo." });
+    onToast({ type: "success", message: d.active ? (needsCheck(normalizeOptions(fullOptions)) ? "Repost salvo. Verificando o que já foi enviado." : "Repost salvo e ligado.") : "Repost salvo." });
     onClose();
     router.refresh();
   };
@@ -656,7 +669,7 @@ function RuleEditor({
             <>
               <p className="mb-3 text-[12.5px] text-zinc-400">Em cada tópico de {source.title}, escolha para onde ele vai. O que ficar sem destino não é enviado.</p>
               <TopicLinks source={source} groups={d.dests.map(withForum)} topicsOf={topicsOf} value={o.topics} onChange={(topics) => setO({ topics })} savedTitle={savedTitle} onRetry={retryTopics} />
-              {d.id && <p className={hint}>Tópico ligado depois só pega os posts novos dele. Para trazer os antigos, crie outra ligação com esse tópico.</p>}
+              {d.id && <p className={hint}>{needsCheck(o) ? "Se mudar as ligações, ele verifica tudo de novo antes de enviar." : "Tópico ligado depois só pega os posts novos dele."}</p>}
             </>
           ) : (
             <p className="rounded-md border border-dashed border-white/10 p-5 text-[13px] text-zinc-400">Escolha a origem e pelo menos um destino para ligar os tópicos.</p>
@@ -674,7 +687,7 @@ function RuleEditor({
             <button type="button" aria-pressed={byTopic} onClick={() => setByTopic(true)} className={chip(byTopic)}>Escolher tópicos</button>
           </div>
           {byTopic && <SourceTopics topics={topicsOf[source.id]} value={o.topics} onChange={(topics) => setO({ topics })} dests={d.dests} onRetry={() => retryTopics(source)} />}
-          {byTopic && d.id && <p className={hint}>Tópico marcado depois só pega os posts novos dele. Para trazer os antigos, crie outro repost com esse tópico.</p>}
+          {byTopic && d.id && !needsCheck(o) && <p className={hint}>Tópico marcado depois só pega os posts novos dele. Para trazer os antigos, crie outro repost com esse tópico.</p>}
         </section>
       )}
 
@@ -707,6 +720,7 @@ function RuleEditor({
         <div className="flex flex-wrap gap-2">
           {(
             [
+              ["resume", "Continuar de onde parou"],
               ["new", "Só os posts novos"],
               ["last", "Últimas mídias"],
               ["all", "Todo o histórico"],
@@ -717,6 +731,7 @@ function RuleEditor({
             </button>
           ))}
         </div>
+        {o.historyMode === "resume" && <p className={hint}>Compara {linked ? "cada tópico" : "a origem"} com o destino, acha o último post que já está lá e manda só o que vem depois. Vale também para o que você encaminhou por fora do WebGran.</p>}
         {o.historyMode === "last" && (
           <div className="mt-4 max-w-[420px]">
             <label className={label} htmlFor="rp-hcount">Quantas mídias antigas trazer</label>
@@ -916,6 +931,44 @@ function RuleEditor({
         </div>
       </section>
 
+      {/* Repetidos */}
+      <section>
+        {o.historyMode === "resume" ? (
+          <p className="text-[13px] text-zinc-300">Nada sai repetido: antes de enviar, ele mostra o que já está lá e espera você mandar começar.</p>
+        ) : (
+          <Switch
+            checked={o.checkDest}
+            onChange={(v) => setO({ checkDest: v })}
+            label="Não repetir o que já está no destino"
+            description={o.historyMode === "new" ? "Confere os últimos posts do destino antes de cada envio." : "Compara tudo antes, mostra o resultado e espera você mandar começar."}
+          />
+        )}
+      </section>
+
+      {/* Lote e pausa */}
+      <section>
+        <h3 className="mb-3 text-[14px] font-semibold text-white">Pausa automática</h3>
+        <div className="grid max-w-[520px] gap-4 sm:grid-cols-2">
+          <div>
+            <label className={label} htmlFor="rp-batch">Pausar a cada</label>
+            <div className="flex items-center gap-2 text-[13px] text-zinc-300">
+              <NumberField id="rp-batch" min={10} max={MAX_BATCH} value={o.batchSize} onChange={(batchSize) => setO({ batchSize })} />
+              mensagens
+            </div>
+            <p className={hint}>No máximo {MAX_BATCH}.</p>
+          </div>
+          <div>
+            <label className={label} htmlFor="rp-pause">Tempo de pausa</label>
+            <div className="flex items-center gap-2 text-[13px] text-zinc-300">
+              <NumberField id="rp-pause" min={MIN_PAUSE} max={1440} value={o.pauseMin} onChange={(pauseMin) => setO({ pauseMin })} />
+              minutos
+            </div>
+            <p className={hint}>No mínimo {MIN_PAUSE}.</p>
+          </div>
+        </div>
+        <p className={hint}>Depois da pausa ele volta sozinho. Cada foto ou vídeo conta uma vez por destino, e a conta soma todos os reposts.</p>
+      </section>
+
       {/* Ritmo */}
       <section className="max-w-[420px]">
         <label className={label} htmlFor="rp-delay">Intervalo entre um destino e outro</label>
@@ -935,7 +988,7 @@ function RuleEditor({
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] pt-5">
-        <Switch checked={d.active} onChange={(v) => setD({ ...d, active: v })} label="Ligar ao salvar" description={o.historyMode === "new" ? "Começa pelos próximos posts da origem." : "Começa trazendo as mídias antigas escolhidas."} />
+        <Switch checked={d.active} onChange={(v) => setD({ ...d, active: v })} label="Ligar ao salvar" description={o.historyMode === "new" ? "Começa pelos próximos posts da origem." : needsCheck(fullOptions) ? "Começa pela verificação. Nada sai antes de você liberar." : "Começa trazendo as mídias antigas escolhidas."} />
         <div className="flex gap-2">
           <Button variant="ghost" onClick={onClose} disabled={saving}>
             Cancelar
@@ -1011,6 +1064,8 @@ function RuleRow({ rule, canRun, onEdit, onToast }: { rule: RepostRuleView; canR
         </div>
       </div>
 
+      <RunStatus rule={rule} active={active} canRun={canRun} onToast={onToast} />
+
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-zinc-400">
         <span>
           <b className="text-white">{rule.sentCount}</b> repostados
@@ -1058,6 +1113,14 @@ export default function RepostClient({ state, initialChats = null }: { state: Re
   const [chats, setChats] = useState<ChatOption[] | null>(initialChats);
   const [loadingChats, setLoadingChats] = useState(false);
   const connected = state.account?.status === "active";
+  // Enquanto verifica, envia o histórico ou pausa, a tela se atualiza sozinha
+  const pageRouter = useRouter();
+  const busy = !editing && state.rules.some((r) => r.active && r.options.historyMode !== "new");
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(() => document.visibilityState === "visible" && pageRouter.refresh(), 10_000);
+    return () => clearInterval(t);
+  }, [busy, pageRouter]);
   const ruleNames = new Map(state.rules.map((r) => [r.id, r.name]));
   const activeCount = state.rules.filter((r) => r.active).length;
 
@@ -1074,7 +1137,7 @@ export default function RepostClient({ state, initialChats = null }: { state: Re
     setEditing(
       rule
         ? { id: rule.id, name: rule.name, source: [rule.source], dests: rule.dests, options: rule.options, active: rule.active }
-        : { name: "", source: [], dests: [], options: { ...DEFAULT_OPTIONS, linked }, active: true },
+        : { name: "", source: [], dests: [], options: { ...DEFAULT_OPTIONS, linked, ...(linked ? { historyMode: "resume" as const } : {}) }, active: true },
     );
     if (!chats && !loadingChats) void loadChats();
     requestAnimationFrame(() => document.getElementById("rp-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }));

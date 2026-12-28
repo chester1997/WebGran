@@ -1,8 +1,10 @@
 import "server-only";
-import { and, desc, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { repostAccounts, repostLogs, repostRules, repostWorkerHeartbeat } from "@/db/schema";
 import { destKey, normalizeOptions, topicsError, type RepostChat, type RepostOptions } from "./rules";
+import { checkChanged, needsCheck, normalizeRun, restartRun, type RepostRun } from "./run";
 import { envCreds } from "./telegram-account";
 import { repostKeyConfigured } from "./crypto";
 
@@ -19,6 +21,7 @@ export type RepostRuleView = {
   source: RepostChat;
   dests: RepostChat[];
   options: RepostOptions;
+  run: RepostRun;
   active: boolean;
   sentCount: number;
   skippedCount: number;
@@ -72,6 +75,7 @@ export async function getRepostState(storeId: string): Promise<RepostState> {
         source: r.source as RepostChat,
         dests: (Array.isArray(r.dests) ? r.dests : []) as RepostChat[],
         options: normalizeOptions(r.options),
+        run: normalizeRun(r.options),
         active: r.active,
         sentCount: r.sentCount,
         skippedCount: r.skippedCount,
@@ -137,14 +141,46 @@ export async function saveRule(storeId: string, input: RuleInput): Promise<{ ok:
     const was = normalizeOptions(cur.options);
     const now = values.options;
     const historyChanged = was.historyMode !== now.historyMode || (now.historyMode === "last" && was.historyCount !== now.historyCount) || (now.historyMode === "all" && was.skipFirst !== now.skipFirst);
+    // mudou quem recebe ou o que pegar: compara tudo de novo antes de enviar
+    const restart = sourceChanged || historyChanged || (needsCheck(now) && checkChanged({ options: was, dests: cur.dests as RepostChat[] }, { options: now, dests: unique }));
+    // o estado (verificação, lote) é do motor: junta com o que está no banco em vez de sobrescrever
+    const run = restart ? restartRun(now, randomUUID()) : {};
     await db
       .update(repostRules)
-      .set({ ...values, accountId: acc.id, ...(sourceChanged || historyChanged ? { lastMessageId: 0 } : {}), lastError: null })
+      .set({
+        ...values,
+        options: sql`${JSON.stringify(now)}::jsonb || jsonb_build_object('run', COALESCE(${repostRules.options}->'run', '{}'::jsonb) || ${JSON.stringify(run)}::jsonb)`,
+        accountId: acc.id,
+        ...(restart ? { lastMessageId: 0 } : {}),
+        lastError: null,
+      })
       .where(eq(repostRules.id, cur.id));
     return { ok: true, id: cur.id };
   }
-  const [row] = await db.insert(repostRules).values({ storeId, accountId: acc.id, ...values }).returning({ id: repostRules.id });
+  const [row] = await db.insert(repostRules).values({ storeId, accountId: acc.id, ...values, options: { ...options, run: restartRun(options, randomUUID()) } }).returning({ id: repostRules.id });
   return { ok: true, id: row.id };
+}
+
+const patchRun = (patch: object) => sql`jsonb_set(${repostRules.options}, '{run}', COALESCE(${repostRules.options}->'run', '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb)`;
+
+/** "Pode começar": libera o envio depois da verificação (só vale para a verificação que está na tela) */
+export async function startAfterCheck(storeId: string, id: string, epoch: string, from: "continue" | "gaps"): Promise<{ ok: boolean; error?: string }> {
+  const done = await db
+    .update(repostRules)
+    .set({ options: patchRun({ phase: "go", from }), active: true, lastError: null })
+    .where(and(eq(repostRules.id, id), eq(repostRules.storeId, storeId), sql`${repostRules.options}->'run'->>'epoch' = ${epoch}`, sql`${repostRules.options}->'run'->>'phase' = 'ready'`))
+    .returning({ id: repostRules.id });
+  return done.length ? { ok: true } : { ok: false, error: "A verificação mudou. Atualize a página e confira de novo." };
+}
+
+/** Compara a origem com os destinos outra vez, sem enviar nada até o vendedor liberar */
+export async function recheckRule(storeId: string, id: string): Promise<{ ok: boolean; error?: string }> {
+  const cur = await db.query.repostRules.findFirst({ where: and(eq(repostRules.id, id), eq(repostRules.storeId, storeId)) });
+  if (!cur) return { ok: false, error: "Regra não encontrada." };
+  const o = normalizeOptions(cur.options);
+  if (!needsCheck(o)) return { ok: false, error: "Este repost só manda posts novos, não há o que verificar." };
+  await db.update(repostRules).set({ options: patchRun(restartRun(o, randomUUID())), lastMessageId: 0, lastError: null, active: true }).where(eq(repostRules.id, cur.id));
+  return { ok: true };
 }
 
 export async function setRuleActive(storeId: string, id: string, active: boolean) {

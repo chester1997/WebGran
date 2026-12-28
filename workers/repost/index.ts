@@ -9,6 +9,9 @@
  * - Escuta posts novos ao vivo e, por garantia, confere cada origem a cada 20 s.
  * - Cada regra guarda o último post tratado (last_message_id): se o motor cair, ao voltar ele
  *   recupera o que saiu enquanto estava fora. Na 1ª vez começa só dos posts novos.
+ * - Com mensagens antigas para trazer, primeiro compara a origem com cada destino e espera o
+ *   vendedor mandar começar. Antes de cada envio confere de novo, para não repetir.
+ * - A cada lote de mensagens (até 600) a conta descansa no mínimo 35 minutos.
  * - Copia sem "encaminhado de" (reaproveita a mídia, sem baixar). Se a origem tiver conteúdo
  *   protegido, baixa e reenvia.
  */
@@ -24,12 +27,15 @@ import { db } from "@/db";
 import { repostAccounts, repostLogs, repostRules, repostWorkerHeartbeat } from "@/db/schema";
 import { repostDecrypt as decrypt } from "@/lib/repost/crypto";
 import { storeLocked } from "@/lib/plans/plan-service";
-import { decidePost, GENERAL_TOPIC, normalizeOptions, plainText, topicRoute, CAPTION_LIMIT, MESSAGE_LIMIT, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
+import { decidePost, destKey, GENERAL_TOPIC, linkKey, normalizeOptions, plainText, topicRoute, CAPTION_LIMIT, MESSAGE_LIMIT, type RepostChat, type RepostOptions } from "@/lib/repost/rules";
+import { addItems, afterResume, CheckPlan, missingItems, needsCheck, normalizeRun, readFrom, takeSlot, type PostItem, type RepostRun, type SendWindow } from "@/lib/repost/run";
 
 const API_ID = Number(process.env.TELEGRAM_API_ID || 0);
 const API_HASH = process.env.TELEGRAM_API_HASH || "";
 const SYNC_MS = 30_000;
 const POLL_MS = 20_000;
+const REFRESH_MS = 60_000; // de quanto em quanto tempo olha o que chegou no destino por fora
+const LIVE_DEPTH = 300; // repost só de posts novos: basta comparar com o fim do destino
 const MAX_DOWNLOAD = 1_500 * 1024 * 1024; // conteúdo protegido: baixa até 1,5 GB
 
 type Rule = {
@@ -39,8 +45,12 @@ type Rule = {
   source: RepostChat;
   dests: RepostChat[];
   options: RepostOptions;
+  run: RepostRun;
   lastMessageId: number;
 };
+
+/** O que já existe num grupo de destino, separado por tópico (destKey) */
+type DestIndex = { sets: Map<string, Set<string>>; lastId: number; at: number; full: boolean };
 
 type Creds = { apiId: number; apiHash: string };
 
@@ -58,6 +68,11 @@ type Conn = {
   /** fila por conta: um envio de cada vez (evita limite do Telegram) */
   chain: Promise<unknown>;
   pending: Map<string, NodeJS.Timeout>;
+  /** regras já na fila (não empilha a mesma) */
+  queued: Set<string>;
+  index: Map<string, DestIndex>;
+  /** lote atual da conta: vale para todos os reposts dela */
+  window: SendWindow;
 };
 
 const conns = new Map<string, Conn>();
@@ -180,17 +195,34 @@ async function sendDownloaded(client: TelegramClient, peer: Api.TypeInputPeer, m
 }
 
 // ── Um post (ou álbum) da origem para todos os destinos ────────────────────
-async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]) {
+/** done = tratado; present = já estava em todos os destinos; stop = parou aqui e volta neste mesmo post depois */
+type Outcome = "done" | "present" | "stop";
+/** Destinos que já receberam o post em andamento (se parar no meio, não manda duas vezes) */
+const partial = new Map<string, { post: number; dests: Set<string> }>();
+const retries = new Map<string, { post: number; n: number }>();
+/** Repost parado esperando algo ser resolvido (sem permissão, tópico fechado…) */
+const holdUntil = new Map<string, number>();
+
+async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]): Promise<Outcome> {
   const o = rule.options;
   const lastId = Math.max(...msgs.map((m) => m.id));
   const firstCaption = msgs.find((m) => m.message)?.message ? htmlOf(msgs.find((m) => m.message)!) : "";
   const preview = plainText(firstCaption).slice(0, 140) || null;
   // Supergrupo com tópicos escolhidos: cada tópico tem suas mídias e seus destinos (quem não foi escolhido nem chega aqui)
   const route = topicRoute(o, topicOf(msgs[0]), rule.dests);
-  const dests = route?.dests || [];
   const items = route ? msgs.filter((m) => wanted(route.types, m)) : [];
+  const topicId = topicOf(msgs[0]);
+  // quem continua de onde parou não recebe o que veio antes do ponto
+  const dests = (route?.dests || []).filter((d) => afterResume(rule.run, o, topicId, destKey(d), lastId));
+  if (route?.dests.length && !dests.length) return "present";
 
-  const finish = async (status: "sent" | "skipped" | "error", detail: string | null, ok = 0) => {
+  const finish = async (...args: Parameters<typeof record>): Promise<Outcome> => {
+    partial.delete(rule.id);
+    retries.delete(rule.id);
+    await record(...args);
+    return "done";
+  };
+  const record = async (status: "sent" | "skipped" | "error", detail: string | null, ok = 0) => {
     await db
       .update(repostRules)
       .set({
@@ -199,8 +231,9 @@ async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]) {
         ...(status === "sent" ? { sentCount: sql`${repostRules.sentCount} + 1`, lastError: ok < dests.length ? detail : null } : {}),
         ...(status === "skipped" ? { skippedCount: sql`${repostRules.skippedCount} + 1` } : {}),
         ...(status === "error" ? { errorCount: sql`${repostRules.errorCount} + 1`, lastError: detail } : {}),
+        ...(status === "sent" ? { options: patchRun({ count: conn.window.count, lastSendAt: new Date(conn.window.lastAt).toISOString() }) } : {}),
       })
-      .where(eq(repostRules.id, rule.id));
+      .where(mine(rule));
     if (status !== "skipped" || detail) {
       await db.insert(repostLogs).values({
         ruleId: rule.id,
@@ -225,11 +258,32 @@ async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]) {
   const longCaption = !isText && plainText(caption).length > CAPTION_LIMIT;
   const noWebpage = isText && !(items[0].media instanceof Api.MessageMediaWebPage);
 
-  let ok = 0;
-  const errors: string[] = [];
+  // O que falta em cada destino (o texto também é comparado depois das trocas)
+  const described = items.map((m) => ({ ...describe(m), ...(isText ? { sent: plainText(caption) } : {}) }));
+  const already = partial.get(rule.id)?.post === lastId ? partial.get(rule.id)!.dests : new Set<string>();
+  partial.set(rule.id, { post: lastId, dests: already });
+  const todo: { dest: RepostChat; items: Api.Message[] }[] = [];
   for (const dest of dests) {
+    if (already.has(destKey(dest))) continue;
+    const has = await knownIn(conn, rule, dest);
+    const missing = has ? missingItems(described, has) : items.map((_, n) => n);
+    if (!missing.length) continue;
+    todo.push({ dest, items: missing.map((n) => items[n]) });
+  }
+  if (!todo.length && !already.size) return "present";
+
+  let ok = already.size;
+  const errors: string[] = [];
+  let blocked = false;
+  for (const { dest, items } of todo) {
     const peer = inputPeer(dest);
     const into = replyTopic(dest);
+    if (!stillOn(conn, rule)) return "stop";
+    const slot = takeSlot(conn.window, o, Math.min(10, items.length), Date.now());
+    if (slot !== "ok") {
+      if (slot === "pause") await announcePause(conn, "batch");
+      return "stop";
+    }
     try {
       if (isText) await sendText(conn.client, peer, caption, noWebpage, into);
       else {
@@ -243,16 +297,48 @@ async function processGroup(conn: Conn, rule: Rule, msgs: Api.Message[]) {
         if (longCaption) await sendText(conn.client, peer, caption, true, into);
       }
       ok++;
+      already.add(destKey(dest));
+      const set = conn.index.get(dest.id)?.sets.get(destKey(dest));
+      if (set) addItems(set, described);
     } catch (e) {
       const m = errText(e);
+      // Limite do Telegram: a conta descansa e volta neste mesmo post
+      if (/FLOOD/.test(m) || /A wait of/.test(m)) {
+        const seconds = Number((e as { seconds?: number })?.seconds) || o.pauseMin * 60;
+        conn.window.until = Date.now() + (seconds + 30) * 1000;
+        log(`[conta ${conn.accountId}] limite do Telegram, volta em ${seconds}s`);
+        await announcePause(conn, "telegram");
+        return "stop";
+      }
+      // Conexão caiu no meio: pode ter chegado ou não. Confere o destino antes de tentar de novo.
+      if (/TIMEOUT|TIMED ?OUT|CONNECTION|NOT CONNECTED|DISCONNECT|CALL_FAIL|INTERNAL/i.test(m)) {
+        const r = retries.get(rule.id);
+        const n = r?.post === lastId ? r.n + 1 : 1;
+        retries.set(rule.id, { post: lastId, n });
+        const idx = conn.index.get(dest.id);
+        if (idx) idx.at = 0;
+        if (n <= 5) {
+          log(`[regra ${rule.id}] conexão falhou no post ${lastId}, tentativa ${n}`);
+          return "stop";
+        }
+      }
+      if (BLOCKED_RE.test(m)) blocked = true;
       errors.push(`${dest.title}${into ? ` (${dest.topic!.title})` : ""}: ${friendlySendError(m)}`);
       log(`[regra ${rule.id}] erro em ${dest.title}:`, m);
     }
     await sleep(o.delaySec * 1000);
   }
+  // Trazendo o histórico, não passa por cima de um destino bloqueado: espera resolver e continua daqui
+  if (ok === 0 && blocked && needsCheck(o)) {
+    holdUntil.set(`${rule.id}:${rule.run.epoch}`, Date.now() + 5 * 60_000);
+    await db.update(repostRules).set({ lastError: `Parado: ${errors.join(" · ")}. Resolva no Telegram e ele continua sozinho.` }).where(mine(rule));
+    return "stop";
+  }
   if (ok === 0) return finish("error", errors.join(" · ") || "Falhou em todos os destinos.");
   return finish("sent", errors.length ? errors.join(" · ") : null, ok);
 }
+
+const BLOCKED_RE = /FORBIDDEN|ADMIN_REQUIRED|CHANNEL_PRIVATE|CHANNEL_INVALID|PEER_ID_INVALID|TOPIC_CLOSED|TOPIC_DELETED|REPLY_MESSAGE_ID_INVALID/;
 
 function friendlySendError(m: string) {
   if (/CHAT_WRITE_FORBIDDEN|CHAT_ADMIN_REQUIRED|CHAT_SEND_.*FORBIDDEN/.test(m)) return "a conta não pode postar aqui";
@@ -264,23 +350,175 @@ function friendlySendError(m: string) {
   return m;
 }
 
+// ── Estado do repost no banco ──────────────────────────────────────────────
+const patchRun = (patch: Partial<RepostRun>) => sql`jsonb_set(${repostRules.options}, '{run}', COALESCE(${repostRules.options}->'run', '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb)`;
+
+/** Só grava se o repost não recomeçou no painel nesse meio-tempo */
+const mine = (rule: Rule) => and(eq(repostRules.id, rule.id), sql`COALESCE(${repostRules.options}->'run'->>'epoch', '') = ${rule.run.epoch}`);
+
+async function setRun(rule: Rule, patch: Partial<RepostRun>, extra: { lastError?: string | null; lastMessageId?: number } = {}) {
+  await db.update(repostRules).set({ options: patchRun(patch), ...extra }).where(mine(rule));
+  Object.assign(rule.run, patch);
+}
+
+/** O repost continua ligado e é o mesmo (não foi editado nem recomeçado)? */
+function stillOn(conn: Conn, rule: Rule) {
+  const now = conns.get(conn.accountId);
+  return now === conn && now.rules.get(rule.id)?.run.epoch === rule.run.epoch;
+}
+
+/** A pausa é da conta: aparece em todos os reposts ligados dela */
+async function announcePause(conn: Conn, pauseReason: "batch" | "telegram") {
+  const pauseUntil = new Date(conn.window.until).toISOString();
+  log(`[conta ${conn.accountId}] pausa até ${pauseUntil} (${pauseReason}, ${conn.window.count} enviadas)`);
+  for (const r of conn.rules.values()) await setRun(r, { pauseUntil, pauseReason, count: conn.window.count, lastSendAt: new Date(conn.window.lastAt || Date.now()).toISOString() });
+}
+
+// ── O que já existe no destino ─────────────────────────────────────────────
+function describe(m: Api.Message): PostItem {
+  const kind = kindOf(m) || "text";
+  const media = m.media;
+  if (media instanceof Api.MessageMediaPhoto && media.photo) return { kind, mediaId: String(media.photo.id) };
+  if (media instanceof Api.MessageMediaDocument && media.document instanceof Api.Document) {
+    const d = media.document;
+    return {
+      kind,
+      mediaId: String(d.id),
+      size: Number(d.size),
+      duration: d.attributes.find((a): a is Api.DocumentAttributeVideo => a instanceof Api.DocumentAttributeVideo)?.duration,
+      name: d.attributes.find((a): a is Api.DocumentAttributeFilename => a instanceof Api.DocumentAttributeFilename)?.fileName,
+    };
+  }
+  return { kind, text: m.message || "" };
+}
+
+/** Lê o destino (inteiro, ou só o fim dele) e depois só o que chegou de novo */
+async function loadIndex(conn: Conn, dest: RepostChat, full: boolean, onRead?: (n: number) => Promise<void>): Promise<DestIndex> {
+  let idx = conn.index.get(dest.id);
+  if (idx && (idx.full || !full) && Date.now() - idx.at < REFRESH_MS) return idx;
+  const fresh = !idx || (full && !idx.full);
+  if (fresh) idx = { sets: new Map(), lastId: 0, at: 0, full };
+  const minId = idx!.lastId;
+  let n = 0;
+  let lastId = minId;
+  for await (const m of conn.client.iterMessages(inputPeer(dest), fresh ? (full ? {} : { limit: LIVE_DEPTH }) : { minId })) {
+    lastId = Math.max(lastId, m.id);
+    if (m instanceof Api.Message && kindOf(m)) {
+      const key = dest.forum ? linkKey(dest.id, topicOf(m)) : dest.id;
+      let set = idx!.sets.get(key);
+      if (!set) idx!.sets.set(key, (set = new Set()));
+      addItems(set, [describe(m)]);
+    }
+    if (++n % 1000 === 0) await onRead?.(n);
+  }
+  idx!.lastId = lastId;
+  idx!.at = Date.now();
+  conn.index.set(dest.id, idx!);
+  return idx!;
+}
+
+/** O que este destino já tem; null = este repost não confere */
+async function knownIn(conn: Conn, rule: Rule, dest: RepostChat): Promise<Set<string> | null> {
+  if (!rule.options.checkDest) return null;
+  try {
+    const idx = await loadIndex(conn, dest, needsCheck(rule.options));
+    const key = destKey(dest);
+    let set = idx.sets.get(key);
+    if (!set) idx.sets.set(key, (set = new Set()));
+    return set;
+  } catch (e) {
+    // sem conseguir ler o destino, o histórico não sai (poderia repetir); post novo segue
+    if (needsCheck(rule.options)) throw new Error(`não foi possível ler "${dest.title}" para conferir o que já está lá (${errText(e)})`);
+    log(`[regra ${rule.id}] não leu o destino ${dest.title}:`, errText(e));
+    return null;
+  }
+}
+
+class Stopped extends Error {}
+
+/** Compara a origem inteira com cada destino e deixa o resultado na tela, esperando o "pode começar" */
+async function runCheck(conn: Conn, rule: Rule, peer: Api.TypeInputPeer) {
+  const o = rule.options;
+  const tell = async (progress: string) => {
+    if (!stillOn(conn, rule)) throw new Stopped();
+    await setRun(rule, { progress });
+  };
+  const chats = [...new Map(rule.dests.map((d) => [d.id, d])).values()];
+  for (const [i, d] of chats.entries()) {
+    const label = `Lendo ${d.title}${chats.length > 1 ? ` (${i + 1} de ${chats.length})` : ""}`;
+    await tell(`${label}…`);
+    try {
+      await loadIndex(conn, d, true, (n) => tell(`${label}: ${n.toLocaleString("pt-BR")} mensagens`));
+    } catch (e) {
+      if (e instanceof Stopped) throw e;
+      throw new Error(`não foi possível ler "${d.title}" (${errText(e)})`);
+    }
+  }
+  await tell("Lendo a origem…");
+  const start = await startPoint(conn, rule, peer);
+  const plan = new CheckPlan(o);
+  if (o.topics.length) for (const t of o.topics) plan.touch(t.id, topicRoute(o, t.id, rule.dests)!.dests);
+  else plan.touch(0, rule.dests);
+  const empty = new Set<string>();
+  const has = (key: string) => conn.index.get(key.split(":")[0])?.sets.get(key) ?? empty;
+  const flush = (g: Api.Message[]) => {
+    const topicId = topicOf(g[0]);
+    const route = topicRoute(o, topicId, rule.dests);
+    const items = route ? g.filter((m) => wanted(route.types, m)) : [];
+    if (!route || !items.length) return;
+    const withText = g.find((m) => m.message);
+    const isText = items.every((m) => kindOf(m) === "text");
+    const decision = decidePost(o, withText ? htmlOf(withText) : "", isText);
+    plan.add({ id: Math.max(...g.map((m) => m.id)), topicId, items: items.map((m) => ({ ...describe(m), ...(isText && !decision.skip ? { sent: plainText(decision.caption) } : {}) })), blocked: !!decision.skip }, route.dests, has);
+  };
+  let group: Api.Message[] = [];
+  let n = 0;
+  for await (const m of conn.client.iterMessages(peer, { reverse: true, minId: Math.max(0, start) })) {
+    if (++n % 1000 === 0) await tell(`Comparando com a origem: ${n.toLocaleString("pt-BR")} mensagens`);
+    if (!(m instanceof Api.Message)) continue;
+    if (group.length && !(m.groupedId && String(group[0].groupedId) === String(m.groupedId))) {
+      flush(group);
+      group = [];
+    }
+    group.push(m);
+  }
+  if (group.length) flush(group);
+  if (!stillOn(conn, rule)) return;
+  const report = plan.result();
+  await setRun(rule, { phase: "ready", progress: null, report, start }, { lastError: null });
+  log(`[regra ${rule.id}] verificação pronta:`, JSON.stringify(report.slice(0, 20)));
+}
+
 // ── Leitura da origem ──────────────────────────────────────────────────────
 const running = new Set<string>();
 
 async function checkRule(conn: Conn, rule: Rule) {
   if (running.has(rule.id)) return;
+  if (!stillOn(conn, rule)) return;
+  if ((holdUntil.get(`${rule.id}:${rule.run.epoch}`) || 0) > Date.now()) return;
   running.add(rule.id);
   try {
     const peer = inputPeer(rule.source);
+    if (needsCheck(rule.options) && rule.run.phase !== "go") {
+      if (rule.run.phase === "check") await runCheck(conn, rule, peer);
+      return; // "ready": espera o vendedor
+    }
+    // conta descansando
+    if (conn.window.until > Date.now()) return;
+    if (conn.window.until) {
+      conn.window.until = 0;
+      conn.window.count = 0;
+      for (const r of conn.rules.values()) await setRun(r, { pauseUntil: null, pauseReason: null, count: 0 });
+    }
     // 1ª vez (ou recomeço): escolhe de onde começar
     if (!rule.lastMessageId) {
-      const id = await startPoint(conn, rule, peer);
-      await db.update(repostRules).set({ lastMessageId: id, lastError: null }).where(eq(repostRules.id, rule.id));
+      const id = needsCheck(rule.options) ? readFrom(rule.run) : await startPoint(conn, rule, peer);
+      await db.update(repostRules).set({ lastMessageId: id, lastError: null }).where(mine(rule));
       rule.lastMessageId = id;
       log(`[regra ${rule.id}] começando depois do post ${id} (${rule.options.historyMode})`);
       if (id >= 0 && rule.options.historyMode === "new") return;
     }
-    const BATCH = 50;
+    const BATCH = 100;
     const msgs = (await conn.client.getMessages(peer, { minId: Math.max(0, rule.lastMessageId), limit: BATCH, reverse: true })).filter(
       (m): m is Api.Message => m instanceof Api.Message,
     );
@@ -301,28 +539,41 @@ async function checkRule(conn: Conn, rule: Rule) {
     else if (tail[0].groupedId && !full && now - Math.max(...tail.map((m) => m.date)) < 4) groups.pop();
 
     let ignored = false;
+    let stopped = false;
     for (const g of groups) {
-      if (!conns.get(conn.accountId)?.rules.has(rule.id)) return; // desligada no meio
+      if (!stillOn(conn, rule)) return; // desligada ou editada no meio
       if (!topicRoute(rule.options, topicOf(g[0]), rule.dests)) {
         // tópico não escolhido: só anda para a frente, sem contar como pulado
         rule.lastMessageId = Math.max(rule.lastMessageId, ...g.map((m) => m.id));
         ignored = true;
         continue;
       }
-      await processGroup(conn, rule, g);
+      const outcome = await processGroup(conn, rule, g);
+      if (outcome === "stop") {
+        stopped = true;
+        break;
+      }
+      if (outcome === "present") {
+        rule.lastMessageId = Math.max(rule.lastMessageId, ...g.map((m) => m.id));
+        ignored = true;
+      }
     }
-    if (ignored) await db.update(repostRules).set({ lastMessageId: sql`GREATEST(${repostRules.lastMessageId}, ${rule.lastMessageId})` }).where(eq(repostRules.id, rule.id));
+    if (ignored) await db.update(repostRules).set({ lastMessageId: sql`GREATEST(${repostRules.lastMessageId}, ${rule.lastMessageId})` }).where(mine(rule));
+    if (stopped) return;
     // histórico: ainda tem mais, segue sem esperar a próxima volta
     if (full && groups.length) setTimeout(() => enqueue(conn, rule), 500);
   } catch (e) {
+    if (e instanceof Stopped) return;
     const m = errText(e);
     log(`[regra ${rule.id}] erro lendo a origem:`, m);
+    // não fica insistindo a cada 20 s numa leitura que falhou
+    holdUntil.set(`${rule.id}:${rule.run.epoch}`, Date.now() + Math.max(60, Number((e as { seconds?: number })?.seconds) || 0) * 1000);
     if (/AUTH_KEY_UNREGISTERED|SESSION_REVOKED|USER_DEACTIVATED/.test(m)) await expireAccount(conn.accountId);
     else
       await db
         .update(repostRules)
-        .set({ lastError: /CHANNEL_PRIVATE|CHANNEL_INVALID/.test(m) ? "A conta não tem mais acesso ao canal de origem." : `Erro lendo a origem: ${m}` })
-        .where(eq(repostRules.id, rule.id));
+        .set({ lastError: /CHANNEL_PRIVATE|CHANNEL_INVALID/.test(m) ? "A conta não tem mais acesso ao canal de origem." : m.startsWith("não foi possível ler") ? `Nada foi enviado: ${m}. Tentando de novo.` : `Erro lendo a origem: ${m}` })
+        .where(mine(rule));
   } finally {
     running.delete(rule.id);
   }
@@ -359,7 +610,7 @@ async function startPoint(conn: Conn, rule: Rule, peer: Api.TypeInputPeer): Prom
     }
     return -1;
   }
-  if (!o.skipFirst) return -1;
+  if (o.historyMode === "resume" || !o.skipFirst) return -1;
   let count = 0;
   let group: string | null = null;
   let lastId = -1;
@@ -375,7 +626,15 @@ async function startPoint(conn: Conn, rule: Rule, peer: Api.TypeInputPeer): Prom
 }
 
 function enqueue(conn: Conn, rule: Rule) {
-  conn.chain = conn.chain.then(() => checkRule(conn, rule)).catch(() => undefined);
+  if (conn.queued.has(rule.id)) return;
+  conn.queued.add(rule.id);
+  conn.chain = conn.chain
+    .then(() => {
+      conn.queued.delete(rule.id);
+      // a regra pode ter mudado enquanto esperava na fila
+      return checkRule(conn, conn.rules.get(rule.id) ?? rule);
+    })
+    .catch(() => undefined);
 }
 
 /** Post novo ao vivo: espera 2 s (álbum chega item por item) e confere a origem */
@@ -434,7 +693,7 @@ async function openConn(accountId: string, sessionEnc: string, creds: Creds): Pr
     if (/AUTH_KEY_UNREGISTERED|SESSION_REVOKED|USER_DEACTIVATED/.test(errText(e))) await expireAccount(accountId);
     return null;
   }
-  const conn: Conn = { accountId, sessionEnc, client, rules: new Map(), chain: Promise.resolve(), pending: new Map() };
+  const conn: Conn = { accountId, sessionEnc, client, rules: new Map(), chain: Promise.resolve(), pending: new Map(), queued: new Set(), index: new Map(), window: { count: 0, lastAt: 0, until: 0 } };
   client.addEventHandler((ev: NewMessageEvent) => onLive(conn, ev), new NewMessage({}));
   log(`[conta ${accountId}] conectada`);
   return conn;
@@ -466,6 +725,7 @@ async function sync() {
       source: rule.source as RepostChat,
       dests,
       options: normalizeOptions(rule.options),
+      run: normalizeRun(rule.options),
       lastMessageId: Number(rule.lastMessageId) || 0,
     });
     byAccount.set(account.id, entry);
@@ -482,6 +742,12 @@ async function sync() {
     if (!conn) {
       conn = await openConn(id, want.sessionEnc, want.creds);
       if (!conn) continue;
+      // motor reiniciou: retoma o lote e a pausa de onde estavam
+      for (const { run } of want.rules) {
+        const at = run.lastSendAt ? Date.parse(run.lastSendAt) : 0;
+        if (at > conn.window.lastAt) Object.assign(conn.window, { lastAt: at, count: run.count });
+        conn.window.until = Math.max(conn.window.until, run.pauseUntil ? Date.parse(run.pauseUntil) : 0);
+      }
       conns.set(id, conn);
     }
     const next = new Map(want.rules.map((r) => [r.id, r]));
@@ -489,7 +755,7 @@ async function sync() {
       const cur = conn.rules.get(rid);
       // mantém o último post já tratado em memória (o banco pode estar um passo atrás)
       // (0 no banco = recomeço pedido no painel; origem trocada também recomeça)
-      if (cur && r.lastMessageId !== 0 && cur.source.id === r.source.id) r.lastMessageId = Math.max(r.lastMessageId, cur.lastMessageId);
+      if (cur && r.lastMessageId !== 0 && cur.source.id === r.source.id && cur.run.epoch === r.run.epoch) r.lastMessageId = Math.max(r.lastMessageId, cur.lastMessageId);
     }
     conn.rules = next;
   }
@@ -536,4 +802,7 @@ for (const sig of ["SIGINT", "SIGTERM"] as const) {
 }
 process.on("unhandledRejection", (e) => log("[erro solto]", errText(e)));
 
-void main();
+/** Só para os testes */
+export const forTests = { conns, checkRule };
+
+if (!process.env.VITEST) void main();
