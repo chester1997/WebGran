@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import type { ReactNode } from "react";
 import {
   ArrowLeft,

@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useTransition } from "react";
+import React, { useState, useEffect } from "react";
 import { V2BottomNav } from "../../v2/V2BottomNav";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "@/components/ui/PlainLink";
+import { usePathname } from "next/navigation";
 import { Home, Heart, LibraryBig, Search, ShoppingCart, Headphones } from "lucide-react";
 import { CartBadge } from "./CartBadge";
 import { parseSupportConfig, openSupportLink } from "@/lib/support/support-helper";
@@ -22,11 +22,9 @@ export function StudioBottomNav({
   supportValue,
 }: StudioBottomNavProps) {
   const pathname = usePathname() || "";
-  const router = useRouter();
   const basePath = `/miniapp/${storeSlug}`;
 
   const [activeHref, setActiveHref] = useState<string>(pathname);
-  const [, startNavTransition] = useTransition();
 
   useEffect(() => {
     setActiveHref(pathname);
@@ -45,10 +43,8 @@ export function StudioBottomNav({
     e: React.MouseEvent<HTMLAnchorElement>,
     href: string
   ) => {
+    // quem navega é o próprio Link; aqui só acende o botão na hora
     setActiveHref(href);
-    startNavTransition(() => {
-      router.push(href);
-    });
   };
 
   // Tema XDs (Bot → Temas): mesmo menu, outro visual. Tema Star (id "v2"): barra própria com o botão de perfil
@@ -101,7 +97,6 @@ export function StudioBottomNav({
         {/* 1. INÍCIO (Extremidade esquerda) */}
         <Link
           href={basePath}
-          prefetch={true}
           onClick={(e) => handleNavClick(e, basePath)}
           aria-label="Início"
           className="relative flex flex-col items-center justify-center py-1 transition-transform duration-200 active:scale-95 group"
@@ -129,7 +124,6 @@ export function StudioBottomNav({
         {/* 2. FAVORITOS */}
         <Link
           href={`${basePath}/favorites`}
-          prefetch={true}
           onClick={(e) => handleNavClick(e, `${basePath}/favorites`)}
           aria-label="Favoritos"
           className="relative flex flex-col items-center justify-center py-1 transition-transform duration-200 active:scale-95 group"
@@ -157,7 +151,6 @@ export function StudioBottomNav({
         {/* 3. ACESSOS */}
         <Link
           href={`${basePath}/accesses`}
-          prefetch={true}
           onClick={(e) => handleNavClick(e, `${basePath}/accesses`)}
           aria-label="Acessos"
           className="relative flex flex-col items-center justify-center py-1 transition-transform duration-200 active:scale-95 group"
@@ -185,7 +178,6 @@ export function StudioBottomNav({
         {/* 4. BUSCA */}
         <Link
           href={`${basePath}/search`}
-          prefetch={true}
           onClick={(e) => handleNavClick(e, `${basePath}/search`)}
           aria-label="Busca"
           className="relative flex flex-col items-center justify-center py-1 transition-transform duration-200 active:scale-95 group"
@@ -213,7 +205,6 @@ export function StudioBottomNav({
         {/* 5. CARRINHO */}
         <Link
           href={`${basePath}/cart`}
-          prefetch={true}
           onClick={(e) => handleNavClick(e, `${basePath}/cart`)}
           aria-label="Carrinho"
           className="relative flex flex-col items-center justify-center py-1 transition-transform duration-200 active:scale-95 group"

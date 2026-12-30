@@ -12,6 +12,9 @@ import {
   PixPaymentResponse 
 } from '../types';
 
+/** source_news=webhooks: cada aviso chega uma vez só, sem a cópia no formato antigo (IPN) */
+const MP_WEBHOOK_PATH = '/api/webhooks/mercadopago?source_news=webhooks';
+
 /** O Mercado Pago aceitou o pedido, mas já devolveu o Pix recusado: o QR Code não pode ser pago */
 export class PixRejectedError extends Error {
   constructor(readonly reason: string) {
@@ -574,7 +577,7 @@ export class MercadoPagoProvider implements MarketplacePaymentProvider {
       },
       auto_return: 'approved',
       external_reference: orderId,
-      notification_url: `${appUrl}/api/webhooks/mercadopago`,
+      notification_url: `${appUrl}${MP_WEBHOOK_PATH}`,
     };
 
     if (commission.effectiveFeeReais > 0) {
@@ -659,7 +662,7 @@ export class MercadoPagoProvider implements MarketplacePaymentProvider {
         last_name: lastName,
       },
       external_reference: params.orderId,
-      notification_url: `${appUrl}/api/webhooks/mercadopago`,
+      notification_url: `${appUrl}${MP_WEBHOOK_PATH}`,
     };
 
     if (commission.effectiveFeeReais > 0) {
@@ -791,7 +794,7 @@ export class MercadoPagoProvider implements MarketplacePaymentProvider {
         ...(docNumber ? { identification: { type: params.card.identificationType || 'CPF', number: docNumber } } : {}),
       },
       external_reference: params.orderId,
-      notification_url: `${appUrl}/api/webhooks/mercadopago`,
+      notification_url: `${appUrl}${MP_WEBHOOK_PATH}`,
       statement_descriptor: 'WEBGRAN',
       binary_mode: true,
     };

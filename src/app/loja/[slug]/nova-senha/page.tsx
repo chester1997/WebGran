@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { notFound } from "next/navigation";
 import { getWebStore } from "@/lib/webstore/web-store";
 import { readResetToken } from "@/lib/webstore/profile";

@@ -2,7 +2,8 @@
 
 import { createPortal } from "react-dom";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { watchPayment } from "@/lib/orders/watch-payment";
+import Link from "@/components/ui/PlainLink";
 import { X, ShoppingBag, ShoppingCart, Check, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createCheckoutSession } from "@/app/miniapp/[slug]/cart/actions";
@@ -76,19 +77,19 @@ export function XdsBuyButton({ storeSlug, product, className = "", icon = true, 
 
   useEffect(() => {
     if (!pix?.orderId) return;
-    const t = setInterval(async () => {
+    return watchPayment(async () => {
       try {
         const res = await fetch(`/api/orders/${pix.orderId}/status`);
-        if (!res.ok) return;
+        if (!res.ok) return false;
         const data = await res.json();
         if (data.status === "paid") {
-          clearInterval(t);
           setOpen(false);
           router.push(href(storeSlug, product));
+          return true;
         }
       } catch {}
-    }, 3000);
-    return () => clearInterval(t);
+      return false;
+    });
   }, [pix?.orderId, router, storeSlug, product]);
 
   const buy = async (e: React.MouseEvent) => {

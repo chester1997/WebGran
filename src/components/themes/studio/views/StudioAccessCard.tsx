@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { RefreshCw, ShoppingCart, Loader2, Play, Send } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import Image from "next/image";
 import { formatAccessExpirationBR } from "@/lib/orders/expiration-utils";
 import { ProductCoverImage } from "../components/ProductCoverImage";

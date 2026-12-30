@@ -3,7 +3,7 @@ import { accessInBot } from "@/lib/orders/access-scope";
 import { db } from "@/db";
 import { products, telegramBots, accesses, productVideos, clips } from "@/db/schema";
 import { eq, and, ne, desc, asc } from "drizzle-orm";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { ArrowLeft, PackageX } from "lucide-react";
 import { StudioProductClient } from "./StudioProductClient";
 import { XdsProductClient } from "../../xds/XdsProductClient";

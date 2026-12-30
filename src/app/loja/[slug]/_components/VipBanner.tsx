@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ArrowRight, Crown, ExternalLink, Loader2 } from "lucide-react";

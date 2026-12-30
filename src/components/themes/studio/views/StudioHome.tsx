@@ -7,7 +7,7 @@ import { HeroBanner } from "../components/HeroBanner";
 import { ProductCarousel } from "../components/ProductCarousel";
 import { TopTenCarousel } from "../components/TopTenCarousel";
 import { carouselIdsBeforeRanking } from "@/lib/miniapp/ranking-slot";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { StudioHeader } from "../components/StudioHeader";
 import { StudioBrandHeader } from "../components/StudioBrandHeader";
 import { MiniAppAccent } from "../components/MiniAppAccent";

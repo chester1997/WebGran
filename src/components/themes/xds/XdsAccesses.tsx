@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { Clapperboard } from "lucide-react";
 import { StudioAccessCard, type AccessCardData } from "../studio/views/StudioAccessCard";
 

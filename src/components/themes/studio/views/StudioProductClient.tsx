@@ -3,7 +3,8 @@
 import { botScopedKey } from "@/lib/miniapp/current-bot";
 import { SeasonPicker, useSeasons } from "@/components/themes/shared/SeasonPicker";
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import Link from "next/link";
+import { watchPayment } from "@/lib/orders/watch-payment";
+import Link from "@/components/ui/PlainLink";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Plus, Check, Share2, Sparkles, Zap, Clock, PlayCircle, Play, Loader2 } from "lucide-react";
 import { AddToCartButton } from "../components/AddToCartButton";
@@ -146,7 +147,7 @@ export function StudioProductClient({
   // Poll Order Status when PIX is active for direct purchase
   useEffect(() => {
     if (!pixState?.orderId || clientHasAccess) return;
-    const interval = setInterval(async () => {
+    return watchPayment(async () => {
       try {
         const res = await fetch(`/api/orders/${pixState.orderId}/status`);
         if (res.ok) {
@@ -159,14 +160,14 @@ export function StudioProductClient({
             if (data.accesses?.[0]?.id) {
               setCurrentAccessId(data.accesses[0].id);
             }
-            clearInterval(interval);
+            return true;
           }
         }
       } catch (err) {
         console.error("Error polling order status:", err);
       }
-    }, 3000);
-    return () => clearInterval(interval);
+      return false;
+    });
   }, [pixState?.orderId, clientHasAccess, storeSlug]);
 
   const handleOpenTelegramAccess = async () => {

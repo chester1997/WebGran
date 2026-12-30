@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { Search, MessageCircle } from "lucide-react";
 import { parseSupportConfig, openSupportLink } from "@/lib/support/support-helper";
 

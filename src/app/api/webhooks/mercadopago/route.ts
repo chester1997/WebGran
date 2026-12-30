@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { paymentService } from '@/lib/payments/payment-service';
 
 export async function POST(req: NextRequest) {
@@ -23,8 +23,15 @@ export async function POST(req: NextRequest) {
       payload.type = payload.type || topic;
     }
 
-    // Process webhook asynchronously without blocking MP response if needed
-    await paymentService.handleWebhook('mercado_pago', payload);
+    // Responde na hora e processa depois: se a resposta demora, o Mercado Pago manda o mesmo aviso de novo.
+    // Se o processamento falhar, a conferência automática dos Pix pendentes entrega a compra.
+    after(async () => {
+      try {
+        await paymentService.handleWebhook('mercado_pago', payload);
+      } catch (err) {
+        console.error('Error processing Mercado Pago webhook:', err);
+      }
+    });
 
     return NextResponse.json({ received: true }, { status: 200 });
   } catch (error: any) {

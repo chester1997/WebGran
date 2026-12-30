@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { ArrowRight, CheckCircle2, Layers, Lock, Minus, Plus, ShieldCheck, ShoppingBag, Ticket, Trash2, TrendingDown } from "lucide-react";

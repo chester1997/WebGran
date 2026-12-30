@@ -2,7 +2,7 @@
 
 import { botScopedKey } from "@/lib/miniapp/current-bot";
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { Settings, HelpCircle, FileText, ChevronRight, Bookmark, LibraryBig } from "lucide-react";
 import { useTelegram } from "@/app/miniapp/Providers";
 import { useMiniAppTheme } from "../../xds/MiniAppTheme";

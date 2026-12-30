@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { ShoppingCart, Check } from "lucide-react";
 import { useCart } from "@/components/miniapp/CartProvider";
 import { ProductCoverImage } from "../studio/components/ProductCoverImage";

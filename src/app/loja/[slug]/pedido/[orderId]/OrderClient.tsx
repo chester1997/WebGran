@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { useEffect, useRef, useState } from "react";
+import { watchPayment } from "@/lib/orders/watch-payment";
 import { AlertCircle, CheckCircle2, Copy, Loader2, PlayCircle } from "lucide-react";
 import { orderStatusAction, type OrderView } from "../../actions";
 import { useCart } from "../../_components/cart";
@@ -23,11 +24,11 @@ export function OrderClient({ slug, initial }: { slug: string; initial: OrderVie
 
   useEffect(() => {
     if (order.status !== "pending") return;
-    const t = window.setInterval(async () => {
+    return watchPayment(async () => {
       const r = await orderStatusAction(slug, order.id);
       if (r.ok) setOrder(r.order);
-    }, 5000);
-    return () => window.clearInterval(t);
+      return r.ok && r.order.status !== "pending";
+    });
   }, [slug, order.id, order.status]);
 
   const copy = async () => {

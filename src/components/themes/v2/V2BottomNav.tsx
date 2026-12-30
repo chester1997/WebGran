@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { House, Clapperboard, ShoppingBag, type LucideIcon } from "lucide-react";
 import { CartBadge } from "../studio/components/CartBadge";
 import { useTelegram } from "@/app/miniapp/Providers";
@@ -61,7 +61,6 @@ export function V2BottomNav({
             <Link
               key={it.label}
               href={it.href}
-              prefetch={true}
               aria-label={it.label}
               aria-current={it.active ? "page" : undefined}
               onClick={(e) => onNavigate(e, it.href)}
@@ -80,7 +79,6 @@ export function V2BottomNav({
         })}
         <Link
           href={profileHref}
-          prefetch={true}
           aria-label="Perfil"
           aria-current={profileActive ? "page" : undefined}
           onClick={(e) => onNavigate(e, profileHref)}

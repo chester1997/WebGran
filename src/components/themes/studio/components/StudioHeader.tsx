@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { StudioStickyBar } from "./StudioStickyBar";
 import { useTelegram } from "@/app/miniapp/Providers";
 

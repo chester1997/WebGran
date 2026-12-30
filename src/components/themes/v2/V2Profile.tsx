@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { Clapperboard, Heart, ShoppingBag, HelpCircle, FileText, ChevronRight, BadgeCheck, type LucideIcon } from "lucide-react";
 import { useCart } from "@/components/miniapp/CartProvider";
 import { botScopedKey } from "@/lib/miniapp/current-bot";

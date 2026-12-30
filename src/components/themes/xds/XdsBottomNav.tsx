@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { House, Clapperboard, ShoppingBag, type LucideIcon } from "lucide-react";
 import { CartBadge } from "../studio/components/CartBadge";
 
@@ -65,7 +65,7 @@ export function XdsBottomNav({
           );
           const cls = "group relative flex flex-col items-center justify-center h-full active:scale-95 transition-transform";
           return it.href ? (
-            <Link key={it.label} href={it.href} prefetch={true} aria-label={it.label} onClick={(e) => onNavigate(e, it.href!)} className={cls}>
+            <Link key={it.label} href={it.href} aria-label={it.label} onClick={(e) => onNavigate(e, it.href!)} className={cls}>
               {inner}
             </Link>
           ) : (

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { watchPayment } from "@/lib/orders/watch-payment";
 import {
   ShoppingCart,
   Trash2,
@@ -19,7 +20,7 @@ import {
   TrendingUp,
   Percent
 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import Image from "next/image";
 import { useCart } from "@/components/miniapp/CartProvider";
 import { createCheckoutSession } from "@/app/miniapp/[slug]/cart/actions";
@@ -227,7 +228,7 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
   // Poll Order Status when PIX is active
   useEffect(() => {
     if (!pixState?.orderId || isPaid) return;
-    const interval = setInterval(async () => {
+    return watchPayment(async () => {
       try {
         const res = await fetch(`/api/orders/${pixState.orderId}/status`);
         if (res.ok) {
@@ -247,14 +248,14 @@ export function StudioCart({ storeSlug }: { storeSlug: string }) {
                 `/api/telegram/access/redirect?accessId=${data.accesses[0].id}&storeSlug=${storeSlug}`
               );
             }
-            clearInterval(interval);
+            return true;
           }
         }
       } catch (err) {
         console.error("Error polling order status:", err);
       }
-    }, 3000);
-    return () => clearInterval(interval);
+      return false;
+    });
   }, [pixState?.orderId, isPaid, storeSlug, clearCart]);
 
   /* ── Paid state ── */

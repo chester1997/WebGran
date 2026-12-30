@@ -1,7 +1,7 @@
 "use client";
 
 import { getProductBadge } from "@/lib/product-badge";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Info, Play, Sparkles } from "lucide-react";

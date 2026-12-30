@@ -3,7 +3,8 @@
 import { botScopedKey } from "@/lib/miniapp/current-bot";
 import { SeasonPicker, useSeasons } from "@/components/themes/shared/SeasonPicker";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { watchPayment } from "@/lib/orders/watch-payment";
+import Link from "@/components/ui/PlainLink";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Share2, Film, Plus, Check, Play, Lock, Loader2, X, Send, Heart, ShoppingCart, Banknote } from "lucide-react";
@@ -112,22 +113,22 @@ export function XdsProductClient({
   // Pagamento PIX: confere até ser aprovado e libera a entrega
   useEffect(() => {
     if (!pix?.orderId || access) return;
-    const t = setInterval(async () => {
+    return watchPayment(async () => {
       try {
         const res = await fetch(`/api/orders/${pix.orderId}/status`);
-        if (!res.ok) return;
+        if (!res.ok) return false;
         const data = await res.json();
         if (data.status === "paid") {
           setAccess(true);
           setPix(null);
           setPixOpen(false);
           if (data.accesses?.[0]?.id) setCurrentAccessId(data.accesses[0].id);
-          clearInterval(t);
           router.refresh();
+          return true;
         }
       } catch {}
-    }, 3000);
-    return () => clearInterval(t);
+      return false;
+    });
   }, [pix?.orderId, access, router]);
 
   const openLink = (url: string) => {

@@ -249,8 +249,18 @@ export function CartProvider({
     setIsLoaded(true);
 
     // Initial server fetch / merge
-    const syncWithServer = async (isRetry = false) => {
-      if (hasSyncedInitialRef.current && !isRetry) return;
+    let active = true;
+    let inFlight = false;
+    let runAgain = false;
+    // force: o servidor acabou de confirmar quem é o cliente, então lê de novo mesmo já tendo lido
+    const syncWithServer = async (force = false) => {
+      if (!active || (hasSyncedInitialRef.current && !force)) return;
+      // Uma consulta por vez: as retentativas não repetem a que ainda está em andamento
+      if (inFlight) {
+        runAgain = runAgain || force;
+        return;
+      }
+      inFlight = true;
       setIsSyncing(true);
 
       try {
@@ -325,15 +335,20 @@ export function CartProvider({
       } catch (err) {
         console.error("[CART] Error syncing with server cart:", err);
       } finally {
+        inFlight = false;
         setIsSyncing(false);
+        if (runAgain) {
+          runAgain = false;
+          void syncWithServer(true);
+        }
       }
     };
 
     syncWithServer();
 
     // Ouvinte para re-sincronizar imediatamente na primeira abertura quando o Telegram autenticar
-    const handleAuthSuccess = () => {
-      syncWithServer(true);
+    const handleAuthSuccess = (e: Event) => {
+      syncWithServer(Boolean((e as CustomEvent).detail?.verified));
     };
 
     if (typeof window !== "undefined") {
@@ -342,14 +357,15 @@ export function CartProvider({
 
     // Retentativas rápidas caso o script do Telegram WebApp demore milissegundos para injetar initData
     const timer1 = setTimeout(() => {
-      if (!hasSyncedInitialRef.current) syncWithServer(true);
+      syncWithServer();
     }, 400);
 
     const timer2 = setTimeout(() => {
-      if (!hasSyncedInitialRef.current) syncWithServer(true);
+      syncWithServer();
     }, 1200);
 
     return () => {
+      active = false;
       if (typeof window !== "undefined") {
         window.removeEventListener("webgran_tg_auth_success", handleAuthSuccess);
       }

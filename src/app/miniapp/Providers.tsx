@@ -142,7 +142,7 @@ export function MiniAppProviders({ children, storeSlug }: { children: React.Reac
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const saveUser = (userObj: any) => {
+  const saveUser = (userObj: any, verified = false) => {
     if (!userObj) return;
     setUser(userObj);
     if (typeof window !== "undefined") {
@@ -150,7 +150,7 @@ export function MiniAppProviders({ children, storeSlug }: { children: React.Reac
         const json = JSON.stringify(userObj);
         sessionStorage.setItem(`webgran_tg_user_${storeSlug}`, json);
         localStorage.setItem(`webgran_tg_user_${storeSlug}`, json);
-        window.dispatchEvent(new CustomEvent("webgran_tg_auth_success", { detail: { user: userObj } }));
+        window.dispatchEvent(new CustomEvent("webgran_tg_auth_success", { detail: { user: userObj, verified } }));
       } catch (_e) {}
     }
   };
@@ -260,7 +260,7 @@ export function MiniAppProviders({ children, storeSlug }: { children: React.Reac
                   authSent = true;
                   rememberMiniAppBot(storeSlug, data?.bot?.id);
                   const mergedUser = normalizeUser(tgClientUser, data.user);
-                  if (mergedUser) saveUser(mergedUser);
+                  if (mergedUser) saveUser(mergedUser, true);
                   if (!authRefreshedRef.current) {
                     authRefreshedRef.current = true;
                     router.refresh();
@@ -305,7 +305,7 @@ export function MiniAppProviders({ children, storeSlug }: { children: React.Reac
                   if (data?.success && data?.user) {
                     rememberMiniAppBot(storeSlug, data?.bot?.id);
                     const previewUser = normalizeUser(wa?.initDataUnsafe?.user, data.user);
-                    if (previewUser) saveUser(previewUser);
+                    if (previewUser) saveUser(previewUser, true);
                     if (!authRefreshedRef.current) {
                       authRefreshedRef.current = true;
                       router.refresh();

@@ -408,7 +408,7 @@ export default function ConversasCenter({
     };
 
     document.addEventListener("visibilitychange", handleVisibility);
-    const interval = setInterval(syncConversations, 2500);
+    const interval = setInterval(syncConversations, 5000);
 
     return () => {
       isMounted = false;

@@ -3,7 +3,7 @@
 import { botScopedKey } from "@/lib/miniapp/current-bot";
 import React, { useState, useEffect } from "react";
 import { Heart } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { ProductCard } from "../components/ProductCard";
 
 export function StudioFavorites({ storeSlug }: { storeSlug: string }) {

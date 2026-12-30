@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { useRouter } from "next/navigation";
 import { PlayCircle, ShoppingBag, Zap } from "lucide-react";
 import { useCart } from "./cart";

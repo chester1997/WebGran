@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { ProductVideoPlayer } from "@/components/miniapp/ProductVideoPlayer";
 import { AlertCircle, ArrowLeft, Loader2, Lock } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { useRouter } from "next/navigation";
 
 interface VideoPlaybackClientProps {

@@ -3,7 +3,7 @@ import { usesXdsScreens } from "@/lib/miniapp/theme-ids";
 import { PlayCircle, Lock } from "lucide-react";
 import { getMiniAppSession } from "@/lib/telegram/session";
 import { AccessService } from "@/lib/orders/access-service";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { db } from "@/db";
 import { telegramCustomers } from "@/db/schema";
 import { eq, and } from "drizzle-orm";

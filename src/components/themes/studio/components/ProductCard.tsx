@@ -1,5 +1,5 @@
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { Eye, Flame } from "lucide-react";
 import { AddToCartButton } from "./AddToCartButton";
 import { getProductBadge } from "@/lib/product-badge";

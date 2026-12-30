@@ -2,7 +2,7 @@ import { db } from "@/db";
 import { orders, stores } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { CheckCircle2, Clock, AlertCircle, ArrowRight, ShieldCheck, ShoppingBag } from "lucide-react";
 import { formatBusinessDate } from "@/lib/analytics/timezone-utils";
 

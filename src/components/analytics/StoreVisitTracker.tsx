@@ -77,6 +77,22 @@ export function StoreVisitTracker({ storeSlug }: StoreVisitTrackerProps) {
       (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.id ||
       null;
 
+    // Uma visita por sessão: as páginas seguintes não mudam nada no relatório.
+    // Só avisa de novo quando descobre quem é o cliente.
+    const sentKey = `wg_visit_${storeSlug}`;
+    const sentValue = `${sessionId}:${rawUserId || ""}`;
+    try {
+      const sent = sessionStorage.getItem(sentKey);
+      if (sent === sentValue || (!rawUserId && sent?.startsWith(`${sessionId}:`))) return;
+      sessionStorage.setItem(sentKey, sentValue);
+    } catch (_e) {}
+    // Falhou: libera para a próxima página tentar de novo
+    const retryLater = () => {
+      try {
+        sessionStorage.removeItem(sentKey);
+      } catch (_e) {}
+    };
+
     const payload = {
       sessionId,
       storeSlug,
@@ -96,7 +112,10 @@ export function StoreVisitTracker({ storeSlug }: StoreVisitTrackerProps) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+    }).then((res) => {
+      if (!res.ok) retryLater();
     }).catch((err) => {
+      retryLater();
       console.warn("[StoreVisitTracker] Visit tracking failed non-critically:", err?.message);
     });
   }, [storeSlug, pathname, searchParams, user]);

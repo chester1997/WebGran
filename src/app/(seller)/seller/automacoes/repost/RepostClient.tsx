@@ -1099,6 +1099,12 @@ function RuleRow({ rule, canRun, onEdit, onToast }: { rule: RepostRuleView; canR
 // Página
 // ─────────────────────────────────────────────────────────────────────────────
 const LIVE_MS = 3_000;
+/** Sem nada saindo há mais de 1 minuto, consulta menos: cada consulta é uma requisição paga na Vercel */
+const LIVE_IDLE_MS = 15_000;
+
+/** O que muda na tela enquanto o motor trabalha (andamento, enviados, erros) */
+const activityOf = (s: RepostState) =>
+  JSON.stringify([s.logs[0]?.id, s.rules.map((r) => [r.id, r.sentCount, r.skippedCount, r.errorCount, r.run])]);
 
 /** Estado da página, atualizado ao vivo enquanto a aba está aberta e há repost ligado */
 function useLive(page: RepostState): { state: RepostState; live: boolean } {
@@ -1111,6 +1117,8 @@ function useLive(page: RepostState): { state: RepostState; live: boolean } {
     if (!on) return;
     const ctrl = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
+    let seen = activityOf(page);
+    let changedAt = Date.now();
     const tick = async () => {
       if (document.visibilityState === "visible") {
         try {
@@ -1120,13 +1128,18 @@ function useLive(page: RepostState): { state: RepostState; live: boolean } {
           if (ctrl.signal.aborted) return;
           // leitura do banco falhou: fica com o que já está na tela
           if (next.ready) setLast({ page, state: next });
+          const now = activityOf(next);
+          if (now !== seen) {
+            seen = now;
+            changedAt = Date.now();
+          }
           setFailed(false);
         } catch {
           if (ctrl.signal.aborted) return;
           setFailed(true);
         }
       }
-      timer = setTimeout(tick, LIVE_MS);
+      timer = setTimeout(tick, Date.now() - changedAt < 60_000 ? LIVE_MS : LIVE_IDLE_MS);
     };
     // voltou para a aba: atualiza na hora
     const onShow = () => {

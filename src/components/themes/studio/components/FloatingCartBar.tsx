@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { usePathname } from "next/navigation";
 import { ShoppingCart, Gift, ArrowRight } from "lucide-react";
 import { useCart } from "@/components/miniapp/CartProvider";

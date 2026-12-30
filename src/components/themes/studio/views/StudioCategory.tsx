@@ -1,7 +1,7 @@
 import React from "react";
 import { notFound } from "next/navigation";
 import { ProductCard } from "../components/ProductCard";
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { ArrowLeft } from "lucide-react";
 import { getCategoryPageData } from "@/lib/miniapp/catalog-page-cache";
 

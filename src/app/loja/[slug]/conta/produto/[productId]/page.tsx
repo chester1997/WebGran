@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { notFound, redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { ArrowLeft, Lock } from "lucide-react";

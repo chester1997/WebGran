@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/PlainLink";
 import { notFound } from "next/navigation";
 import { Lock, Play } from "lucide-react";
 import { getWebCustomer, getWebStore } from "@/lib/webstore/web-store";
